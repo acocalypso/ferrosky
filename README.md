@@ -64,7 +64,8 @@ built-in simulator lets you try everything without a rig.
 
 ## Get started
 
-There are no published downloads yet, so build from source. You need Git, Rust installed
+Testers find packages on the [release page](https://github.com/acocalypso/ferrosky/releases);
+[Install Ferrosky](docs/INSTALL.md) says which file you need. To build from source, you need Git, Rust installed
 through rustup and a C toolchain (on Debian `build-essential`, on Windows the Visual Studio C++
 build tools). Clone the repository, then start the daemon with simulated devices from its root.
 Rustup selects the pinned toolchain automatically.

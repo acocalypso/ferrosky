@@ -1,10 +1,12 @@
 # Install Ferrosky
 
-There is no published release yet. Until then, build the packages yourself with the
-[packaging folder](../packaging/README.md). This page describes the installation of a finished package.
+Ferrosky is available as a **pre-release** for testers on the
+[release page](https://github.com/acocalypso/ferrosky/releases). To build the packages yourself, see the
+[packaging folder](../packaging/README.md).
 
-Download Ferrosky only from the release page of the project. Every release lists the SHA-256 checksum of each
-file in `ferrosky-release.json`, which is signed. The built-in [update](UPDATES.md) checks both by itself.
+Download Ferrosky only from that page. A pre-release lists the SHA-256 checksum of each file in `SHA256SUMS` and
+does not update itself: install the next version over it. A full release lists the checksums in
+`ferrosky-release.json`, which is signed. The built-in [update](UPDATES.md) checks both by itself.
 
 ## Which file
 

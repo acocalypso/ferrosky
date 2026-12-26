@@ -10,6 +10,10 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.32] - 2026-12-26
+
+Pre-release for testers.
+
 ### Security
 
 - **Web pages can no longer use a daemon that trusts its own computer.** Requests from the same computer need no token by
@@ -543,6 +547,5 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/acocalypso/ferrosky/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/acocalypso/ferrosky/releases/tag/v0.1.0
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.32...HEAD
+[0.2.32]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.32
