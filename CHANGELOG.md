@@ -10,7 +10,7 @@ under a new version heading.
 
 ## [Unreleased]
 
-## [0.2.32] - 2026-12-26
+## [0.2.33] - 2026-12-26
 
 Pre-release for testers.
 
@@ -24,6 +24,21 @@ Pre-release for testers.
 
 ### Added
 
+- Rig and Capture offer the connected camera's readout modes. Compatible ToupTek-family
+  cameras expose low and high conversion gain, HDR and Ultra mode according to their SDK flags.
+  Rig and Capture show conversion gain choices directly alongside the Ultra switch.
+- ToupTek-family cameras report supported gain, offset, USB speed, sensor temperature,
+  cooling and window heater controls. Capture now offers cooling and warming on desktop,
+  web and Android. The desktop asks before closing and offers Disconnect all on partially
+  connected rigs.
+- **First-time setup with a password.** The first device in your network chooses a password, and every further one (app,
+  browser, desktop) signs in with it. Pairing codes are gone from every interface. `ferrosky setup` asks for the password,
+  `ferrosky password` sets a new one, and it can be changed in the desktop app and in the browser under System → Access.
+  A device that signs in with the password has full access. API: `/system/access`, `/system/access/setup`,
+  `/system/access/login` and `/system/access/password`; the routes for codes stay for older clients, but are deprecated.
+- **Celestia Atlas in the browser and the mobile app:** the sky map with deep-sky objects, stars, survey pictures, landscapes
+  and your own horizon, camera field with rotation and mosaic, slew and centre, the best objects of the night, time
+  preview, and targets from and to the sequence. In the app the map can follow the direction in which you hold the phone.
 - **Autofocus with the star detection of Hocus Focus** (desktop and web), ported from the N.I.N.A. plugin and now the
   default. It also measures the large faint stars far from focus and the rings of mirror telescopes, where the detection
   so far often found nothing: 1 of 576 simulated focus runs failed, against 290. The detection so far stays selectable in
@@ -84,6 +99,18 @@ Pre-release for testers.
 
 ### Fixed
 
+- **Phone and web** opens the default browser again. Sharing the web interface on the local
+  network announces desktop and standalone daemons to phones until sharing is turned off.
+  The mobile app searches again automatically and displays the computer name when available.
+  The default desktop instance prefers port 7420 so phones can reconnect after a restart.
+- Desktop and standalone daemons detect installed camera libraries, including Omegon and ToupTek,
+  when using the default isolated drivers. See [Native vendor SDKs](docs/SDK.md).
+- The Android release build now keeps the database constructor required by WorkManager at startup.
+- Release packaging locates Linux builds with an explicit glibc version and writes the licence
+  notices without passing them through the Windows console.
+- **The 130 brightest stars were missing** from the star catalogue: a search for Vega or Sirius found nothing, and the atlas
+  did not show them.
+- macOS asks for access to the local network, so that devices and other computers with Ferrosky are found.
 - **Web interface in older Safari:** the framing picture on the Targets page also appears before Safari 16.4.
 - **MGEN:** disconnecting during a calibration could leave the guider shown as connected.
 - **Plugins start with a relative data folder**, for example `ferroskyd --data-dir target/ferrosky-demo`.
@@ -547,5 +574,5 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.32...HEAD
-[0.2.32]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.32
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.33...HEAD
+[0.2.33]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.33

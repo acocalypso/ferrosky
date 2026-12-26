@@ -500,7 +500,7 @@ impl Field {
             "/capture" => "settings-field-capture",
             "/capture/binning" | "/binning" => "settings-field-capture-binning",
             "/type" => "settings-field-type",
-            "/readoutMode" => "settings-field-readout-mode",
+            "/readoutMode" => "settings-field-default-readout",
             "/subframe" | "/capture/subframe" => "settings-field-subframe",
             "/save" => "settings-field-save",
             "/targetName" => "settings-field-target-name",

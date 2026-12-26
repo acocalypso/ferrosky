@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(SecretsPlugin.class);
+        registerPlugin(SkyPointingPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

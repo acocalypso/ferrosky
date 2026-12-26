@@ -127,16 +127,21 @@ error-recovery-focuser-no-temperature = Der Fokussierer hat keinen gültigen Tem
 error-recovery-focuser-move-overflow = Die relative Temperaturbewegung überschreitet die Fokussiererposition.
 error-recovery-focuser-move-range = Die Temperaturbewegung liegt außerhalb des Koordinatenbereichs des Fokussierers.
 
-# Zugriff, Kopplung und Anfragen
+# Zugriff, Anmeldung und Anfragen
 error-auth-required = Melde dich zuerst an: Diese Anfrage braucht eine Authentifizierung.
-error-auth-token-required = Ein Bearer-Token ist nötig. Koppel diesen Client zuerst mit Ferrosky.
-error-auth-token-invalid = Das Zugriffstoken ist ungültig oder abgelaufen. Koppel diesen Client erneut.
+error-auth-token-required = Melde dich zuerst mit dem Passwort an oder gib ein Zugriffstoken an.
+error-auth-token-invalid = Der Zugang ist ungültig oder abgelaufen. Melde dich erneut an.
 error-auth-address-not-allowed = Ferrosky nimmt von dieser Adresse keine Verbindungen an.
 error-auth-read-only = Ferrosky läuft im Nur-Lese-Modus und kann nichts ändern.
 error-auth-scope-required = Deine Berechtigung reicht nicht aus: Der Scope { $scope } ist nötig.
-error-pairing-code-invalid = Der Kopplungscode ist falsch.
-error-pairing-rate-limited = Zu viele Kopplungsversuche. Versuche es in { $seconds } s erneut.
-error-pairing-revoke-not-paired = Nur durch Kopplung erstellte Zugangsdaten können sich selbst widerrufen.
+error-access-password-rules = Wähle ein Passwort mit mindestens 8 Zeichen.
+error-access-setup-closed = Die Ersteinrichtung ist nicht offen. Lege das Passwort auf dem Computer fest, auf dem Ferrosky läuft: „ferrosky password“.
+error-access-no-password = Es ist noch kein Passwort festgelegt.
+error-access-wrong-password = Das Passwort ist falsch.
+error-access-rate-limited = Zu viele falsche Versuche. Versuche es in { $seconds } s erneut.
+error-pairing-code-invalid = Der Einmalcode ist falsch.
+error-pairing-rate-limited = Zu viele Versuche. Versuche es in { $seconds } s erneut.
+error-pairing-revoke-not-paired = Nur ein Gerät, das sich selbst angemeldet hat, kann sich selbst abmelden.
 error-token-name-taken = Ein Token mit dem Namen { $name } existiert bereits.
 error-token-last-admin = Das einzige Admin-Token kann nicht widerrufen werden. Erstelle zuerst ein weiteres.
 error-token-unknown = Es gibt kein Token mit dem Namen { $name }.

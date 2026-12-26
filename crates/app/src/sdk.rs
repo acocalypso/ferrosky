@@ -62,6 +62,94 @@ pub struct ToupTekConfig {
 }
 
 impl SdkConfig {
+    /// Fill missing camera drivers from the desktop user's trusted SDK locations.
+    pub fn detect_desktop_cameras(&mut self) {
+        let roots = library_roots();
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        let roots = {
+            let mut roots = roots;
+            if let Some(programs) = env::var_os("ProgramFiles").map(PathBuf::from)
+                && programs.is_absolute()
+            {
+                roots
+                    .push(programs.join("N.I.N.A. - Nighttime Imaging 'N' Astronomy/External/x64"));
+            }
+            roots
+        };
+        self.add_cameras(&roots, env::consts::DLL_SUFFIX);
+    }
+
+    fn add_cameras(&mut self, roots: &[PathBuf], suffix: &str) {
+        let windows = suffix == ".dll";
+        let find = |folder: &str, names: &[&str]| {
+            roots.iter().find_map(|root| {
+                names.iter().find_map(|name| {
+                    let prefix = if windows || name.starts_with("lib") {
+                        ""
+                    } else {
+                        "lib"
+                    };
+                    let file = format!("{prefix}{name}{suffix}");
+                    [root.join(&file), root.join(folder).join(&file)]
+                        .into_iter()
+                        .find(|path| path.is_file())
+                })
+            })
+        };
+        for (slot, folder, name) in [
+            (&mut self.asi, "ASI", "ASICamera2"),
+            (&mut self.qhy, "QHYCCD", "qhyccd"),
+            (&mut self.player_one, "PlayerOne", "PlayerOneCamera"),
+            (&mut self.svbony, "SVBony", "SVBCameraSDK"),
+            (
+                &mut self.atik,
+                "Atik",
+                if windows {
+                    "AtikCameras"
+                } else {
+                    "atikcameras"
+                },
+            ),
+        ] {
+            if slot.is_none() {
+                *slot = find(folder, &[name]);
+            }
+        }
+        if self.fli.is_none() {
+            self.fli = find(
+                "FLI",
+                if windows {
+                    &["libfli64", "libfli"]
+                } else {
+                    &["libfli"]
+                },
+            );
+        }
+        if windows {
+            self.canon = self.canon.take().or_else(|| find("Canon", &["EDSDK"]));
+            self.sbig = self.sbig.take().or_else(|| find("SBIG", &["SBIGUDrv"]));
+            if self.moravian.is_none() {
+                self.moravian = find("Moravian", &["cxusb", "gxusb"])
+                    .and_then(|path| path.parent().map(Path::to_owned));
+            }
+        }
+        for (family, folder, name) in [
+            (ToupTekFamily::Omegon, "Omegon", "omegonprocam"),
+            (ToupTekFamily::ToupTek, "ToupTek", "toupcam"),
+            (ToupTekFamily::Altair, "Altair", "altaircam"),
+            (ToupTekFamily::MallinCam, "MallinCam", "mallincam"),
+            (ToupTekFamily::Ogma, "OGMA", "ogmacam"),
+            (ToupTekFamily::RisingCam, "Risingcam", "nncam"),
+            (ToupTekFamily::Svbony, "SVBony", "svbonycam"),
+        ] {
+            if !self.touptek.iter().any(|entry| entry.family == family)
+                && let Some(library) = find(folder, &[name])
+            {
+                self.touptek.push(ToupTekConfig { family, library });
+            }
+        }
+    }
+
     /// Offer the devices of the configured libraries. With `isolation` each library runs in a
     /// helper process, else in the daemon.
     pub(crate) async fn register(
@@ -331,6 +419,76 @@ pub(crate) fn resolve_path(path: &Path, roots: &[PathBuf]) -> anyhow::Result<Pat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_camera_search_prefers_the_first_sdk_of_each_family() {
+        let dir = tempfile::tempdir().unwrap();
+        let roots = [dir.path().to_owned()];
+        let mut found = SdkConfig::default();
+        found.add_cameras(&roots, ".dll");
+        assert_eq!(found, SdkConfig::default());
+        std::fs::create_dir(dir.path().join("Omegon")).unwrap();
+        for path in ["Omegon/omegonprocam.dll", "omegonprocam.dll", "toupcam.dll"] {
+            std::fs::write(dir.path().join(path), []).unwrap();
+        }
+        found.add_cameras(&roots, ".dll");
+        found.add_cameras(&roots, ".dll");
+        assert_eq!(found.touptek.len(), 2);
+        assert_eq!(found.touptek[0].family, ToupTekFamily::Omegon);
+        assert_eq!(
+            found.touptek[0].library,
+            dir.path().join("omegonprocam.dll")
+        );
+        assert_eq!(found.touptek[1].family, ToupTekFamily::ToupTek);
+    }
+
+    #[test]
+    fn camera_search_fills_missing_drivers_and_keeps_user_choices() {
+        let dir = tempfile::tempdir().unwrap();
+        let roots = [dir.path().to_owned()];
+        for file in [
+            "ASICamera2",
+            "qhyccd",
+            "PlayerOneCamera",
+            "SVBCameraSDK",
+            "AtikCameras",
+            "libfli64",
+            "cxusb",
+            "EDSDK",
+            "SBIGUDrv",
+            "toupcam",
+            "omegonprocam",
+            "altaircam",
+            "mallincam",
+            "ogmacam",
+            "nncam",
+            "svbonycam",
+        ] {
+            std::fs::write(dir.path().join(format!("{file}.dll")), []).unwrap();
+        }
+        let mut config = SdkConfig {
+            asi: Some("preferred".into()),
+            touptek: vec![ToupTekConfig {
+                family: ToupTekFamily::Omegon,
+                library: "manual".into(),
+            }],
+            ..SdkConfig::default()
+        };
+        config.add_cameras(&roots, ".dll");
+        assert_eq!(config.asi.as_deref(), Some(Path::new("preferred")));
+        assert!(config.qhy.is_some() && config.player_one.is_some() && config.svbony.is_some());
+        assert!(config.atik.is_some() && config.fli.is_some() && config.sbig.is_some());
+        assert!(config.canon.is_some());
+        assert_eq!(config.moravian.as_deref(), Some(dir.path()));
+        assert_eq!(config.touptek.len(), 7);
+        assert_eq!(config.touptek[0].library, Path::new("manual"));
+        for suffix in [".so", ".dylib"] {
+            let mut unix = SdkConfig::default();
+            std::fs::write(dir.path().join(format!("libASICamera2{suffix}")), []).unwrap();
+            unix.add_cameras(&roots, suffix);
+            assert!(unix.asi.is_some() && unix.canon.is_none() && unix.touptek.is_empty());
+        }
+    }
 
     #[test]
     fn resolves_existing_files_in_search_order_and_keeps_missing_paths() {

@@ -38,7 +38,8 @@ _arguments "${_arguments_options[@]}" : \
 '--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
 '--start[Start the daemon now and with the computer, without asking (Linux)]' \
 '--firewall[Open the port in the firewall of this computer, without asking (ufw or firewalld)]' \
-'(--web --mcp --start --firewall)--status[Only show the current state]' \
+'--password-stdin[Read the access password as one line from standard input, if none is set yet]' \
+'(--web --mcp --start --firewall --password-stdin)--status[Only show the current state]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -424,13 +425,13 @@ esac
     ;;
 esac
 ;;
-(pair)
+(password)
 _arguments "${_arguments_options[@]}" : \
 '--instance=[Running local instance whose registered port is used]:INSTANCE:_default' \
 '--url=[Daemon root URL, overriding the local instance]:URL:_default' \
 '--token=[API token with the admin scope]:TOKEN:_default' \
 '--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
-'--code-only[Print just the code, without the terminal QR]' \
+'--stdin[Read the password as one line from standard input, for scripts]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -1059,7 +1060,7 @@ _arguments "${_arguments_options[@]}" : \
     ;;
 esac
 ;;
-(pair)
+(password)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -1235,7 +1236,7 @@ _ferrosky_commands() {
 'events:Print live events, one JSON object per line' \
 'mcp:Serve MCP over standard input and output for an agent client, or print its configuration' \
 'token:Manage the access tokens of apps and scripts' \
-'pair:Create a short-lived code for pairing a remote client' \
+'password:Set or replace the access password that every further device signs in with' \
 'plugin:Manage plugins\: list, catalogue, install, update, rollback, remove, enable, disable, start, stop and logs' \
 'sdk:Obtain a verified vendor SDK archive' \
 'solvers:Plate-solver status and solver data on a running daemon. Nothing is downloaded unless you run \`install\`' \
@@ -1325,7 +1326,7 @@ _ferrosky__subcmd__help_commands() {
 'events:Print live events, one JSON object per line' \
 'mcp:Serve MCP over standard input and output for an agent client, or print its configuration' \
 'token:Manage the access tokens of apps and scripts' \
-'pair:Create a short-lived code for pairing a remote client' \
+'password:Set or replace the access password that every further device signs in with' \
 'plugin:Manage plugins\: list, catalogue, install, update, rollback, remove, enable, disable, start, stop and logs' \
 'sdk:Obtain a verified vendor SDK archive' \
 'solvers:Plate-solver status and solver data on a running daemon. Nothing is downloaded unless you run \`install\`' \
@@ -1390,10 +1391,10 @@ _ferrosky__subcmd__help__subcmd__mcp__subcmd__config_commands() {
     local commands; commands=()
     _describe -t commands 'ferrosky help mcp config commands' commands "$@"
 }
-(( $+functions[_ferrosky__subcmd__help__subcmd__pair_commands] )) ||
-_ferrosky__subcmd__help__subcmd__pair_commands() {
+(( $+functions[_ferrosky__subcmd__help__subcmd__password_commands] )) ||
+_ferrosky__subcmd__help__subcmd__password_commands() {
     local commands; commands=()
-    _describe -t commands 'ferrosky help pair commands' commands "$@"
+    _describe -t commands 'ferrosky help password commands' commands "$@"
 }
 (( $+functions[_ferrosky__subcmd__help__subcmd__plugin_commands] )) ||
 _ferrosky__subcmd__help__subcmd__plugin_commands() {
@@ -1585,7 +1586,7 @@ _ferrosky__subcmd__help__subcmd__token_commands() {
     local commands; commands=(
 'create:Create a token and print it once (admin token)' \
 'list:List all tokens without their secrets (admin token)' \
-'revoke:Revoke a token, including the one of a paired phone or computer (admin token)' \
+'revoke:Revoke a token, including the one of a signed-in phone or computer (admin token)' \
     )
     _describe -t commands 'ferrosky help token commands' commands "$@"
 }
@@ -1647,10 +1648,10 @@ _ferrosky__subcmd__mcp__subcmd__help__subcmd__help_commands() {
     local commands; commands=()
     _describe -t commands 'ferrosky mcp help help commands' commands "$@"
 }
-(( $+functions[_ferrosky__subcmd__pair_commands] )) ||
-_ferrosky__subcmd__pair_commands() {
+(( $+functions[_ferrosky__subcmd__password_commands] )) ||
+_ferrosky__subcmd__password_commands() {
     local commands; commands=()
-    _describe -t commands 'ferrosky pair commands' commands "$@"
+    _describe -t commands 'ferrosky password commands' commands "$@"
 }
 (( $+functions[_ferrosky__subcmd__plugin_commands] )) ||
 _ferrosky__subcmd__plugin_commands() {
@@ -2050,7 +2051,7 @@ _ferrosky__subcmd__token_commands() {
     local commands; commands=(
 'create:Create a token and print it once (admin token)' \
 'list:List all tokens without their secrets (admin token)' \
-'revoke:Revoke a token, including the one of a paired phone or computer (admin token)' \
+'revoke:Revoke a token, including the one of a signed-in phone or computer (admin token)' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'ferrosky token commands' commands "$@"
@@ -2065,7 +2066,7 @@ _ferrosky__subcmd__token__subcmd__help_commands() {
     local commands; commands=(
 'create:Create a token and print it once (admin token)' \
 'list:List all tokens without their secrets (admin token)' \
-'revoke:Revoke a token, including the one of a paired phone or computer (admin token)' \
+'revoke:Revoke a token, including the one of a signed-in phone or computer (admin token)' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'ferrosky token help commands' commands "$@"

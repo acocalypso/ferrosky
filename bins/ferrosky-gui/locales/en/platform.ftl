@@ -266,20 +266,21 @@ platform-web-network-always = The configuration of Ferrosky already accepts conn
 platform-web-network-busy = Changing the network access ...
 platform-web-network-error = Other devices cannot connect: { $error }
 platform-web-here = On this computer
-platform-web-here-hint = Opens the web interface in your browser and signs it in.
+platform-web-here-hint = Opens the web interface in the browser of this computer.
+platform-web-here-hint-remote = Opens the web interface in the browser of this computer. Sign in there with the password.
+platform-web-password-first = Set the password first.
+platform-web-password-busy = Setting the password ...
 platform-web-open-browser = Open in browser
 platform-web-devices = Phone or tablet
 platform-web-address = Address
 platform-web-address-help = Choose the network that the phone is in.
 platform-web-copy = Copy address
 platform-web-qr-show = Show QR code
-platform-web-qr-new = New QR code
-platform-web-qr-hint = Scan it with the camera of the phone. The code signs in one device.
+platform-web-qr-hide = Hide QR code
+platform-web-qr-hint = Scan it with the camera of the phone and sign in there with the password.
 platform-web-qr-alt = QR code for the web interface
-platform-web-qr-left = Valid for { $time }.
-platform-web-qr-expired = The QR code has expired. Create a new one.
 platform-web-qr-failed = The address is too long for a QR code. Copy the address instead.
-platform-web-plain-http = The connection is not encrypted (http). Use it only in a network you trust.
+platform-web-plain-http = Without HTTPS the connection is not encrypted. Use it only in your own network.
 platform-web-unsupported = This Ferrosky is older than this program and has no switch for the web interface. Update it.
 
 ## Updates

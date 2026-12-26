@@ -156,15 +156,15 @@ fn render_forms(harness: &mut Harness<'_, &mut App>, output: &Path) {
         (Some(Action::Setup), "setup"),
         (Some(Action::Diagnostics), "diagnostics"),
         (Some(Action::About), "about"),
-        (None, "pairing"),
+        (None, "remote"),
     ] {
         let app = harness.state_mut();
         if let Some(action) = action {
             app.shell_action(&ctx, action);
         } else {
-            app.remote_pairing
-                .apply(crate::remote_pairing::Update::Saved(Ok(Vec::new())));
-            app.remote_pairing.open();
+            app.remote
+                .apply(crate::remote::Update::Saved(Ok(Vec::new())));
+            app.remote.open();
         }
         render_set(harness, output, stage);
         let close = harness.get_by_role_and_label(Role::Button, "Close").rect();

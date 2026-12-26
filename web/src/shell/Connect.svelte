@@ -11,7 +11,7 @@
   import Settings from "./Settings.svelte";
 
   interface Props {
-    onconnect: (url: string, pairLink: string | null) => void;
+    onconnect: (url: string) => void;
   }
   let { onconnect }: Props = $props();
 
@@ -20,7 +20,14 @@
   let search = $state<"running" | "done" | "failed" | "denied">("running");
   let found = $state.raw<FoundDaemon[]>([]);
 
+  let inFlight = false;
+  let mounted = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+
   async function look() {
+    if (!mounted || document.hidden || inFlight) return;
+    clearTimeout(retry);
+    inFlight = true;
     search = "running";
     try {
       if (!(await allowLocalNetwork())) {
@@ -31,16 +38,34 @@
       search = "done";
     } catch {
       search = "failed";
+    } finally {
+      inFlight = false;
+      if (mounted && !document.hidden && search !== "denied") {
+        retry = setTimeout(() => void look(), found.length ? 30000 : 4000);
+      }
     }
   }
-  onMount(() => void look());
+  onMount(() => {
+    mounted = true;
+    const resume = () => {
+      clearTimeout(retry);
+      if (!document.hidden && search !== "denied") void look();
+    };
+    document.addEventListener("visibilitychange", resume);
+    void look();
+    return () => {
+      mounted = false;
+      clearTimeout(retry);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  });
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
     try {
-      const { url, pair } = parseAddress(address);
+      const url = parseAddress(address);
       invalid = false;
-      onconnect(url, pair);
+      onconnect(url);
     } catch {
       invalid = true;
     }
@@ -54,11 +79,11 @@
   <Card title={t("shell.connect.foundTitle")}>
     <div class="found">
       {#each found as daemon (daemon.url)}
-        <Button block onclick={() => onconnect(daemon.url, null)}>
+        <Button block onclick={() => onconnect(daemon.url)}>
           <span class="daemon"><strong>{daemon.name}</strong><span>{daemon.url}</span></span>
         </Button>
       {/each}
-      {#if search !== "done" || found.length === 0}
+      {#if search === "failed" || search === "denied" || found.length === 0}
         <p role="status">{t(`shell.connect.search.${search}`)}</p>
       {/if}
       <Button busy={search === "running"} onclick={() => void look()}>{t("shell.connect.searchAgain")}</Button>

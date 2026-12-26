@@ -103,8 +103,14 @@ fn service_info(
     let name = format!("Ferrosky {} {short_id}", instance.name);
     let host = format!("ferrosky-{id}.local.");
     let id = instance.id.to_string();
+    let computer = ["COMPUTERNAME", "HOSTNAME"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|name| !name.trim().is_empty() && name.len() <= 200)
+        .unwrap_or_default();
     let properties = [
         ("instance", instance.name.as_str()),
+        ("computer", computer.as_str()),
         ("id", id.as_str()),
         ("apiVersion", API_VERSION),
         ("tls", if tls { "true" } else { "false" }),

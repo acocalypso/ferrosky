@@ -106,6 +106,7 @@ fn populate(app: &mut App, ctx: &egui::Context, profile: ferrosky_proto::Uuid) {
     ));
 }
 
+#[allow(clippy::too_many_lines, reason = "one block per opt-in review")]
 fn walk_all(app: &mut App, walk: &mut Walk) {
     let gpu = create_render_state(
         default_wgpu_setup(),
@@ -134,6 +135,11 @@ fn walk_all(app: &mut App, walk: &mut Walk) {
     h.run_steps(4);
     if std::env::var_os("FERROSKY_TREE_REVIEW").is_some() {
         sequence_tree(&mut h, walk);
+        return;
+    }
+    if std::env::var_os("FERROSKY_ACCESS_REVIEW").is_some() {
+        remote_dialogs(&mut h, walk);
+        web_pages(&mut h, walk);
         return;
     }
     if std::env::var_os("FERROSKY_SIMPLE_REVIEW").is_some() {
@@ -617,7 +623,7 @@ fn shell_dialogs(h: &mut H<'_, '_>, walk: &mut Walk) {
         ),
         (
             None,
-            "dialog-pairing",
+            "dialog-remote",
             DialogSpec::new("dialogs-remote-connection", "shell-close"),
         ),
     ] {
@@ -626,16 +632,16 @@ fn shell_dialogs(h: &mut H<'_, '_>, walk: &mut Walk) {
         if let Some(action) = action {
             app.shell_action(&ctx, action);
         } else {
-            app.remote_pairing
-                .apply(crate::remote_pairing::Update::Saved(Ok(Vec::new())));
-            app.remote_pairing.open();
-            app.remote_pairing
-                .apply(crate::remote_pairing::Update::Access(Ok(access_tokens())));
+            app.remote
+                .apply(crate::remote::Update::Saved(Ok(Vec::new())));
+            app.remote.open();
+            app.remote
+                .apply(crate::remote::Update::Access(Ok(access_tokens())));
         }
         h.run_steps(4);
         walk.dialog(h, name, spec);
     }
-    reset(h);
+    remote_dialogs(h, walk);
     h.state_mut().nina_import = crate::nina_import::tests::sample();
     h.run_steps(4);
     walk.dialog(
@@ -652,12 +658,38 @@ fn shell_dialogs(h: &mut H<'_, '_>, walk: &mut Walk) {
     h.run_steps(4);
 }
 
+/// The sign-in form in every state, and the form for a new password.
+fn remote_dialogs(h: &mut H<'_, '_>, walk: &mut Walk) {
+    for (name, panel) in crate::remote::examples() {
+        reset(h);
+        h.state_mut().remote = panel;
+        h.run_steps(4);
+        walk.dialog(
+            h,
+            name,
+            DialogSpec::new("dialogs-remote-connection", "shell-close"),
+        );
+    }
+    h.state_mut().remote = crate::remote::Panel::default();
+    reset(h);
+}
+
+/// Settings > Web interface in every state.
+fn web_pages(h: &mut H<'_, '_>, walk: &mut Walk) {
+    open(h, Area::Settings);
+    h.state_mut().settings_tab = SettingsTab::Web;
+    for (name, panel) in crate::platform::web::examples() {
+        h.state_mut().web = panel;
+        stage(h, walk, name, None);
+    }
+}
+
 /// The daemon's administrator, a phone with the longest name and an expired script token.
 fn access_tokens() -> Vec<ferrosky_proto::TokenDto> {
     serde_json::from_value(serde_json::json!([
         {"name": "admin", "scope": "admin", "prefix": "fsk_ab12",
          "createdAt": "2026-11-19T16:00:00Z"},
-        {"name": "pair-Wohnzimmer-Tablet-Sternwarte-Dach-0193f2c1a7b4", "scope": "control",
+        {"name": "pair-0193f2c1a7b47000800000000000abcd-Wohnzimmer-Tablet-Dachwar", "scope": "control",
          "prefix": "fsk_cd34", "createdAt": "2026-12-01T18:30:00Z",
          "expiresAt": "2099-12-01T18:30:00Z"},
         {"name": "nightly-report", "scope": "read", "prefix": "fsk_ef56",
@@ -835,12 +867,7 @@ fn platform(h: &mut H<'_, '_>, walk: &mut Walk) {
         .set_time_result(Err("The clock could not be set.".to_owned()));
     stage(h, walk, "site-time-error", None);
 
-    // Settings > Web interface.
-    h.state_mut().settings_tab = SettingsTab::Web;
-    for (name, panel) in crate::platform::web::examples() {
-        h.state_mut().web = panel;
-        stage(h, walk, name, None);
-    }
+    web_pages(h, walk);
 
     // Settings > Updates.
     h.state_mut().settings_tab = SettingsTab::Updates;
@@ -914,19 +941,19 @@ fn platform(h: &mut H<'_, '_>, walk: &mut Walk) {
     // Remote connection > AI clients (MCP), scrolled into view.
     open(h, Area::Tonight);
     for (enabled, name) in [
-        (true, "dialog-pairing-mcp"),
-        (false, "dialog-pairing-mcp-off"),
+        (true, "dialog-remote-mcp"),
+        (false, "dialog-remote-mcp-off"),
     ] {
         h.state_mut()
             .features
             .set(capabilities(&json!({"mcpEnabled": enabled})));
         reset(h);
         let app = h.state_mut();
-        app.remote_pairing
-            .apply(crate::remote_pairing::Update::Saved(Ok(Vec::new())));
-        app.remote_pairing.open();
-        app.remote_pairing
-            .apply(crate::remote_pairing::Update::Access(Ok(access_tokens())));
+        app.remote
+            .apply(crate::remote::Update::Saved(Ok(Vec::new())));
+        app.remote.open();
+        app.remote
+            .apply(crate::remote::Update::Access(Ok(access_tokens())));
         h.run_steps(4);
         walk.scroll = Some("platform-mcp-title");
         walk.dialog(

@@ -126,6 +126,7 @@ pub(crate) const TABLE: &[(&str, Class)] = &[
         "framingUpload",
         Class::Waiver("the request body is not JSON (an upload); use REST"),
     ),
+    ("getAccessStatus", Class::Generic),
     ("getActivePolarSession", Class::Generic),
     ("getAlpacaHosts", Class::Generic),
     ("getAutofocusReport", Class::Generic),
@@ -306,6 +307,10 @@ pub(crate) const TABLE: &[(&str, Class)] = &[
     ("list_templates", Class::Tool("list_target_templates")),
     ("loadSchedulerPlan", Class::Generic),
     ("loadSequence", Class::Tool("load_sequence")),
+    (
+        "loginWithPassword",
+        Class::Waiver("the access password is for people; an AI program must not handle it"),
+    ),
     ("logs", Class::Tool("read_log")),
     ("markGuideIncident", Class::Generic),
     ("mcp_server", Class::Generic),
@@ -415,6 +420,10 @@ pub(crate) const TABLE: &[(&str, Class)] = &[
     ("selectPhd2Profile", Class::Generic),
     ("selectPolarReferenceStar", Class::Generic),
     ("sendSessionReport", Class::Generic),
+    (
+        "setAccessPassword",
+        Class::Waiver("the access password is for people; an AI program must not handle it"),
+    ),
     ("setAlpacaHosts", Class::Generic),
     ("setDomeFollowing", Class::Tool("control_dome")),
     (
@@ -438,6 +447,10 @@ pub(crate) const TABLE: &[(&str, Class)] = &[
     ("setSchedulerPriorities", Class::Generic),
     ("setSequenceTarget", Class::Generic),
     ("setSwitchChannel", Class::Tool("set_switch")),
+    (
+        "setUpAccess",
+        Class::Waiver("the access password is for people; an AI program must not handle it"),
+    ),
     (
         "set_mcp_server",
         Class::Waiver(

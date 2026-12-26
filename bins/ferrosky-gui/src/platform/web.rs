@@ -2,18 +2,19 @@
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
 //! Settings > Web interface: switch the daemon's web server on and off, let other devices on the
-//! network in, and pair a browser, on this computer with one click or on a phone with a QR code.
+//! network in, and open it, on this computer with one click or on a phone with a QR code of the
+//! address. The access password has to be set before the web server goes on.
 
 use super::{busy, card_gap, muted};
+use crate::access_password::{self, NewPassword, Secret};
 use crate::i18n::tr;
 use crate::theme::components::{Banner, Button, Card, Check, Field, FieldWidth, Severity};
 use crate::theme::{self, components::status_text};
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText, Sense, Vec2, emath::GuiRounding as _};
 use ferrosky_client::{Client, ClientError};
-use ferrosky_proto::{PairingCodeDto, Timestamp, WebInterfaceDto, WebInterfaceRequest};
+use ferrosky_proto::{WebInterfaceDto, WebInterfaceRequest};
 use qrcodegen::{QrCode, QrCodeEcc};
-use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 /// How often the open page asks for the addresses again; the network of a laptop changes.
@@ -43,53 +44,57 @@ impl From<ClientError> for Failure {
     }
 }
 
-/// What a new pairing code is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Purpose {
-    /// Open the web interface in the browser of this computer.
-    Open,
-    /// Show the QR code for another device.
-    Show,
-}
-
 /// A request to run against the daemon.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
-    /// Read the switch.
+    /// Read the switch and whether the access password is set.
     Load,
     /// Change the switch.
     Set(WebInterfaceRequest),
-    /// Create a pairing code.
-    Pair(Purpose),
+    /// Set the access password.
+    Password(Secret),
+    /// Open the web interface in the browser of this computer.
+    Open,
 }
+
+/// The switch, and whether the access password is set. A daemon without passwords says `None`.
+pub(crate) type Reading = (WebInterfaceDto, Option<bool>);
 
 /// The answer of the daemon.
 pub(crate) enum Update {
-    /// The switch after a [`Action::Load`].
-    Loaded(Result<WebInterfaceDto, Failure>),
+    /// The state after a [`Action::Load`].
+    Loaded(Result<Reading, Failure>),
     /// The switch after a [`Action::Set`].
     Set(Result<WebInterfaceDto, Failure>),
-    /// A pairing code, and the daemon address the interface itself uses.
-    Paired(Purpose, String, Result<Box<PairingCodeDto>, Failure>),
+    /// The answer to a [`Action::Password`].
+    Password(Result<(), Failure>),
+    /// The address to open.
+    Open(String),
+}
+
+async fn load(client: &Client) -> Result<Reading, Failure> {
+    let web = client.web_interface().await?;
+    match client.access_status().await.map_err(Failure::from) {
+        Ok(access) => Ok((web, Some(access.password_set))),
+        Err(Failure::Unsupported) => Ok((web, None)),
+        Err(error) => Err(error),
+    }
 }
 
 impl Action {
     /// Run the request.
     pub(crate) async fn execute(self, client: Client) -> Update {
         match self {
-            Self::Load => Update::Loaded(client.web_interface().await.map_err(Into::into)),
+            Self::Load => Update::Loaded(load(&client).await),
             Self::Set(request) => {
                 Update::Set(client.set_web_interface(&request).await.map_err(Into::into))
             }
-            Self::Pair(purpose) => Update::Paired(
-                purpose,
-                client.base_url().to_string(),
-                client
-                    .system_pairing_code()
+            Self::Password(password) => Update::Password(
+                access_password::set(&client, password)
                     .await
-                    .map(Box::new)
                     .map_err(Into::into),
             ),
+            Self::Open => Update::Open(client.base_url().to_string()),
         }
     }
 }
@@ -100,28 +105,29 @@ enum Working {
     On,
     Off,
     Network,
-    Pair(Purpose),
-}
-
-/// The pairing link behind the shown QR code.
-struct Invite {
-    link: String,
-    expires_at: Timestamp,
-    /// Not scrolled into view yet.
-    fresh: bool,
+    Password,
 }
 
 /// State of the page.
 #[derive(Default)]
+#[allow(clippy::struct_excessive_bools, reason = "independent view flags")]
 pub(crate) struct Panel {
     state: Option<Result<WebInterfaceDto, Failure>>,
     loading: bool,
     next_load: Option<Instant>,
     working: Option<Working>,
-    /// Why the last change or pairing failed.
+    /// Whether the access password is set; `None` until known.
+    password_set: Option<bool>,
+    new_password: NewPassword,
+    /// The password was just set on this page.
+    password_saved: bool,
+    /// Why the last change failed.
     error: Option<String>,
     address: Option<String>,
-    invite: Option<Invite>,
+    /// The QR code of the address is open.
+    qr: bool,
+    /// It was just opened and is not scrolled into view yet.
+    reveal_qr: bool,
     copied: bool,
 }
 
@@ -139,7 +145,12 @@ impl Panel {
                 self.next_load = Some(Instant::now() + REFRESH);
                 // A change under way answers with newer facts than this reading.
                 if self.working.is_none() {
-                    self.take(result);
+                    if let Ok((_, set)) = &result
+                        && self.password_set != Some(true)
+                    {
+                        self.password_set = *set;
+                    }
+                    self.take(result.map(|(web, _)| web));
                 }
             }
             Update::Set(result) => {
@@ -150,24 +161,18 @@ impl Panel {
                     Err(Failure::Unsupported) => self.take(Err(Failure::Unsupported)),
                 }
             }
-            Update::Paired(purpose, base, result) => {
+            Update::Password(result) => {
                 self.working = None;
-                // The daemon keeps one code at a time, so an older QR code is dead now.
-                self.invite = None;
-                match (result, purpose) {
-                    (Ok(code), Purpose::Open) => return Some(pair_url(&base, &code.link)),
-                    (Ok(code), Purpose::Show) => {
-                        self.invite = Some(Invite {
-                            link: code.link,
-                            expires_at: code.expires_at,
-                            fresh: true,
-                        });
+                match result {
+                    Ok(()) => {
+                        self.password_set = Some(true);
+                        self.password_saved = true;
                     }
-                    (Err(Failure::Text(error)), _) => self.error = Some(error),
-                    // No pairing on this daemon: the page itself asks for a token.
-                    (Err(Failure::Unsupported), _) => return Some(base),
+                    Err(Failure::Text(error)) => self.error = Some(error),
+                    Err(Failure::Unsupported) => self.password_set = None,
                 }
             }
+            Update::Open(address) => return Some(address),
         }
         None
     }
@@ -183,7 +188,7 @@ impl Panel {
             self.copied = false;
         }
         if addresses.is_empty() {
-            self.invite = None;
+            self.qr = false;
         }
         self.state = Some(result);
     }
@@ -240,11 +245,11 @@ impl Panel {
                 self.switch_card(ui, language, &state, local, &mut actions);
                 if state.enabled {
                     card_gap(ui);
-                    self.browser_card(ui, language, &mut actions);
+                    Self::browser_card(ui, language, local, &mut actions);
                 }
                 if state.enabled && !state.network_urls.is_empty() {
                     card_gap(ui);
-                    self.device_card(ui, language, &state, &mut actions);
+                    self.device_card(ui, language, &state);
                 }
             });
         actions
@@ -275,16 +280,28 @@ impl Panel {
                         language.t("platform-web-not-installed"),
                     );
                 }
+                // Nobody gets in before the password is set, so it comes first.
+                let locked = self.password_set == Some(false) && state.available;
+                if locked {
+                    self.password_form(ui, language, actions);
+                } else if self.password_saved {
+                    status_text(ui, Severity::Success, language.t("dialogs-password-saved"));
+                }
                 let idle = self.working.is_none();
                 let (button, wanted, turning) = if state.enabled {
                     let text = language.t("platform-web-turn-off");
                     (Button::secondary(text), false, Working::Off)
                 } else {
                     let text = language.t("platform-web-turn-on");
-                    (Button::primary(text), true, Working::On)
+                    let button = if locked {
+                        Button::secondary(text)
+                    } else {
+                        Button::primary(text)
+                    };
+                    (button, true, Working::On)
                 };
                 let turning_now = matches!(self.working, Some(Working::On | Working::Off));
-                let possible = idle && (state.enabled || state.available);
+                let possible = idle && (state.enabled || (state.available && !locked));
                 if ui
                     .add_enabled(possible, button.loading(turning_now))
                     .clicked()
@@ -293,14 +310,28 @@ impl Panel {
                 }
                 if state.enabled {
                     muted(ui, language.t("platform-web-off-hint"));
+                } else if locked {
+                    status_text(
+                        ui,
+                        Severity::Info,
+                        language.t("platform-web-password-first"),
+                    );
                 }
                 if state.network_always {
                     muted(ui, language.t("platform-web-network-always"));
                 } else {
                     let mut network = state.network;
                     let check = Check::new(&mut network, language.t("platform-web-network"));
-                    if ui.add_enabled(idle, check).changed() {
+                    let blocked = locked && !state.network;
+                    if ui.add_enabled(idle && !blocked, check).changed() {
                         self.set(Working::Network, state.enabled, Some(network), actions);
+                    }
+                    if blocked && state.enabled {
+                        status_text(
+                            ui,
+                            Severity::Info,
+                            language.t("platform-web-password-first"),
+                        );
                     }
                     let hint = if local && cfg!(windows) {
                         "platform-web-network-hint-windows"
@@ -329,28 +360,47 @@ impl Panel {
             });
     }
 
-    fn browser_card(&mut self, ui: &mut egui::Ui, language: Language, actions: &mut Vec<Action>) {
+    /// Set the access password, in the place where it is missing.
+    fn password_form(&mut self, ui: &mut egui::Ui, language: Language, actions: &mut Vec<Action>) {
+        ui.label(RichText::new(language.t("dialogs-password-title")).strong());
+        ui.label(language.t("dialogs-password-purpose"));
+        let form = ui.add_enabled_ui(self.working.is_none(), |ui| {
+            let button = language.t("dialogs-password-set");
+            self.new_password.show(ui, language, button)
+        });
+        if let Some(password) = form.inner {
+            self.working = Some(Working::Password);
+            self.error = None;
+            actions.push(Action::Password(password));
+        }
+        if self.working == Some(Working::Password) {
+            busy(ui, language.t("platform-web-password-busy"));
+        }
+        ui.separator();
+    }
+
+    fn browser_card(ui: &mut egui::Ui, language: Language, local: bool, actions: &mut Vec<Action>) {
         Card::new()
             .title(language.t("platform-web-here"))
             .fill_width()
             .show(ui, |ui| {
-                muted(ui, language.t("platform-web-here-hint"));
-                let opening = self.working == Some(Working::Pair(Purpose::Open));
-                let button =
-                    Button::secondary(language.t("platform-web-open-browser")).loading(opening);
-                if ui.add_enabled(self.working.is_none(), button).clicked() {
-                    self.pair(Purpose::Open, actions);
+                // This computer needs no password when Ferrosky runs on it.
+                let hint = if local {
+                    "platform-web-here-hint"
+                } else {
+                    "platform-web-here-hint-remote"
+                };
+                muted(ui, language.t(hint));
+                if ui
+                    .add(Button::secondary(language.t("platform-web-open-browser")))
+                    .clicked()
+                {
+                    actions.push(Action::Open);
                 }
             });
     }
 
-    fn device_card(
-        &mut self,
-        ui: &mut egui::Ui,
-        language: Language,
-        state: &WebInterfaceDto,
-        actions: &mut Vec<Action>,
-    ) {
+    fn device_card(&mut self, ui: &mut egui::Ui, language: Language, state: &WebInterfaceDto) {
         let Some(mut address) = self.address.clone() else {
             return;
         };
@@ -384,23 +434,22 @@ impl Panel {
                         ui.ctx().copy_text(address.clone());
                         self.copied = true;
                     }
-                    let showing = self.working == Some(Working::Pair(Purpose::Show));
-                    let label = if self.invite.is_some() {
-                        "platform-web-qr-new"
+                    let label = if self.qr {
+                        "platform-web-qr-hide"
                     } else {
                         "platform-web-qr-show"
                     };
-                    let button = Button::secondary(language.t(label)).loading(showing);
-                    if ui.add_enabled(self.working.is_none(), button).clicked() {
-                        self.pair(Purpose::Show, actions);
+                    if ui.add(Button::secondary(language.t(label))).clicked() {
+                        self.qr = !self.qr;
+                        self.reveal_qr = self.qr;
                     }
                     if self.copied {
                         status_text(ui, Severity::Success, language.t("platform-copied"));
                     }
                 });
-                if let Some(invite) = &mut self.invite {
-                    let shown = ui.scope(|ui| invitation(ui, language, &address, invite));
-                    if std::mem::take(&mut invite.fresh) {
+                if self.qr {
+                    let shown = ui.scope(|ui| address_code(ui, language, &address));
+                    if std::mem::take(&mut self.reveal_qr) {
                         shown.response.scroll_to_me(None);
                     }
                 }
@@ -419,38 +468,19 @@ impl Panel {
     ) {
         self.working = Some(working);
         self.error = None;
+        self.password_saved = false;
         actions.push(Action::Set(WebInterfaceRequest { enabled, network }));
-    }
-
-    fn pair(&mut self, purpose: Purpose, actions: &mut Vec<Action>) {
-        self.working = Some(Working::Pair(purpose));
-        self.error = None;
-        actions.push(Action::Pair(purpose));
     }
 }
 
-/// The QR code with its remaining time, or the words that it expired.
-fn invitation(ui: &mut egui::Ui, language: Language, address: &str, invite: &Invite) {
-    let left = invite.expires_at.0.duration_since(jiff::Timestamp::now());
-    // Negative when it is over.
-    let left = Duration::try_from(left).unwrap_or_default();
-    if left.is_zero() {
-        status_text(ui, Severity::Warning, language.t("platform-web-qr-expired"));
-        return;
-    }
-    ui.ctx().request_repaint_after(Duration::from_secs(1));
-    let url = pair_url(address, &invite.link);
-    let Ok(code) = QrCode::encode_text(&url, QrCodeEcc::Medium) else {
+/// The QR code of the address.
+fn address_code(ui: &mut egui::Ui, language: Language, address: &str) {
+    let Ok(code) = QrCode::encode_text(address, QrCodeEcc::Medium) else {
         status_text(ui, Severity::Danger, language.t("platform-web-qr-failed"));
         return;
     };
     muted(ui, language.t("platform-web-qr-hint"));
     draw_code(ui, &code, language.t("platform-web-qr-alt"));
-    ui.label(tr!(
-        language,
-        "platform-web-qr-left",
-        time = super::duration_text(left.as_secs_f64())
-    ));
 }
 
 /// Draw the modules in the QR colours of the theme.
@@ -485,21 +515,6 @@ fn draw_code(ui: &mut egui::Ui, code: &QrCode, alt: &str) {
     }
 }
 
-/// The address that opens the web interface and pairs the browser. The link is a one-time
-/// secret, so it goes into the fragment, which a browser never sends to a server.
-fn pair_url(address: &str, link: &str) -> String {
-    let mut url = format!("{}/#pair=", address.trim_end_matches('/'));
-    for byte in link.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
-            url.push(char::from(byte));
-        } else {
-            // Writing to a string cannot fail.
-            let _ = write!(url, "%{byte:02X}");
-        }
-    }
-    url
-}
-
 #[cfg(test)]
 fn state(enabled: bool, urls: &[&str]) -> WebInterfaceDto {
     WebInterfaceDto {
@@ -513,30 +528,15 @@ fn state(enabled: bool, urls: &[&str]) -> WebInterfaceDto {
     }
 }
 
-#[cfg(test)]
-fn code(seconds: i64) -> PairingCodeDto {
-    let expires = if seconds < 0 {
-        jiff::Timestamp::UNIX_EPOCH
-    } else {
-        jiff::Timestamp::now() + Duration::from_secs(seconds.unsigned_abs())
-    };
-    PairingCodeDto {
-        code: "ABCD-EFGH".to_owned(),
-        expires_at: Timestamp(expires),
-        instance_id: ferrosky_proto::Uuid::from_u128(1),
-        tls_fingerprint: None,
-        link: "FSKPAIR1:abc/+=".to_owned(),
-    }
-}
-
 /// Every state of the page with a name, for tests and the screenshot walkthrough.
 #[cfg(test)]
 pub(crate) fn examples() -> Vec<(&'static str, Panel)> {
-    let loaded = |state: WebInterfaceDto| {
+    let with = |state: WebInterfaceDto, password_set: bool| {
         let mut panel = Panel::default();
-        panel.apply(Update::Loaded(Ok(state)));
+        panel.apply(Update::Loaded(Ok((state, Some(password_set)))));
         panel
     };
+    let loaded = |state: WebInterfaceDto| with(state, true);
     let one = ["http://192.168.1.20:7420/"];
     let two = ["http://192.168.1.20:7420/", "http://10.0.0.5:7420/"];
     let missing = WebInterfaceDto {
@@ -552,29 +552,31 @@ pub(crate) fn examples() -> Vec<(&'static str, Panel)> {
     old.apply(Update::Loaded(Err(Failure::Unsupported)));
     let mut waiting = loaded(state(false, &[]));
     waiting.working = Some(Working::On);
-    let mut invited = loaded(state(true, &one));
-    invited.apply(Update::Paired(
-        Purpose::Show,
-        String::new(),
-        Ok(Box::new(code(300))),
-    ));
-    let mut expired = loaded(state(true, &one));
-    expired.apply(Update::Paired(
-        Purpose::Show,
-        String::new(),
-        Ok(Box::new(code(-1))),
-    ));
-    vec![
+    let mut code = loaded(state(true, &one));
+    code.qr = true;
+    let mut chosen = with(state(false, &[]), false);
+    chosen.new_password.fill("sternklare Nacht", "sternklar");
+    let mut set = with(state(false, &[]), false);
+    set.apply(Update::Password(Ok(())));
+    let mut all = vec![
         ("web-off", loaded(state(false, &[]))),
         ("web-turning-on", waiting),
         ("web-on", loaded(state(true, &[]))),
         ("web-network", loaded(state(true, &two))),
         ("web-network-error", loaded(blocked)),
-        ("web-qr", invited),
-        ("web-qr-expired", expired),
+        ("web-qr", code),
+        ("web-password-missing", with(state(false, &[]), false)),
+        ("web-password-differs", chosen),
+        ("web-password-set", set),
+        ("web-on-password-missing", with(state(true, &[]), false)),
         ("web-not-installed", loaded(missing)),
         ("web-unsupported", old),
-    ]
+    ];
+    for (_, panel) in &mut all {
+        // The answer of a real daemon would replace the example.
+        panel.loading = true;
+    }
+    all
 }
 
 #[cfg(test)]
@@ -612,7 +614,7 @@ mod tests {
 
     fn loaded(dto: WebInterfaceDto) -> Panel {
         let mut panel = Panel::default();
-        assert_eq!(panel.apply(Update::Loaded(Ok(dto))), None);
+        assert_eq!(panel.apply(Update::Loaded(Ok((dto, Some(true))))), None);
         panel
     }
 
@@ -665,57 +667,66 @@ mod tests {
     }
 
     #[test]
-    fn a_code_opens_the_browser_or_becomes_a_qr_code() {
-        let mut panel = loaded(state(true, &["http://192.168.1.20:7420"]));
-        let base = || "http://127.0.0.1:7420/".to_owned();
-        let opened = panel.apply(Update::Paired(
-            Purpose::Open,
-            base(),
-            Ok(Box::new(code(300))),
-        ));
-        assert_eq!(
-            opened.as_deref(),
-            Some("http://127.0.0.1:7420/#pair=FSKPAIR1%3Aabc%2F%2B%3D")
+    fn the_browser_opens_the_plain_address_and_the_code_shows_it() {
+        let mut h = harness(
+            loaded(state(true, &["http://192.168.1.20:7420"])),
+            Theme::Dark,
+            Language::English,
         );
-        assert!(panel.invite.is_none());
-        assert_eq!(
-            panel.apply(Update::Paired(
-                Purpose::Show,
-                base(),
-                Ok(Box::new(code(300)))
-            )),
-            None
-        );
-        for theme in [Theme::Day, Theme::Dark, Theme::Night] {
-            let mut panel = loaded(state(true, &["http://192.168.1.20:7420"]));
-            panel.apply(Update::Paired(
-                Purpose::Show,
-                base(),
-                Ok(Box::new(code(300))),
-            ));
-            let h = harness(panel, theme, Language::English);
-            assert!(h.query_by_label("QR code for the web interface").is_some());
-        }
-        panel.apply(Update::Paired(
-            Purpose::Show,
-            base(),
-            Ok(Box::new(code(-1))),
-        ));
-        let h = harness(panel, Theme::Dark, Language::English);
-        assert!(h.query_by_label("QR code for the web interface").is_none());
-        assert!(h.query_by_label_contains("expired").is_some());
+        click(&mut h, "Open in browser");
+        assert_eq!(h.state().1, [Action::Open]);
+        let address = "http://127.0.0.1:7420/";
+        let opened = h.state_mut().0.apply(Update::Open(address.to_owned()));
+        assert_eq!(opened.as_deref(), Some(address));
+        let code = "QR code for the web interface";
+        assert!(h.query_by_label(code).is_none());
+        click(&mut h, "Show QR code");
+        assert!(h.query_by_label(code).is_some());
+        click(&mut h, "Hide QR code");
+        assert!(h.query_by_label(code).is_none());
+        // Switching off drops the code and the address.
+        h.state_mut().0.qr = true;
+        h.state_mut().0.apply(Update::Set(Ok(state(false, &[]))));
+        assert!(!h.state().0.qr && h.state().0.address.is_none());
     }
 
     #[test]
-    fn switching_off_drops_the_code_and_the_address() {
-        let mut panel = loaded(state(true, &["http://192.168.1.20:7420"]));
-        panel.apply(Update::Paired(
-            Purpose::Show,
-            String::new(),
-            Ok(Box::new(code(300))),
-        ));
-        panel.apply(Update::Set(Ok(state(false, &[]))));
-        assert!(panel.invite.is_none() && panel.address.is_none());
+    fn the_password_comes_before_the_server() {
+        let mut panel = Panel::default();
+        panel.apply(Update::Loaded(Ok((state(false, &[]), Some(false)))));
+        let mut h = harness(panel, Theme::Night, Language::German);
+        click(&mut h, "Webserver einschalten");
+        click(&mut h, "Andere Geräte im Netzwerk zulassen (Handy, Tablet)");
+        assert!(h.state().1.is_empty(), "both wait for the password");
+        assert!(h.query_by_label_contains("Lege zuerst").is_some());
+        let form = &mut h.state_mut().0.new_password;
+        form.fill("sternklare Nacht", "sternklare Nacht");
+        h.run_steps(3);
+        click(&mut h, "Passwort festlegen");
+        let secret = Secret::new("sternklare Nacht".to_owned());
+        assert_eq!(h.state().1, [Action::Password(secret)]);
+        assert!(h.state().0.new_password.is_empty());
+        // A refusal keeps the form and says why.
+        let refused = Err(Failure::Text("Nein".to_owned()));
+        h.state_mut().0.apply(Update::Password(refused));
+        h.run_steps(3);
+        assert!(h.query_by_label_contains("Nein").is_some());
+        assert!(h.query_by_label("Neues Passwort").is_some());
+        h.state_mut().0.apply(Update::Password(Ok(())));
+        h.state_mut().1.clear();
+        h.run_steps(3);
+        assert!(h.query_by_label("Neues Passwort").is_none());
+        click(&mut h, "Webserver einschalten");
+        assert!(matches!(h.state().1[..], [Action::Set(_)]));
+    }
+
+    #[test]
+    fn a_daemon_without_passwords_still_switches() {
+        let mut panel = Panel::default();
+        panel.apply(Update::Loaded(Ok((state(false, &[]), None))));
+        let mut h = harness(panel, Theme::Dark, Language::English);
+        click(&mut h, "Turn web server on");
+        assert!(matches!(h.state().1[..], [Action::Set(_)]));
     }
 
     #[test]

@@ -27,6 +27,7 @@ settings-field-exposure-s = Exposure (s)
 settings-field-capture = Capture
 settings-field-capture-binning = Binning
 settings-field-type = Frame type
+settings-field-default-readout = Default readout index
 settings-field-readout-mode = Readout mode
 settings-field-subframe = Subframe
 settings-field-save = Save image

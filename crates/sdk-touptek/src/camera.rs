@@ -19,7 +19,7 @@ use ferrosky_equipment::{
 use jiff::Timestamp;
 
 use crate::ToupTekFamily;
-use crate::native::{Format, Sdk};
+use crate::native::{Format, Sdk, Setting};
 
 const READOUT_GRACE: Duration = Duration::from_secs(10);
 /// The nap between two polls of the video mode while no frame is ready.
@@ -31,6 +31,12 @@ pub(crate) struct Driver {
 }
 
 impl Driver {
+    async fn change(&self, setting: Setting) -> DeviceResult<()> {
+        self.thread
+            .call(move |worker| worker.sdk.change(setting))
+            .await
+    }
+
     pub(crate) async fn new(
         library: PathBuf,
         family: ToupTekFamily,
@@ -46,6 +52,7 @@ impl Driver {
                 pool,
                 pending: None,
                 video: None,
+                power: None,
             })
         })?;
         worker.call(|_| Ok(())).await?;
@@ -63,6 +70,7 @@ struct Worker {
     pool: FramePool,
     pending: Option<Exposure>,
     video: Option<Video>,
+    power: Option<(Instant, Option<f64>)>,
 }
 
 struct Video {
@@ -86,6 +94,7 @@ struct Exposure {
 
 impl Worker {
     fn connect(&mut self) -> DeviceResult<()> {
+        self.power = None;
         self.sdk.connect(&self.identity)
     }
 
@@ -97,9 +106,14 @@ impl Worker {
             bit_depth: format.bit_depth,
             sensor_type: format.sensor,
             pixel_size_um: format.pixel_size_um,
+            readout_modes: if self.sdk.readout().is_ok() {
+                format.readout_modes()
+            } else {
+                Vec::new()
+            },
             exposure_min_s: Duration::from_micros(u64::from(format.min_us)).as_secs_f64(),
             exposure_max_s: Duration::from_micros(u64::from(format.max_us)).as_secs_f64(),
-            ..CameraCaps::default()
+            ..self.sdk.controls()?
         })
     }
 
@@ -278,11 +292,59 @@ impl CameraDriver for Driver {
     async fn status(&mut self) -> DeviceResult<CameraStatus> {
         self.thread
             .call(|worker| {
-                worker.sdk.format()?;
+                let status = worker.sdk.readings()?;
+                if !status.cooler_on {
+                    worker.power = None;
+                } else if worker
+                    .power
+                    .is_none_or(|(time, _)| time.elapsed() >= Duration::from_secs(3))
+                {
+                    worker.power = Some((Instant::now(), worker.sdk.power()));
+                }
                 Ok(CameraStatus {
+                    cooler_power_pct: worker.power.and_then(|(_, value)| value).or(status
+                        .target_temperature_c
+                        .filter(|_| !status.cooler_on)
+                        .map(|_| 0.0)),
                     binning: 1,
-                    ..CameraStatus::default()
+                    readout_mode: worker.sdk.readout().ok().flatten(),
+                    ..status
                 })
+            })
+            .await
+    }
+
+    async fn set_gain(&mut self, value: i32) -> DeviceResult<()> {
+        self.change(Setting::Gain(value)).await
+    }
+
+    async fn set_offset(&mut self, value: i32) -> DeviceResult<()> {
+        self.change(Setting::Offset(value)).await
+    }
+
+    async fn set_usb_limit(&mut self, value: i32) -> DeviceResult<()> {
+        self.change(Setting::Usb(value)).await
+    }
+
+    async fn set_cooler(&mut self, value: bool) -> DeviceResult<()> {
+        self.change(Setting::Cooler(value)).await
+    }
+
+    async fn set_target_temperature(&mut self, value: f64) -> DeviceResult<()> {
+        self.change(Setting::Target(value)).await
+    }
+
+    async fn set_dew_heater(&mut self, value: bool) -> DeviceResult<()> {
+        self.change(Setting::Dew(value)).await
+    }
+
+    async fn set_readout_mode(&mut self, mode: u32) -> DeviceResult<()> {
+        self.thread
+            .call(move |worker| {
+                if worker.pending.is_some() || worker.video.is_some() {
+                    return Err(DeviceError::busy("camera acquisition in progress"));
+                }
+                worker.sdk.set_readout(mode)
             })
             .await
     }
@@ -343,6 +405,7 @@ mod tests {
             pool: FramePool::new(1),
             pending: None,
             video: None,
+            power: None,
         };
         let request = StreamRequest {
             duration: Duration::from_millis(5),

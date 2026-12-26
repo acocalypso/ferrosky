@@ -1,4 +1,4 @@
-## Dialogs: diagnostics bundle, About and remote pairing.
+## Dialogs: diagnostics bundle, About, remote connection and access password.
 
 ## Diagnostics bundle
 
@@ -36,36 +36,46 @@ dialogs-about-daemon-host = Connected computer: { $os }/{ $arch }, instance { $i
 dialogs-about-not-connected = Not connected to a computer
 dialogs-about-licence = Licence: MPL-2.0
 
-## Remote connection and pairing
+## Remote connection
 
 dialogs-remote-connection = Remote connection
-dialogs-pairing-saved = Saved connections
-dialogs-pairing-connect = Connect
-dialogs-pairing-forget = Forget
+dialogs-remote-saved = Saved connections
+dialogs-remote-connect = Connect
+dialogs-remote-forget = Forget
     .tooltip = Revoke the access of this computer there and remove it here
-dialogs-pairing-find = Find computers with Ferrosky on this network
-dialogs-pairing-none-found = No Ferrosky found. Enter an address below.
-dialogs-pairing-address = Address of the computer
-dialogs-pairing-code = Pairing code or link
-dialogs-pairing-client-name = Name for this client
-dialogs-pairing-client-name-invalid = Use 1 to 25 UTF-8 bytes without control characters. Accented letters can take more than one byte.
-dialogs-pairing-remember = Remember this connection on this computer
-dialogs-pairing-http-warning = HTTP sends the code and token unencrypted. Anyone who can read the traffic can take over the connection. Use HTTPS or a private tunnel outside your trusted network.
-dialogs-pairing-pair = Pair and connect
-dialogs-pairing-create-code = Create a code for the connected computer
-dialogs-pairing-expires = Expires at { $time }
-dialogs-pairing-link = Pairing link
-dialogs-pairing-copy = Copy
-dialogs-pairing-no-tls = Without TLS, the code and client token travel in plain text.
-dialogs-pairing-expired = The pairing code expired.
-dialogs-pairing-not-admin = Connect to Ferrosky as an administrator.
-dialogs-pairing-unreachable = Could not reach Ferrosky ({ $error }).
-dialogs-pairing-not-ferrosky = The address does not answer like Ferrosky.
-dialogs-pairing-bad-code = Enter the pairing code shown on the host, or paste its pairing link.
-dialogs-pairing-not-paired = Not paired: { $error }.
-dialogs-pairing-daemon-changed = Not paired: Ferrosky changed during pairing.
-dialogs-pairing-not-revoked = Removed from this computer, but Ferrosky did not revoke the token ({ $error }). Revoke its `pair-` entry in the access list of Ferrosky.
-dialogs-pairing-not-remembered = Could not remember the connection. { $error }
+dialogs-remote-find = Find computers with Ferrosky on this network
+dialogs-remote-none-found = No Ferrosky found. Enter an address below.
+dialogs-remote-address = Address of the computer
+dialogs-remote-remember = Remember this connection on this computer
+dialogs-remote-address-missing = Choose a computer that was found, or enter its address.
+dialogs-remote-next = Continue
+dialogs-remote-check-again = Check again
+dialogs-remote-first-password = No password is set here yet. Choose one now: every further device signs in with it.
+dialogs-remote-sign-in = Sign in
+dialogs-remote-set-and-connect = Set password and connect
+dialogs-remote-not-admin = You have to be connected as an administrator for this.
+dialogs-remote-unreachable = Could not reach Ferrosky ({ $error }).
+dialogs-remote-not-ferrosky = The address does not answer like Ferrosky.
+dialogs-remote-too-old = The Ferrosky at this address is older than this program and does not know passwords yet. Update it.
+dialogs-remote-daemon-changed = Not signed in: another Ferrosky answers at this address now.
+dialogs-remote-not-revoked = Removed from this computer, but the access is still valid there ({ $error }). Revoke it in the access list of that computer.
+dialogs-remote-not-remembered = Could not remember the connection. { $error }
+
+## Access password
+
+dialogs-password = Password
+dialogs-password-new = New password
+dialogs-password-repeat = Repeat password
+dialogs-password-show = Show password
+dialogs-password-missing = Enter the password.
+dialogs-password-rules = Choose at least 8 characters.
+dialogs-password-repeat-missing = Enter the password once more.
+dialogs-password-differs = The two entries differ.
+dialogs-password-title = Access password
+dialogs-password-purpose = Every further device signs in with it, for example your phone.
+dialogs-password-set = Set password
+dialogs-password-change = Set or change the access password
+dialogs-password-saved = The new password is valid. Devices that are signed in stay signed in.
 
 ## Access tokens of the connected daemon
 
@@ -78,6 +88,6 @@ dialogs-access-created = since { $date }
 dialogs-access-expires = until { $date }
 dialogs-access-expired = expired { $date }
 dialogs-access-revoke = Revoke { $name }
-dialogs-access-confirm = This device or app loses its access at once and has to be paired again.
+dialogs-access-confirm = This device or app loses its access at once and has to sign in again.
 dialogs-access-confirm-revoke = Revoke access
 dialogs-access-keep = Keep

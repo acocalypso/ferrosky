@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! The access tokens of the connected daemon: which apps, scripts and computers may use it.
+//! Who may use the connected daemon: its access password, and the tokens of apps, scripts and
+//! signed-in devices.
 
 use super::{Failure, Request};
+use crate::access_password::{NewPassword, Secret};
 use crate::i18n::tr;
 use crate::theme::components::{Button, Severity, status_text};
 use crate::ui_preferences::Language;
@@ -18,15 +20,32 @@ pub(super) struct Access {
     pub(super) confirm: Option<String>,
     /// The question was just asked and still has to be scrolled into view.
     reveal: bool,
+    /// The form for a new access password, while it is open.
+    pub(super) password: Option<NewPassword>,
+    /// A new password was just set.
+    saved: bool,
+}
+
+/// Set or replace the access password.
+pub(super) async fn set_password(admin: Option<&Client>, password: Secret) -> Result<(), Failure> {
+    let client = admin.ok_or(Failure::NotAdmin)?;
+    Ok(crate::access_password::set(client, password).await?)
+}
+
+/// The name a token is shown with. A signed-in device has `pair-<id>-<device>`.
+fn shown_name(name: &str) -> &str {
+    name.strip_prefix("pair-")
+        .and_then(|rest| rest.split_once('-'))
+        .filter(|(id, device)| {
+            id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) && !device.is_empty()
+        })
+        .map_or(name, |(_, device)| device)
 }
 
 /// Every token, sorted by name.
 pub(super) async fn load(admin: Option<&Client>) -> Result<Vec<TokenDto>, Failure> {
     let client = admin.ok_or(Failure::NotAdmin)?;
-    let mut tokens = client
-        .tokens()
-        .await
-        .map_err(|error| crate::coach::friendly_error(&error))?;
+    let mut tokens = client.tokens().await?;
     tokens.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(tokens)
 }
@@ -34,10 +53,7 @@ pub(super) async fn load(admin: Option<&Client>) -> Result<Vec<TokenDto>, Failur
 /// Revoke `name`, then read the list again.
 pub(super) async fn revoke(admin: Option<&Client>, name: &str) -> Result<Vec<TokenDto>, Failure> {
     let client = admin.ok_or(Failure::NotAdmin)?;
-    client
-        .revoke_token(name)
-        .await
-        .map_err(|error| crate::coach::friendly_error(&error))?;
+    client.revoke_token(name).await?;
     load(admin).await
 }
 
@@ -47,12 +63,41 @@ impl Access {
         self.confirm = None;
     }
 
+    /// The daemon took the new password.
+    pub(super) fn password_saved(&mut self) {
+        self.password = None;
+        self.saved = true;
+    }
+
+    fn password(&mut self, ui: &mut egui::Ui, requests: &mut Vec<Request>, language: Language) {
+        ui.separator();
+        let Some(form) = &mut self.password else {
+            if ui.button(language.t("dialogs-password-change")).clicked() {
+                self.password = Some(NewPassword::focused());
+                self.saved = false;
+            }
+            if self.saved {
+                status_text(ui, Severity::Success, language.t("dialogs-password-saved"));
+            }
+            return;
+        };
+        ui.label(RichText::new(language.t("dialogs-password-title")).strong());
+        ui.label(language.t("dialogs-password-purpose"));
+        if let Some(password) = form.show(ui, language, language.t("dialogs-password-set")) {
+            requests.push(Request::SetPassword(password));
+        }
+        if ui.button(language.t("common-cancel")).clicked() {
+            self.password = None;
+        }
+    }
+
     pub(super) fn show(
         &mut self,
         ui: &mut egui::Ui,
         requests: &mut Vec<Request>,
         language: Language,
     ) {
+        self.password(ui, requests, language);
         ui.separator();
         let Some(tokens) = &self.tokens else {
             if ui.button(language.t("dialogs-access-show")).clicked() {
@@ -63,7 +108,7 @@ impl Access {
         ui.label(RichText::new(language.t("dialogs-access-title")).strong());
         for token in tokens {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(&token.name).strong());
+                ui.label(RichText::new(shown_name(&token.name)).strong());
                 ui.label(scope(token.scope, language));
                 ui.label(
                     RichText::new(tr!(
@@ -93,7 +138,7 @@ impl Access {
                         .add(Button::quiet(tr!(
                             language,
                             "dialogs-access-revoke",
-                            name = token.name.clone()
+                            name = shown_name(&token.name)
                         )))
                         .clicked()
                 {
@@ -129,4 +174,18 @@ fn scope(scope: Scope, language: Language) -> &'static str {
         Scope::Control => "dialogs-access-control",
         Scope::Admin => "dialogs-access-admin",
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_name;
+
+    #[test]
+    fn a_signed_in_device_is_shown_with_its_own_name() {
+        let id = "0193f2c1a7b47000800000000000abcd";
+        assert_eq!(shown_name(&format!("pair-{id}-Mac-mini")), "Mac-mini");
+        for name in ["admin", "pair-programming", "pair-1-x", "nightly-report"] {
+            assert_eq!(shown_name(name), name);
+        }
+    }
 }

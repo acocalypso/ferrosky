@@ -53,7 +53,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Ferrosky ports Celestia Atlas's solar-system calculations, comet propagator,
 sky projection, reference lines, landscape and survey geometry and renderer.
-The web interface ports its survey tile addressing (`web/src/screens/targets/hips.ts`).
+The web interface ports its survey tile addressing (`web/src/screens/targets/hips.ts`) and
+bundles the viewer itself for its atlas: the npm package `@acocalypso/celestia-atlas` 9.0.0 at
+`093bacb80efdcc7e7863cb1a3b500d09acfa0abf`, with its copy of Astronomy Engine (see below), the
+procedural Milky Way, its 130 named bright stars and the comet elements of the IAU Minor Planet
+Center (`data/comets.json`). Its other catalogues and its constellation lines are not bundled.
 The procedural Milky Way and the cleared Touch'N'Stars meadow come from
 the same repository at `679cb16d0e1d177ccf830db543d1245047f0674e`.
 `crates/atlas/milky-way.png` is a 1024 by 512 conversion of `assets/milky-way.webp`.

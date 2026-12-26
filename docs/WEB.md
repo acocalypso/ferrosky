@@ -67,14 +67,13 @@ Only serve a trusted build. Anyone admitted by the address policy can read
 the static files. Keep tokens, configuration, logs and images outside
 that directory. See [static hosting](API.md) for the serving rules.
 
-## Pair and connect
+## Sign in
 
-Trusted loopback can open directly. Otherwise use the desktop pairing
-dialog or run `ferrosky pair` on the daemon computer. Enter the pairing
-code in the browser and select **Pair**. The browser remembers its token
-for this daemon. Use TLS on a network and sign out on shared devices.
-Signing out attempts to revoke a paired token. If that fails, an
-administrator can revoke it under **System → Access**.
+On the computer Ferrosky runs on, the page opens directly. The first other device asks for a new
+password (first-time setup); every further one signs in with this password. The browser keeps a token
+of its own for this daemon, not the password. Use HTTPS outside your own network and sign out on shared
+devices. **System → Access** lists the signed-in devices, takes their access away and changes the password.
+`ferrosky password` on the computer sets a new one when it is forgotten.
 
 The daemon grants read, control or admin access. A read-only session can
 monitor equipment. Equipment commands and STOP require control or admin.
@@ -116,6 +115,24 @@ on larger displays.
 5. In **Sequence → Night plan**, **Load example plan** gives four well-known
    targets for the coming night. Under **Saved plans** you can also save the
    current projects under a name, load them again or delete them.
+
+## Sky atlas
+
+**Atlas** shows Celestia Atlas, the same sky as in the desktop app: stars, deep-sky
+objects, planets, the horizon of your site and the telescope.
+
+- Drag to move, pinch or use **+** and **-** to zoom, tap an object to choose it. With the
+  keyboard: arrow keys, plus, minus and Enter.
+- The first visit loads the catalogues from the daemon, about 6 MB. The browser keeps them
+  until their version changes.
+- **Framing** shows the field of the connected camera. **Move frame** shifts it with the
+  arrows or by press and hold on the map. Save it as a target or a mosaic, or edit a target of
+  the sequence: open its step in **Sequence** and choose **Edit framing in Celestia Atlas**.
+- Sky images come through the daemon. **Layers** stores them on the Ferrosky computer for
+  nights without internet.
+- **Time** previews the sky at another time. The telescope does not move during the preview.
+- **Point the device** follows the direction of the phone. A browser allows this only over
+  https.
 
 ## If a connection drops
 

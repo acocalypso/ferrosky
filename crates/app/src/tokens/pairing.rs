@@ -42,7 +42,7 @@ pub(super) struct Failures {
 
 impl Failures {
     /// Remaining back-off for a peer that reached the limit.
-    fn blocked(&mut self, peer: IpAddr, now: Instant) -> Option<Duration> {
+    pub(super) fn blocked(&mut self, peer: IpAddr, now: Instant) -> Option<Duration> {
         let (start, count) = *self.peers.get(&peer)?;
         let elapsed = now.saturating_duration_since(start);
         if elapsed >= FAILURE_WINDOW {
@@ -52,7 +52,7 @@ impl Failures {
         (count >= MAX_FAILURES).then(|| FAILURE_WINDOW.saturating_sub(elapsed))
     }
 
-    fn record(&mut self, peer: IpAddr, now: Instant) -> u32 {
+    pub(super) fn record(&mut self, peer: IpAddr, now: Instant) -> u32 {
         if self.peers.len() >= FAILURE_PEERS_MAX {
             self.peers
                 .retain(|_, (start, _)| now.saturating_duration_since(*start) < FAILURE_WINDOW);

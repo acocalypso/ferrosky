@@ -29,7 +29,7 @@ cli-setup-start-question = Ferrosky läuft noch nicht. Jetzt starten, und künft
 cli-setup-not-running-unchanged = Ohne laufendes Ferrosky lässt sich nichts einstellen. Nichts wurde geändert.
 cli-setup-cannot-start = Starten nicht möglich. Es braucht Administratorrechte: sudo ferrosky setup. Startet es auch damit nicht, steht der Grund im Protokoll: journalctl -u 'ferroskyd@*'
 cli-setup-service-silent = Der Dienst antwortet nicht. Siehe: journalctl -u ferroskyd@{ $instance }
-cli-setup-no-terminal = Ohne Terminal kann nicht gefragt werden. Nutze --web on|off und --mcp on|off, --start oder --status.
+cli-setup-no-terminal = Ohne Terminal kann nicht gefragt werden. Nutze --web on|off, --mcp on|off, --password-stdin, --start oder --status.
 cli-setup-web-not-installed = Zu diesem Dienst ist kein Webinterface installiert.
 cli-setup-on = an
 cli-setup-off = aus
@@ -38,8 +38,14 @@ cli-setup-not-installed = nicht installiert
 cli-setup-mcp = KI-Programme (MCP)
 cli-setup-phone = So meldest du ein Handy, Tablet oder einen anderen Computer an:
 cli-setup-scan = Im selben Netzwerk den QR-Code scannen oder diese Adresse öffnen:
-cli-setup-enter-code = Diesen Code eingeben:
-cli-setup-code-short = Er gilt nur kurz. Einen neuen gibt es mit: ferrosky pair
+cli-setup-sign-in = Mit dem Passwort anmelden.
+cli-setup-password = Zugriffspasswort
+cli-setup-password-set = festgelegt
+cli-setup-password-missing = nicht festgelegt
+cli-setup-password-purpose = Lege ein Passwort fest. Damit meldet sich jedes weitere Gerät an, zum Beispiel dein Handy.
+cli-setup-password-change = Das Passwort ist schon festgelegt. Ändern kannst du es mit: ferrosky password
+cli-setup-first-device = Es ist noch kein Passwort festgelegt: Das erste Gerät in deinem Netzwerk, das die Adresse öffnet, legt es fest. Besser jetzt selbst: ferrosky password
+cli-setup-nobody = Es ist noch kein Passwort festgelegt, daher kann sich kein Gerät anmelden. Lege es fest mit: ferrosky password
 cli-setup-firewall-question = Auf diesem Computer ist eine Firewall aktiv. Port { $port } öffnen, damit andere Geräte Ferrosky erreichen?
 cli-setup-firewall-unchanged = Die Firewall ist unverändert. Bei Bedarf selbst öffnen mit:
 cli-setup-web-question = Ferrosky im Browser bedienen, auch vom Handy in deinem Netzwerk?
@@ -90,17 +96,14 @@ cli-token-head-created = ERSTELLT
 cli-token-head-expires = GÜLTIG BIS
 cli-token-never = immer
 
-## ferrosky pair
-cli-pair-requesting = Kopplungscode von { $url } anfordern
-cli-pair-fingerprint = TLS-Zertifikat SHA-256: { $fingerprint }
-cli-pair-no-tls = WARNUNG: Dieser Dienst hat kein TLS. Der Code und der Token des Geräts gehen unverschlüsselt durchs Netzwerk. Koppele nur in einem vertrauenswürdigen Netzwerk oder durch einen privaten Tunnel.
-cli-pair-text =
-    Kopplungscode: { $code }
-    Kopplungslink: { $link }
-    Dienst-ID: { $id }
-    { $transport }
-    Gültig bis: { $expires }
-    Wähle auf dem anderen Gerät diesen Dienst und gib dann den Code ein oder füge den Link ein.
+## ferrosky password
+cli-password-new = Neues Passwort (wird nicht angezeigt):
+cli-password-repeat = Passwort wiederholen:
+cli-password-rules = Das Passwort braucht mindestens 8 Zeichen.
+cli-password-differs = Die beiden Eingaben sind verschieden. Noch einmal von vorn.
+cli-password-not-set = Es wurde kein Passwort festgelegt
+cli-password-no-terminal = Ohne Terminal kann nicht gefragt werden. Übergib das Passwort als eine Zeile auf der Standardeingabe: --stdin
+cli-password-saved = Das neue Passwort gilt. Angemeldete Geräte bleiben angemeldet.
 
 ## ferrosky diagnostics
 cli-diagnostics-requesting = Diagnosepaket von { $url } anfordern

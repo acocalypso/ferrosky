@@ -25,7 +25,8 @@ const HELPER: &str = "ferrosky-devhost";
 const HELPER_TARGET: &str = "i686-pc-windows-msvc";
 
 /// npm packages whose code ends up in the web interface.
-const WEB_PACKAGES: [&str; 5] = [
+const WEB_PACKAGES: [&str; 6] = [
+    "@acocalypso/celestia-atlas",
     "svelte",
     "esm-env",
     "openapi-fetch",
@@ -63,7 +64,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_or_else(|| root.join("target"), |dir| root.join(PathBuf::from(dir)));
     let mut dir = builds.clone();
     if let Some(target) = &target {
-        dir.push(target);
+        // cargo-zigbuild accepts a glibc floor but writes to the unqualified target directory.
+        dir.push(
+            target
+                .split_once(".2.")
+                .map_or(target.as_str(), |(triple, _)| triple),
+        );
     }
     dir.push("release");
     let windows = target
@@ -104,6 +110,21 @@ fn build(
         .current_dir(root)
         .args(["build", "--release", "--locked"])
         .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\u{1f}"));
+    if target.map_or(cfg!(target_env = "msvc"), |target| {
+        target.ends_with("-msvc")
+    }) {
+        // aws-lc can pass 8.3 names to MSVC (CARGO~1 instead of .cargo).
+        // Trim at the common home prefix before that spelling can diverge.
+        let cargo = cargo_home()?;
+        let prefix = env::home_dir()
+            .filter(|home| cargo.starts_with(home))
+            .unwrap_or(cargo);
+        let own = env::var("CFLAGS").unwrap_or_default();
+        build.env(
+            "CFLAGS",
+            format!("{own} /d1trimfile:{}\\", prefix.display()),
+        );
+    }
     for program in programs {
         build.args(["-p", program]);
     }
@@ -120,6 +141,15 @@ fn build(
     }
 }
 
+fn cargo_home() -> Result<PathBuf, String> {
+    match env::var_os("CARGO_HOME") {
+        Some(dir) => Ok(dir.into()),
+        None => Ok(env::home_dir()
+            .ok_or("the home directory is unknown")?
+            .join(".cargo")),
+    }
+}
+
 /// Directories that must not appear in a program, and what stands there instead.
 fn private_paths(root: &Path) -> Result<Vec<(String, &'static str)>, String> {
     let home = env::home_dir().ok_or("the home directory is unknown")?;
@@ -128,7 +158,7 @@ fn private_paths(root: &Path) -> Result<Vec<(String, &'static str)>, String> {
             .map(str::to_owned)
             .ok_or_else(|| format!("{} is not valid Unicode", path.display()))
     };
-    let cargo = env::var_os("CARGO_HOME").map_or_else(|| home.join(".cargo"), PathBuf::from);
+    let cargo = cargo_home()?;
     let sysroot = Command::new(
         env::var_os("RUSTC")
             .as_deref()
@@ -173,10 +203,14 @@ pub fn licences() -> Result<(), String> {
     let file = root.join(LICENCES);
     let dir = file.parent().unwrap_or(&root);
     fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
+    // cargo-about refuses redirected stdout on some Windows shells.
+    let part = file.with_extension("txt.part");
     let made = Command::new("cargo")
         .current_dir(&root)
         .args(["about", "generate", "--workspace", "--all-features"])
-        .args(["--locked", "--fail", "about.hbs"])
+        .args(["--locked", "--fail", "--output-file"])
+        .arg(&part)
+        .arg("about.hbs")
         .output()
         .map_err(|err| format!("cargo about: {err}"))?;
     if !made.status.success() {
@@ -185,7 +219,9 @@ pub fn licences() -> Result<(), String> {
             String::from_utf8_lossy(&made.stderr)
         ));
     }
-    let mut text = String::from_utf8_lossy(&made.stdout).replace("\r\n", "\n");
+    let mut text = fs::read_to_string(&part)
+        .map_err(|err| format!("{}: {err}", part.display()))?
+        .replace("\r\n", "\n");
     let modules = root.join("web/node_modules");
     for package in WEB_PACKAGES {
         let folder = modules.join(package);
@@ -202,7 +238,9 @@ pub fn licences() -> Result<(), String> {
             licence.replace("\r\n", "\n").trim_end()
         );
     }
-    fs::write(&file, text).map_err(|err| format!("{}: {err}", file.display()))?;
+    fs::write(&part, text)
+        .and_then(|()| fs::rename(&part, &file))
+        .map_err(|err| format!("{}: {err}", file.display()))?;
     println!("Wrote {}", file.display());
     Ok(())
 }

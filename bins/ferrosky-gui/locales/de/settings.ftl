@@ -27,6 +27,7 @@ settings-field-exposure-s = Belichtungszeit (s)
 settings-field-capture = Aufnahme
 settings-field-capture-binning = Binning
 settings-field-type = Bildtyp
+settings-field-default-readout = Standard-Ausleseindex
 settings-field-readout-mode = Auslesemodus
 settings-field-subframe = Bildausschnitt
 settings-field-save = Bild speichern

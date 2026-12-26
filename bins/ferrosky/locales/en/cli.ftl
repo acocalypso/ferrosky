@@ -29,7 +29,7 @@ cli-setup-start-question = Ferrosky is not running yet. Start it now, and with t
 cli-setup-not-running-unchanged = Nothing can be set up while Ferrosky is not running. Nothing was changed.
 cli-setup-cannot-start = Cannot start it. This needs administrator rights: sudo ferrosky setup. If it does not start with them either, the log tells why: journalctl -u 'ferroskyd@*'
 cli-setup-service-silent = the service does not answer; see: journalctl -u ferroskyd@{ $instance }
-cli-setup-no-terminal = no terminal to ask in; use --web on|off and --mcp on|off, --start, or --status
+cli-setup-no-terminal = no terminal to ask in; use --web on|off, --mcp on|off, --password-stdin, --start, or --status
 cli-setup-web-not-installed = the web interface is not installed with this daemon
 cli-setup-on = on
 cli-setup-off = off
@@ -38,8 +38,14 @@ cli-setup-not-installed = not installed
 cli-setup-mcp = AI programs (MCP)
 cli-setup-phone = How to sign in a phone, tablet or another computer:
 cli-setup-scan = In the same network, scan the QR code or open this address:
-cli-setup-enter-code = Enter this code:
-cli-setup-code-short = It is valid for a short time. Get a new one with: ferrosky pair
+cli-setup-sign-in = Sign in with the password.
+cli-setup-password = Access password
+cli-setup-password-set = set
+cli-setup-password-missing = not set
+cli-setup-password-purpose = Set a password. Every further device signs in with it, for example your phone.
+cli-setup-password-change = The password is set already. To change it: ferrosky password
+cli-setup-first-device = No password is set yet: the first device in your network that opens the address will set it. Better set it yourself now: ferrosky password
+cli-setup-nobody = No password is set yet, so no device can sign in. Set it with: ferrosky password
 cli-setup-firewall-question = A firewall is active on this computer. Open port { $port } so that other devices can reach Ferrosky?
 cli-setup-firewall-unchanged = The firewall is unchanged. To open it yourself, run:
 cli-setup-web-question = Operate Ferrosky from a browser, also from a phone in your network?
@@ -90,17 +96,14 @@ cli-token-head-created = CREATED
 cli-token-head-expires = EXPIRES
 cli-token-never = never
 
-## ferrosky pair
-cli-pair-requesting = requesting a pairing code from { $url }
-cli-pair-fingerprint = TLS certificate SHA-256: { $fingerprint }
-cli-pair-no-tls = WARNING: this daemon has no TLS. The code and the client's token cross the network in plain text; pair only on a trusted network or through a private tunnel.
-cli-pair-text =
-    Pairing code: { $code }
-    Pairing link: { $link }
-    Daemon ID: { $id }
-    { $transport }
-    Expires: { $expires }
-    Choose this daemon on the other device, then enter the code or paste the link.
+## ferrosky password
+cli-password-new = New password (not shown):
+cli-password-repeat = Repeat password:
+cli-password-rules = The password needs at least 8 characters.
+cli-password-differs = The two entries differ. Once more from the start.
+cli-password-not-set = No password was set
+cli-password-no-terminal = no terminal to ask in; give the password as one line on standard input: --stdin
+cli-password-saved = The new password is valid. Devices that are signed in stay signed in.
 
 ## ferrosky diagnostics
 cli-diagnostics-requesting = requesting the diagnostics bundle from { $url }

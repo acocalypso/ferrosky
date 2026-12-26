@@ -216,6 +216,16 @@ async fn serve_bound(
             port,
             stop.clone(),
             network::lan_addresses,
+            (!core.config().api.mdns_disabled).then(|| (core.instance().clone(), core.role())),
+        ));
+    } else if addresses.iter().any(|a| !a.ip().is_loopback())
+        && !core.config().api.mdns.enabled
+        && !core.config().api.mdns_disabled
+    {
+        servers.spawn(network::announce_shared_api(
+            core.clone(),
+            addresses.clone(),
+            tls.is_some(),
         ));
     }
     ready(&addresses).context("notifying service readiness")?;

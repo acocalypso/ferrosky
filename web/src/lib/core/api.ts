@@ -109,7 +109,7 @@ async function send(input: Request, timeoutMs = TIMEOUT_MS, ownsSession = true):
     const response = await fetch(new Request(input, { headers, signal: controller.signal }));
     const empty = [101, 204, 205, 304].includes(response.status);
     const body = empty ? null : await response.arrayBuffer();
-    if (response.status === 401 && ownsSession && used === getToken() && !input.url.endsWith("/system/pairing/redeem")) {
+    if (response.status === 401 && ownsSession && used === getToken() && !input.url.endsWith("/system/access/login")) {
       unauthorized();
     }
     return new Response(body, { status: response.status, headers: response.headers });

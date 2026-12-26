@@ -4,6 +4,12 @@ import { describe, expect, it } from "vitest";
 import { findDaemons, toDaemons } from "./native";
 
 describe("toDaemons", () => {
+  it("distinguishes default instances by computer and keeps the bound port", () => {
+    const txt = { instance: "default", computer: "Observatory" };
+    expect(toDaemons([{ name: "Ferrosky", port: 61381, hosts: ["192.168.1.20"], txt }])).toEqual([
+      { name: "Observatory · default", url: "http://192.168.1.20:61381" },
+    ]);
+  });
   it("builds addresses, prefers IPv4 and follows the TLS flag", () => {
     expect(
       toDaemons([

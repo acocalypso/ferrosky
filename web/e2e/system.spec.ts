@@ -87,7 +87,7 @@ async function signIn(page: Page, daemon: Daemon, token: string) {
   await page.goto(`${daemon.url}/#/system`);
   await page.getByText("Advanced: access token").click();
   await page.locator('input[name="token"]').fill(token);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with the token" }).click();
   await expect(page.getByRole("navigation", { name: "System areas" })).toBeVisible();
 }
 
@@ -353,12 +353,13 @@ test.describe("system", () => {
     await expect(page.getByText("No preview for this file.")).toBeVisible();
   });
 
-  test("a pairing code counts down and a token is revoked only after asking", async ({ page }) => {
+  test("the password is changed and a token is revoked only after asking", async ({ page }) => {
     await daemon.api("POST", "/system/tokens", { name: LONG.slice(0, 40), scope: "read" });
     await page.goto(`${daemon.url}/#/system/access`);
-    await page.getByRole("button", { name: "Create pairing code" }).click();
-    await expect(page.getByTestId("pairing-code")).toHaveText(/^[\w-]{20,}$/);
-    await expect(page.getByText(/Expires in [45]:\d\d/)).toBeVisible();
+    await page.locator('input[name="new-password"]').fill("stern klar");
+    await page.locator('input[name="repeat-password"]').fill("stern klar");
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.getByText("The new password applies from now on.")).toBeVisible();
     await shot(page, "access");
     const revoke = page.getByRole("button", { name: `Revoke ${LONG.slice(0, 40)}` });
     await revoke.click();
@@ -632,7 +633,7 @@ test.describe("system with smaller scopes", () => {
       await page.goto(`${daemon.url}/#/system/safety`);
       await page.getByRole("button", { name: "Secure now" }).press("Enter");
       if (scope === "read") {
-        await expect(page.locator(".bubble").filter({ hasText: "control scope" })).toBeVisible();
+        await expect(page.locator(".bubble").filter({ hasText: "needs more rights" })).toBeVisible();
         await expect(page.getByRole("dialog")).toHaveCount(0);
       } else {
         await expect(page.getByRole("dialog")).toBeVisible();

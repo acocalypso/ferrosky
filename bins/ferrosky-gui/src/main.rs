@@ -7,6 +7,7 @@
 #![allow(clippy::result_large_err)]
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+mod access_password;
 mod alpaca_hosts;
 mod analysis;
 mod app;
@@ -37,7 +38,7 @@ mod plot_series;
 mod plugins;
 mod polar;
 mod prompts;
-mod remote_pairing;
+mod remote;
 mod scheduler;
 mod sequence;
 mod session_end;

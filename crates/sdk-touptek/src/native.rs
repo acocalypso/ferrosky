@@ -15,6 +15,8 @@
 #![allow(unsafe_code)] // Resolves and calls the vendor ABI, including native frame writes.
 
 use std::ffi::{CString, c_void};
+mod controls;
+pub(crate) use controls::Setting;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::ptr::{NonNull, null_mut};
@@ -30,6 +32,11 @@ const MAX_CAMERAS: usize = 128;
 const ENUM_BYTES: usize = 512 * MAX_CAMERAS;
 const MAX_PIXELS: usize = 128 * 1024 * 1024;
 const FLAG_MONO: u64 = 0x10;
+const FLAG_CG: u64 = 0x0400_0000;
+const FLAG_CG_HDR: u64 = 0x0000_0008_0000_0000;
+const FLAG_LOW_NOISE: u64 = 0x0000_0100_0000_0000;
+const OPTION_CG: u32 = 0x19;
+const OPTION_LOW_NOISE: u32 = 0x38;
 const FLAG_TRIGGER_SOFTWARE: u64 = 0x0008_0000;
 /// The device is a filter wheel.
 pub(crate) const FLAG_FILTERWHEEL: u64 = 0x0000_1000_0000_0000;
@@ -101,6 +108,11 @@ type Open = unsafe extern "system" fn(*const Unit) -> Handle;
 type Close = unsafe extern "system" fn(Handle);
 type OptionWrite = unsafe extern "system" fn(Handle, u32, i32) -> i32;
 type OptionRead = unsafe extern "system" fn(Handle, u32, *mut i32) -> i32;
+type Temperature = unsafe extern "system" fn(Handle, *mut i16) -> i32;
+type Range = unsafe extern "system" fn(Handle, *mut u16, *mut u16, *mut u16) -> i32;
+type ReadLevel = unsafe extern "system" fn(Handle, *mut u16) -> i32;
+type WriteLevel = unsafe extern "system" fn(Handle, u16) -> i32;
+type MaxSpeed = unsafe extern "system" fn(Handle) -> u32;
 type AutoExposure = unsafe extern "system" fn(Handle, i32) -> i32;
 type UIntWrite = unsafe extern "system" fn(Handle, u32) -> i32;
 type Roi = unsafe extern "system" fn(Handle, u32, u32, u32, u32) -> i32;
@@ -124,6 +136,7 @@ pub(crate) struct Candidate {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Format {
+    flags: u64,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) pixels: usize,
@@ -132,6 +145,50 @@ pub(crate) struct Format {
     pub(crate) pixel_size_um: f64,
     pub(crate) min_us: u32,
     pub(crate) max_us: u32,
+}
+
+/// Keep the SDK conversion indices stable. Ultra variants follow the normal modes.
+impl Format {
+    fn gain_modes(self) -> u32 {
+        if self.flags & FLAG_CG_HDR != 0 {
+            3
+        } else if self.flags & FLAG_CG != 0 {
+            2
+        } else {
+            1
+        }
+    }
+
+    fn mode_count(self) -> u32 {
+        let count = self.gain_modes()
+            * if self.flags & FLAG_LOW_NOISE != 0 {
+                2
+            } else {
+                1
+            };
+        if count == 1 { 0 } else { count }
+    }
+
+    pub(crate) fn readout_modes(self) -> Vec<String> {
+        let gains = self.gain_modes();
+        (0..self.mode_count())
+            .map(|index| {
+                if gains == 1 {
+                    return if index == 0 { "Normal" } else { "Ultra mode" }.to_owned();
+                }
+                let gain = match index % gains {
+                    0 => "Low conversion gain",
+                    1 => "High conversion gain",
+                    _ => "HDR",
+                };
+                if index < gains {
+                    gain.to_owned()
+                } else {
+                    format!("{gain} + Ultra mode")
+                }
+            })
+            .collect()
+    }
 }
 
 /// A frame that was copied out of the SDK.
@@ -164,6 +221,13 @@ pub(crate) struct Sdk {
     _library: Option<Library>,
     /// Only libraries that drive focusers export it.
     aaf: Option<Aaf>,
+    temperature: Option<Temperature>,
+    gain_range: Option<Range>,
+    gain: Option<ReadLevel>,
+    set_gain: Option<WriteLevel>,
+    max_speed: Option<MaxSpeed>,
+    speed: Option<ReadLevel>,
+    set_speed: Option<WriteLevel>,
     enumerate: Enumerate,
     open: Open,
     close: Close,
@@ -197,12 +261,27 @@ impl Sdk {
                 unsafe { library.resolve::<$ty>(&name)? }
             }};
         }
+        macro_rules! optional {
+            ($suffix:literal, $ty:ty) => {{
+                let name = CString::new(format!("{}_{}", family.prefix(), $suffix))
+                    .map_err(|_| DeviceError::invalid("invalid camera export name"))?;
+                // SAFETY: the family exports use these C signatures when present.
+                unsafe { library.resolve::<$ty>(&name) }.ok()
+            }};
+        }
         let aaf = CString::new(format!("{}_AAF", family.prefix()))
             .ok()
             // SAFETY: the family export has this C signature.
             .and_then(|name| unsafe { library.resolve::<Aaf>(&name) }.ok());
         Ok(Self {
             aaf,
+            temperature: optional!("get_Temperature", Temperature),
+            gain_range: optional!("get_ExpoAGainRange", Range),
+            gain: optional!("get_ExpoAGain", ReadLevel),
+            set_gain: optional!("put_ExpoAGain", WriteLevel),
+            max_speed: optional!("get_MaxSpeed", MaxSpeed),
+            speed: optional!("get_Speed", ReadLevel),
+            set_speed: optional!("put_Speed", WriteLevel),
             enumerate: resolve!("EnumV2", Enumerate),
             open: resolve!("Open", Open),
             close: resolve!("Close", Close),
@@ -381,6 +460,7 @@ impl Sdk {
             0.0
         };
         Ok(Format {
+            flags,
             width,
             height,
             pixels,
@@ -394,6 +474,67 @@ impl Sdk {
 
     pub(crate) fn format(&self) -> DeviceResult<Format> {
         self.format.ok_or_else(DeviceError::not_connected)
+    }
+
+    pub(crate) fn readout(&self) -> DeviceResult<Option<u32>> {
+        let format = self.format()?;
+        if format.mode_count() == 0 {
+            return Ok(None);
+        }
+        let gains = format.gain_modes();
+        let value = |option, limit| {
+            u32::try_from(self.option_value(option)?)
+                .ok()
+                .filter(|v| *v < limit)
+                .ok_or_else(|| {
+                    DeviceError::new(ErrorKind::Internal, "unexpected SDK readout value")
+                })
+        };
+        let gain = if gains > 1 {
+            value(OPTION_CG, gains)?
+        } else {
+            0
+        };
+        let ultra = if format.flags & FLAG_LOW_NOISE != 0 {
+            value(OPTION_LOW_NOISE, 2)?
+        } else {
+            0
+        };
+        Ok(Some(ultra * gains + gain))
+    }
+
+    pub(crate) fn set_readout(&mut self, mode: u32) -> DeviceResult<()> {
+        let format = self.format()?;
+        if mode >= format.mode_count() {
+            return Err(DeviceError::invalid("unsupported camera readout mode"));
+        }
+        let old = self
+            .readout()?
+            .ok_or_else(|| DeviceError::not_supported("camera readout"))?;
+        if old == mode {
+            return Ok(());
+        }
+        self.stop_pull()?;
+        let gains = format.gain_modes();
+        let gain_changed = old % gains != mode % gains;
+        if gain_changed {
+            self.option(OPTION_CG, (mode % gains).cast_signed())?;
+        }
+        if old / gains != mode / gains
+            && let Err(error) = self.option(OPTION_LOW_NOISE, (mode / gains).cast_signed())
+        {
+            if gain_changed {
+                self.option(OPTION_CG, (old % gains).cast_signed())?;
+            }
+            return Err(error);
+        }
+        if self.readout()? != Some(mode) {
+            return Err(DeviceError::new(
+                ErrorKind::Internal,
+                "camera did not apply the readout mode",
+            ));
+        }
+        Ok(())
     }
 
     pub(crate) fn begin(&mut self, exposure_us: u32) -> DeviceResult<()> {
@@ -664,6 +805,8 @@ pub(crate) mod fake {
     use super::*;
 
     thread_local! {
+        static GAIN: Cell<i32> = const { Cell::new(0) };
+        static ULTRA: Cell<i32> = const { Cell::new(0) };
         /// The trigger option: 0 is the video mode, 1 the software trigger.
         pub(crate) static TRIGGER: Cell<i32> = const { Cell::new(-1) };
         pub(crate) static REMOVED: Cell<bool> = const { Cell::new(false) };
@@ -687,6 +830,8 @@ pub(crate) mod fake {
         }
         let (slots, position, _) = WHEEL.get();
         match option {
+            OPTION_CG => GAIN.set(value),
+            OPTION_LOW_NOISE => ULTRA.set(value),
             OPTION_FILTERWHEEL_SLOT => WHEEL.set((value, position, 0)),
             // Calibration (-1) and every move take two reads.
             OPTION_FILTERWHEEL_POSITION => {
@@ -700,6 +845,8 @@ pub(crate) mod fake {
     unsafe extern "system" fn get_option(_: Handle, option: u32, value: *mut i32) -> i32 {
         let (slots, position, moving) = WHEEL.get();
         let answer = match option {
+            OPTION_CG => GAIN.get(),
+            OPTION_LOW_NOISE => ULTRA.get(),
             OPTION_FILTERWHEEL_SLOT => slots,
             OPTION_FILTERWHEEL_POSITION if moving > 0 => {
                 WHEEL.set((slots, position, moving - 1));
@@ -805,6 +952,13 @@ pub(crate) mod fake {
         Sdk {
             _library: None,
             aaf: Some(aaf),
+            temperature: None,
+            gain_range: None,
+            gain: None,
+            set_gain: None,
+            max_speed: None,
+            speed: None,
+            set_speed: None,
             enumerate,
             open,
             close,
@@ -824,6 +978,7 @@ pub(crate) mod fake {
             pull,
             handle: Some(NonNull::<u64>::dangling().cast()),
             format: Some(Format {
+                flags: 0,
                 width: 8,
                 height: 4,
                 pixels: 32,
@@ -841,6 +996,33 @@ pub(crate) mod fake {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_advertised_camera_options_are_exposed_and_round_trip() {
+        for (flags, count) in [
+            (0, 0),
+            (FLAG_CG, 2),
+            (FLAG_LOW_NOISE, 2),
+            (FLAG_CG | FLAG_LOW_NOISE, 4),
+            (FLAG_CG | FLAG_CG_HDR | FLAG_LOW_NOISE, 6),
+        ] {
+            let mut sdk = fake::sdk();
+            sdk.format.as_mut().unwrap().flags = flags;
+            let modes = sdk.format().unwrap().readout_modes();
+            assert_eq!(modes.len(), count as usize);
+            assert!(sdk.set_readout(count).is_err());
+            if count == 0 {
+                assert_eq!(sdk.readout().unwrap(), None);
+            }
+            if count == 4 {
+                assert_eq!(modes[3], "High conversion gain + Ultra mode");
+            }
+            for mode in (0..count).rev() {
+                sdk.set_readout(mode).unwrap();
+                assert_eq!(sdk.readout().unwrap(), Some(mode));
+            }
+        }
+    }
 
     #[test]
     fn checked_frame_size_matches_contiguous_raw_storage_bounds() {

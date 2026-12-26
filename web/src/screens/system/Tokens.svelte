@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
-  /* Paired devices and tokens, and a pairing code. Token secrets are never given out. */
+  /* The access password, the signed-in devices and tokens. Token secrets are never given out. */
   import { api, unwrap, type Schemas } from "$core/api";
   import { formatDateTime } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
-  import { Badge, Button, Card, confirm } from "$ui";
+  import { Badge, Button, Card, confirm, TextInput } from "$ui";
+  import { passwordProblem } from "../../shell/password";
   import { blocked, done, fail } from "./common";
   import Load from "./Load.svelte";
-  import { countdown, secondsLeft } from "./logic";
 
   type Token = Schemas["TokenDto"];
 
@@ -42,55 +42,55 @@
     }
   }
 
-  let code = $state.raw<(Schemas["PairingCodeDto"] & { skew: number }) | null>(null);
-  let issuing = $state(false);
-  let now = $state(Date.now());
-  const left = $derived(code ? secondsLeft(code.expiresAt, now, code.skew) : 0);
+  const access = resource((signal) => unwrap(api.GET("/system/access", { signal })));
+  let password = $state("");
+  let repeated = $state("");
+  let checked = $state(false);
+  let saving = $state(false);
+  const weak = $derived(checked ? passwordProblem(password, repeated) : null);
 
-  async function issue() {
-    issuing = true;
+  async function save(event: SubmitEvent) {
+    event.preventDefault();
+    checked = true;
+    if (saving || passwordProblem(password, repeated)) return;
+    saving = true;
     try {
-      // The countdown runs on the daemon's clock, which may differ from this device's.
-      const time = await unwrap(api.GET("/system/time"));
-      const skew = Date.parse(time.utc) - Date.now();
-      const issued = await unwrap(api.POST("/system/pairing/code", { body: {} }));
-      now = Date.now();
-      code = { ...issued, skew };
+      await unwrap(api.PUT("/system/access/password", { body: { password } }));
+      password = repeated = "";
+      checked = false;
+      done(t("system.access.passwordSaved"));
+      await access.reload();
     } catch (error) {
       fail(error);
     } finally {
-      issuing = false;
+      saving = false;
     }
   }
-
-  $effect(() => {
-    if (!code) return;
-    const clock = setInterval(() => {
-      now = Date.now();
-      if (code && secondsLeft(code.expiresAt, now, code.skew) === 0) clearInterval(clock);
-      // A used code adds an entry to the list; the daemon sends no event for it.
-      if (Math.floor(now / 1000) % 5 === 0 && !document.hidden) void tokens.reload();
-    }, 1000);
-    return () => clearInterval(clock);
-  });
 </script>
 
 <div class="grid">
-  <Card title={t("system.access.pairTitle")} level={3}>
-    <p>{t("system.access.pairHint")}</p>
-    <Button variant="primary" busy={issuing} disabledReason={blocked("admin")} onclick={() => void issue()}>
-      {t(code ? "system.access.newCode" : "system.access.code")}
-    </Button>
-    {#if code && left > 0}
-      <p class="code" data-testid="pairing-code">{code.code}</p>
-      <p class="tabular">{t("system.access.expires", { time: countdown(left) })}</p>
-      <details>
-        <summary>{t("system.access.link")}</summary>
-        <p class="link">{code.link}</p>
-      </details>
-    {:else if code}
-      <p role="status">{t("system.access.expired")}</p>
-    {/if}
+  <Card title={t("system.access.passwordTitle")} level={3}>
+    <form onsubmit={save}>
+      <p>{t(access.data?.passwordSet === false ? "system.access.passwordMissing" : "system.access.passwordHint")}</p>
+      <TextInput
+        label={t("shell.login.newPassword")}
+        help={t("shell.login.passwordHelp")}
+        error={weak === "rules" ? t("core.error.access-password-rules") : undefined}
+        type="password"
+        autocomplete="new-password"
+        bind:value={password}
+        name="new-password"
+      />
+      <TextInput
+        label={t("shell.login.repeat")}
+        error={weak === "different" ? t("shell.login.different") : undefined}
+        type="password"
+        autocomplete="new-password"
+        bind:value={repeated}
+        name="repeat-password"
+      />
+      <Button type="submit" variant="primary" busy={saving} disabledReason={blocked("admin")}>{t("system.access.passwordSave")}</Button>
+    </form>
   </Card>
 
   <Card title={t("system.access.tokensTitle")} level={3}>
@@ -128,18 +128,10 @@
     align-items: start;
   }
 
-  .code {
-    font-family: var(--font-mono);
-    font-size: var(--text-title);
-    font-weight: var(--weight-strong);
-    overflow-wrap: anywhere;
-    user-select: all;
-  }
-
-  .link {
-    font-family: var(--font-mono);
-    overflow-wrap: anywhere;
-    user-select: all;
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
 
   ul {

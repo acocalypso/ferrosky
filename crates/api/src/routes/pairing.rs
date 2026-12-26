@@ -50,9 +50,9 @@ pub fn routes() -> RouteTable<CoreHandle> {
     route_public!(table, POST "/system/pairing/redeem" => redeem_code)
 }
 
-type PrivateJson<T> = ([(HeaderName, HeaderValue); 1], Json<T>);
+pub(super) type PrivateJson<T> = ([(HeaderName, HeaderValue); 1], Json<T>);
 
-fn private_json<T>(value: T) -> PrivateJson<T> {
+pub(super) fn private_json<T>(value: T) -> PrivateJson<T> {
     (
         [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
         Json(value),
@@ -100,6 +100,15 @@ fn pem_fingerprint(pem: &str) -> Option<String> {
         .decode(body)
         .ok()?;
     Some(ferrosky_proto::pairing::tls_fingerprint(&der))
+}
+
+/// How long the token of a device stays valid.
+pub(super) fn device_token_expiry(core: &CoreHandle) -> Option<Duration> {
+    core.config()
+        .security
+        .paired_token_expiry_days
+        .filter(|days| *days > 0)
+        .map(|days| Duration::from_hours(24 * u64::from(days)))
 }
 
 async fn identity(core: &CoreHandle) -> ApiResult<PairingIdentity> {
@@ -173,12 +182,7 @@ async fn redeem_code(
         );
     }
     let peer = peer.map(|Extension(ConnectInfo(address))| address.ip().to_canonical());
-    let expires = core
-        .config()
-        .security
-        .paired_token_expiry_days
-        .filter(|days| *days > 0)
-        .map(|days| Duration::from_hours(24 * u64::from(days)));
+    let expires = device_token_expiry(&core);
     core.tokens()
         .redeem_pairing_code(&request, peer, expires)
         .await
@@ -235,7 +239,7 @@ fn token_dto(meta: TokenMeta) -> TokenDto {
 }
 
 /// Run a token store write, which hashes and touches the disk, off the async workers.
-async fn store_write<T: Send + 'static>(
+pub(super) async fn store_write<T: Send + 'static>(
     write: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
 ) -> ApiResult<T> {
     tokio::task::spawn_blocking(write)

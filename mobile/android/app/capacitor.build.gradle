@@ -9,6 +9,7 @@ android {
 
 dependencies {
     implementation project(':acovanconis-capacitor-mdns')
+    implementation project(':capgo-capacitor-updater')
 
 }
 

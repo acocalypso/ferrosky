@@ -107,6 +107,8 @@
   "sequence.field.filterKeep": "Keep the current filter",
   "sequence.field.filterTyped": "The filter wheel is not connected: type the filter name. Empty keeps the current filter.",
   "sequence.field.noFilters": "No filters in the profile.",
+  "sequence.editInAtlas": "Edit framing in Celestia Atlas",
+  "sequence.noCoordinates": "This target has no coordinates yet.",
   "sequence.field.target": "Target name",
   "sequence.field.nameMissing": "Enter a target name.",
   "sequence.field.search": "Find in catalogue",

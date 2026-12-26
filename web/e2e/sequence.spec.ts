@@ -299,8 +299,8 @@ test.describe("sequence with read access", () => {
     await page.goto(`${daemon.url}/#/sequence`);
     await page.getByText("Advanced: access token").click();
     await page.locator('input[name="token"]').fill(token);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
+    await expect(page.getByRole("button", { name: "Sign in with the token" })).toHaveCount(0);
     await page.goto(`${daemon.url}/#/sequence`);
     const start = page.getByRole("button", { name: "Start", exact: true });
     await start.click({ force: true });

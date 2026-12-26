@@ -185,9 +185,10 @@ pub(super) enum Action {
         address: String,
         token: String,
     },
-    /// A saved, paired connection; its token comes from the connection store.
+    /// A saved connection; its token comes from the connection store.
     Saved(String),
-    Pair,
+    /// Find another computer and sign in there.
+    SignIn,
     Close,
     Theme(Theme),
 }
@@ -208,7 +209,7 @@ pub(super) struct Screen {
 pub(super) struct View<'a> {
     pub(super) language: Language,
     pub(super) theme: Theme,
-    /// Paired connections saved on this computer; `None` while loading.
+    /// Connections saved on this computer; `None` while loading.
     pub(super) saved: Option<&'a [String]>,
     pub(super) recent: &'a [String],
     /// Label of the current connection, when the screen can return to it.
@@ -264,7 +265,7 @@ impl Screen {
         });
         if action
             .as_ref()
-            .is_some_and(|action| !matches!(action, Action::Pair | Action::Theme(_)))
+            .is_some_and(|action| !matches!(action, Action::SignIn | Action::Theme(_)))
         {
             self.chosen();
         }
@@ -313,7 +314,7 @@ impl Screen {
         action
     }
 
-    /// Paired, discovered and typed remote daemons.
+    /// Saved, discovered and typed remote daemons.
     fn remote_card(&mut self, ui: &mut egui::Ui, view: &View<'_>) -> Option<Action> {
         let language = view.language;
         let palette = view.theme.palette();
@@ -327,11 +328,11 @@ impl Screen {
                     ui.spinner();
                 }
                 Some([]) => {
-                    ui.weak(language.t("setup-launch-no-paired"));
+                    ui.weak(language.t("setup-launch-none-saved"));
                 }
                 Some(saved) => {
                     ui.label(
-                        RichText::new(language.t("setup-launch-paired"))
+                        RichText::new(language.t("setup-launch-saved"))
                             .small()
                             .color(palette.muted),
                     );
@@ -350,13 +351,13 @@ impl Screen {
             ui.add_space(crate::theme::space(ui).inline);
             if ui
                 .add(
-                    egui::Button::new(language.t("setup-launch-pair"))
+                    egui::Button::new(language.t("setup-launch-sign-in"))
                         .min_size(egui::vec2(0.0, 32.0)),
                 )
-                .on_hover_text(language.t_attr("setup-launch-pair", "tooltip"))
+                .on_hover_text(language.t_attr("setup-launch-sign-in", "tooltip"))
                 .clicked()
             {
-                action = Some(Action::Pair);
+                action = Some(Action::SignIn);
             }
             ui.add_space(crate::theme::space(ui).stack);
             let label = ui.label(language.t("setup-launch-address"));
@@ -368,7 +369,7 @@ impl Screen {
                             ui,
                             &mut self.address,
                             crate::theme::components::FieldWidth::Default,
-                            crate::remote_pairing::ADDRESS_EXAMPLE,
+                            crate::remote::ADDRESS_EXAMPLE,
                         )
                         .desired_width((ui.available_width() - 110.0).max(120.0)),
                     )
@@ -412,7 +413,7 @@ impl Screen {
         action
     }
 
-    /// Recent remote addresses that are not paired.
+    /// Recent remote addresses that are not saved.
     fn recent_card(ui: &mut egui::Ui, view: &View<'_>) -> Option<Action> {
         let language = view.language;
         let mut action = None;

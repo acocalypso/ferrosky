@@ -15,6 +15,8 @@ jiff = { workspace = true }
 ferrosky-atlas = { path = "../../crates/atlas", features = ["gpu"] }
 ferrosky-hips = { path = "../../crates/hips" }
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "wayland", "x11"] }
+# eframe disables egui-winit defaults. Without links, Context::open_url only logs a warning.
+egui-winit = { version = "0.38.1", default-features = false, features = ["links"] }
 # charts (guide log viewer); egui_plot 0.39 matches egui 0.38
 egui_plot = "0.39"
 rfd = "0.18"
@@ -42,6 +44,7 @@ tokio = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sysinfo = { workspace = true }
 semver = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # localization (locales/<lang>/*.ftl, see docs/LOCALIZATION.md)

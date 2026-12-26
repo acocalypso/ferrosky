@@ -12,14 +12,16 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
-        .package(name: "AcovanconisCapacitorMdns", path: "../../../node_modules/@acovanconis/capacitor-mdns")
+        .package(name: "AcovanconisCapacitorMdns", path: "../../../node_modules/@acovanconis/capacitor-mdns"),
+        .package(name: "CapgoCapacitorUpdater", path: "../../../node_modules/@capgo/capacitor-updater")
     ],
     targets: [
         .target(
             name: "CapApp-SPM",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios"),
-                .product(name: "AcovanconisCapacitorMdns", package: "AcovanconisCapacitorMdns")
+                .product(name: "AcovanconisCapacitorMdns", package: "AcovanconisCapacitorMdns"),
+                .product(name: "CapgoCapacitorUpdater", package: "CapgoCapacitorUpdater")
             ]
         )
     ]

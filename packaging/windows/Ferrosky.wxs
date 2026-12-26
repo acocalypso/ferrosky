@@ -151,12 +151,18 @@
           <firewall:FirewallException Name="Ferrosky web interface (private LAN)"
                                       Program="[#DaemonExe]" Port="7420" Protocol="tcp"
                                       Profile="private" Scope="localSubnet" />
+          <firewall:FirewallException Name="Ferrosky desktop discovery (private LAN)"
+                                      Program="[#DaemonExe]" Port="5353" Protocol="udp"
+                                      Profile="private" Scope="localSubnet" />
         </Component>
         <Component Id="PrivateNetworkRule">
           <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
                          Name="PrivateNetworkRule" Type="integer" Value="1" KeyPath="yes" />
           <firewall:FirewallException Name="Ferrosky API (private LAN)"
                                       Program="[#ServiceDaemonExe]" Port="7420" Protocol="tcp"
+                                      Profile="private" Scope="localSubnet" />
+          <firewall:FirewallException Name="Ferrosky service discovery (private LAN)"
+                                      Program="[#ServiceDaemonExe]" Port="5353" Protocol="udp"
                                       Profile="private" Scope="localSubnet" />
         </Component>
       </Directory>
@@ -300,7 +306,7 @@
                  Property="WEBINTERFACE" CheckBoxValue="1"
                  Text="Operate Ferrosky from a &amp;browser or phone in my network" />
         <Control Id="WebText" Type="Text" X="32" Y="76" Width="318" Height="26" NoPrefix="yes"
-                 Text="Each device signs in once with a code. Setup opens port 7420 for your private network. Recommended for a computer without a screen." />
+                 Text="Devices sign in with a password. Setup opens port 7420 for your private network. Recommended for a computer without a screen." />
         <Control Id="McpBox" Type="CheckBox" X="20" Y="112" Width="330" Height="17"
                  Property="MCP" CheckBoxValue="1" Text="Let &amp;AI programs connect (MCP)" />
         <Control Id="McpText" Type="Text" X="32" Y="130" Width="318" Height="26" NoPrefix="yes"

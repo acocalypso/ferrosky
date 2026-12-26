@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! QR Model 2 encoder for pairing codes and links: Versions 1 to 5 at level L, alphanumeric
-//! mode, one Reed–Solomon block. A pairing link with a TLS fingerprint (131 characters)
+//! QR Model 2 encoder for the address in the terminal: Versions 1 to 5 at level L, alphanumeric
+//! mode, one Reed–Solomon block. A text of up to 154 characters
 //! fits Version 5. Mask 0 keeps the terminal output reproducible.
 
 const FORMAT: u16 = 0x77c4; // L, mask 0, with BCH bits and the fixed XOR mask.
@@ -199,7 +199,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pairing_symbol_matches_an_independent_encoder() {
+    fn a_short_symbol_matches_an_independent_encoder() {
         let symbol = modules("2345-6789-ABCD-EFGH").unwrap();
         let actual: Vec<String> = symbol
             .iter()
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn pairing_links_match_an_independent_encoder() {
+    fn longer_symbols_match_an_independent_encoder() {
         const LINK: &str = "FSKPAIR1:2345-6789-ABCD-EFGH-JKLM:0193A7C2B1D87E3F9A1B2C3D4E5F6A7B";
         // ReportLab Model 2 symbols, level L, alphanumeric, mask 0.
         let version_3 = [

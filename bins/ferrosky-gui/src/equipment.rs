@@ -555,7 +555,7 @@ impl Panel {
         request
     }
 
-    /// Connect every device of the profile, or disconnect them once all are connected.
+    /// Connect missing devices and offer disconnect even on a partially connected rig.
     /// `rig_busy` asks before disconnecting because a job uses the rig.
     pub(super) fn all_button(
         &mut self,
@@ -571,7 +571,9 @@ impl Panel {
         if configured.iter().any(|kind| !connected(kind)) {
             let connect = Button::primary(language.t("equipment-connect-all"));
             let clicked = ui.add_enabled(ready, connect).clicked();
-            return self.issue(clicked.then_some(Request::Batch(true)));
+            if clicked {
+                return self.issue(Some(Request::Batch(true)));
+            }
         }
         if !Kind::ALL.iter().any(connected) {
             return None;

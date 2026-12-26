@@ -53,6 +53,7 @@ use ferrosky_proto::solar_system::{
 };
 use ferrosky_proto::update::{UpdateInstallRequest, UpdateSettingsRequest, UpdateStateDto};
 use ferrosky_proto::web::{WebInterfaceDto, WebInterfaceRequest};
+use ferrosky_proto::{AccessLoginRequest, AccessPasswordRequest, AccessStatusDto};
 use ferrosky_proto::{
     ActivateRequest, AngleRequest, AzimuthRequest, BrightnessRequest, CameraConfigPatch,
     CameraStateDto, CaptureSolveRequest, CenterRequest, ConnectRequest, CoolingRequest,
@@ -351,6 +352,38 @@ impl Client {
     /// `GET /system/health`.
     pub async fn system_health(&self) -> Result<HealthDto, ClientError> {
         self.get_json("/system/health").await
+    }
+
+    /// Whether the access password is set (`GET /system/access`, without a token).
+    pub async fn access_status(&self) -> Result<AccessStatusDto, ClientError> {
+        self.get_json("/system/access").await
+    }
+
+    /// First-time setup: set the access password and get this device's token.
+    pub async fn access_setup(
+        &self,
+        request: &AccessLoginRequest,
+    ) -> Result<PairedClientDto, ClientError> {
+        self.send_json(Method::POST, "/system/access/setup", request)
+            .await
+    }
+
+    /// Exchange the access password for this device's token.
+    pub async fn access_login(
+        &self,
+        request: &AccessLoginRequest,
+    ) -> Result<PairedClientDto, ClientError> {
+        self.send_json(Method::POST, "/system/access/login", request)
+            .await
+    }
+
+    /// Set or replace the access password as an admin.
+    pub async fn set_access_password(&self, password: &str) -> Result<(), ClientError> {
+        let request = AccessPasswordRequest {
+            password: password.to_owned(),
+        };
+        self.unit(Method::PUT, "/system/access/password", &request)
+            .await
     }
 
     /// Issue a five-minute, single-use pairing code as an admin.

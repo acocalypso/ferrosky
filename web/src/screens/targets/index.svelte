@@ -9,13 +9,13 @@
   import { resource } from "$core/resource.svelte";
   import { navigate, route } from "$core/router.svelte";
   import { isDefaultSite } from "$core/site";
-  import { session } from "$core/session.svelte";
-  import { Card, ErrorState, List, Skeleton } from "$ui";
+  import { Card, ErrorState, IconButton, List, Skeleton } from "$ui";
+  import { atlasPath } from "./actions";
   import FromFile from "./FromFile.svelte";
   import Detail from "./Detail.svelte";
   import { altAz, horizonAt, nightOver, visibility, type Site } from "./logic";
-  import { motion } from "./motion.svelte";
   import MotionPanel from "./MotionPanel.svelte";
+  import { mountReadiness } from "./readiness.svelte";
   import Search from "./Search.svelte";
   import Solve from "./Solve.svelte";
   import type { Target } from "./target";
@@ -35,39 +35,7 @@
   const favorites = resource((signal) => unwrap(api.GET("/targets", { signal })), {
     topics: ["profile.activated", "settings.changed"],
   });
-  type MountState = Schemas["DeviceStateDto_MountCapabilitiesDto_MountStatusDto"];
-  const device = async (kind: "mount" | "camera", signal: AbortSignal) =>
-    (await unwrap(api.GET("/devices/{kind}", { params: { path: { kind } }, signal }))) as unknown as MountState;
-  const mount = resource((signal) => device("mount", signal), {
-    topics: ["device.state", "device.connected", "device.disconnected", "device.faulted"],
-    reduce: (data, event) => {
-      if (event.data.kind !== "mount") return data;
-      if (event.topic !== "device.state" || event.data.connected !== data.connected) return undefined;
-      return { ...data, status: event.data.status as MountState["status"] };
-    },
-  });
-  const camera = resource((signal) => device("camera", signal), {
-    topics: ["device.connected", "device.disconnected", "device.faulted"],
-  });
-  const solvers = resource((signal) => unwrap(api.GET("/platesolve/solvers", { signal })), {
-    topics: ["platesolve.solversChanged"],
-  });
-  const jobs = resource(
-    async (signal) => (await unwrap(api.GET("/jobs", { params: { query: { state: "running" } }, signal }))).items,
-    { topics: ["job.created", "job.finished"] },
-  );
-  const sequence = resource((signal) => unwrap(api.GET("/sequencer/state", { signal })), {
-    topics: ["sequence.state"],
-    reduce: (data, event) => ({
-      ...data,
-      status: (event.data as unknown as Schemas["SequenceRunEvent"]).status,
-    }),
-  });
-
-  // A slew started before a reload or on another client.
-  $effect(() => {
-    if (jobs.data) untrack(() => void motion.adopt().catch(() => {}));
-  });
+  const ready = mountReadiness();
 
   let now = $state(Date.now());
   $effect(() => {
@@ -161,39 +129,16 @@
   });
   const picked = $derived(Boolean(objectId || favoriteId || route.query.has("ra")));
 
-  const base = $derived(
-    session.phase !== "online" ? t("targets.why.offline") : !session.can("control") ? t("targets.why.scope") : undefined,
-  );
-  const connected = $derived(mount.data?.connected === true);
-  const parked = $derived(mount.data?.status?.atPark === true);
-  const sequenceRunning = $derived(sequence.data?.status === "running");
-  const busy = $derived(
-    Boolean(motion.current?.run.running || jobs.data?.some((j) => j.resources.includes("mount"))),
-  );
-  const mountState = $derived({
-    online: session.phase === "online",
-    control: session.can("control"),
-    connected,
-    parked,
-    sequence: sequenceRunning,
-    busy,
-  });
-  const centerReason = $derived(
-    solvers.data && solvers.data.configured.length === 0
-      ? t("targets.why.solver")
-      : camera.data?.connected !== true
-        ? t("targets.why.camera")
-        : undefined,
-  );
+  const base = $derived(ready.writeReason);
   const syncReason = $derived(
     base ??
-      (!connected
+      (!ready.state.connected
         ? t("targets.why.mount")
-        : parked
+        : ready.state.parked
           ? t("targets.why.parked")
-          : sequenceRunning
+          : ready.state.sequence
             ? t("targets.why.sequence")
-            : mount.data?.capabilities?.canSync !== true
+            : ready.mount?.capabilities?.canSync !== true
               ? t("targets.why.noSync")
               : undefined),
   );
@@ -226,6 +171,14 @@
               <span class="name">{item.name}</span>
               <span class="meta">{upNow(item)}</span>
             {/snippet}
+            {#snippet actions(item)}
+              <IconButton
+                icon="atlas"
+                variant="ghost"
+                label={t("targets.showNamedInAtlas", { name: item.name })}
+                onclick={() => navigate(atlasPath({ ...item, catalogId: item.catalogObjectId }))}
+              />
+            {/snippet}
             {#snippet empty()}<p>{t("targets.saved.empty")}</p>{/snippet}
           </List>
         </div>
@@ -240,7 +193,7 @@
   <div class="side">
     {#if picked}
       {#if target}
-        <Detail {target} night={night.data} {zone} {now} mount={mountState} {centerReason} writeReason={base} />
+        <Detail {target} night={night.data} {zone} {now} mount={ready.state} centerReason={ready.centerReason} writeReason={base} />
       {:else if objectFailure || (favoriteId && favorites.data && !favorite)}
         <ErrorState title={t("targets.notFound")} message={objectFailure || t("targets.notFoundDetail")} retryLabel={t("targets.back")} onretry={() => navigate("/targets")} />
       {:else if object && object.id === wantedObject && !object.coordinates}

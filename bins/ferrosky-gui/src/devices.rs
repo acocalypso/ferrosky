@@ -413,6 +413,71 @@ impl Panel {
         None
     }
 
+    /// Keep the camera live without polling every rig device during acquisition.
+    pub(super) fn tick_camera(
+        &mut self,
+        devices: &DevicesSummaryDto,
+        online: bool,
+    ) -> Option<Request> {
+        let mut request = self.tick(devices, online)?;
+        if let Work::Poll(sources, _) = &mut request.0 {
+            for (index, source) in sources.iter_mut().enumerate() {
+                if index != Slot::Camera as usize {
+                    *source = None;
+                }
+            }
+        }
+        Some(request)
+    }
+
+    /// Reuse the rig's target and command tracking on the capture workspace.
+    pub(super) fn capture_temperature(
+        &mut self,
+        ui: &mut egui::Ui,
+        language: Language,
+        enabled: bool,
+    ) -> Option<Request> {
+        let index = Slot::Camera as usize;
+        let state = value(self.readings.camera.as_ref())?;
+        let caps = state.capabilities.as_ref()?;
+        let status = state.status.as_ref()?;
+        if !(caps.can_set_temperature || caps.has_dew_heater) {
+            return None;
+        }
+        let pending = self.pending[index].is_some();
+        let ready = enabled
+            && !pending
+            && !status.temperature_ramp.active
+            && status.state == ferrosky_proto::CameraStateKind::Idle;
+        let request = ui
+            .horizontal_wrapped(|ui| {
+                if let Some(temp) = status.temperature_c {
+                    ui.monospace(format!("{} °C", language.decimal(temp, 1)));
+                }
+                if let Some(power) = status.cooler_power_pct {
+                    ui.monospace(format!("{} %", language.decimal(power, 0)))
+                        .on_hover_text(language.t("devices-cooler-power"));
+                }
+                self.camera.thermal(ui, (caps, status), language, ready)
+            })
+            .inner;
+        if !ready && !pending {
+            ui.weak(language.t(if status.temperature_ramp.active {
+                "devices-temperature-ramp-running"
+            } else {
+                "capture-mode-busy"
+            }));
+        }
+        feedback(
+            ui,
+            self.readings.camera.as_ref(),
+            self.errors[index].as_deref(),
+            pending,
+            language,
+        );
+        request.and_then(|request| self.start(index, Command::Camera(request)))
+    }
+
     /// Whether the device of `kind` is connected and has a body to draw.
     pub(super) fn has_page(&self, kind: DeviceKindDto) -> bool {
         slot_of(kind).is_some_and(|slot| self.selected[slot as usize].is_some())

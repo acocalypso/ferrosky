@@ -120,25 +120,17 @@ async function loginWithToken(value: string): Promise<void> {
   throw problem;
 }
 
-/** Redeem a pairing code or an `FSKPAIR1:` link. */
-async function redeemCode(codeOrLink: string, clientName = "Web browser"): Promise<void> {
+/** Set the password in the first-time setup, or sign in with it. The daemon answers with a token of
+ * this device; the password is not kept. */
+async function enter(how: "setup" | "login", password: string, clientName: string): Promise<void> {
   const daemon = daemonUrl();
-  let code = codeOrLink.trim();
-  if (code.startsWith("FSKPAIR1:")) {
-    const [, secret = "", instance = ""] = code.split(":");
-    // Do not send the code to a daemon it was not issued by (API.md 11.3).
-    const health = await unwrap(api.GET("/system/health"));
-    // The link writes the id as upper case hex without dashes.
-    const plain = (id: string) => id.replaceAll("-", "").toLowerCase();
-    if (plain(health.instanceId ?? "") !== plain(instance)) throw new ApiProblem(0, { reason: "pairing-wrong-daemon" });
-    code = secret;
-  }
-  const paired = await unwrap(
-    api.POST("/system/pairing/redeem", { body: { code, clientName } }),
+  const body = { password, clientName };
+  const client = await unwrap(
+    how === "setup" ? api.POST("/system/access/setup", { body }) : api.POST("/system/access/login", { body }),
   );
   events.disconnect();
-  setToken(paired.token, daemon);
-  remember(paired.token, daemon, true);
+  setToken(client.token, daemon);
+  remember(client.token, daemon, true);
   await check(false);
 }
 
@@ -210,7 +202,7 @@ export const session = {
     return scope !== null && RANK[scope] >= RANK[needed];
   },
   loginWithToken,
-  redeemCode,
+  enter,
   logout,
   /** Check again now (a "retry" button). */
   refresh: (): Promise<void> => check(),

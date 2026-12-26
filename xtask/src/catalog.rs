@@ -52,7 +52,15 @@ fn datasets() -> Vec<Dataset> {
             ),
             ..dataset("dso", "dso-viewer-catalog")
         },
-        dataset("hyg", "hyg-star-catalog"),
+        Dataset {
+            attribution: Some(
+                "HYG Database by David Nash (Astronomy Nexus); the brightest stars as listed by Celestia Atlas (MIT)",
+            ),
+            modifications: Some(
+                "Selected by Celestia Atlas: stars to magnitude 6.5, with the names, positions and magnitudes of its own list for the brightest ones. Ferrosky joined both lists and indexed the result as a data pack.",
+            ),
+            ..dataset("hyg", "hyg-star-catalog")
+        },
         Dataset {
             name: Some("General Catalogue of Variable Stars 5.1"),
             license: Some("LicenseRef-GCVS-5.1-cleared"),
@@ -116,6 +124,63 @@ fn with_surface_brightness(sources: &Path) -> Result<Value, String> {
     Ok(viewer)
 }
 
+/// The stars of the HYG file with the brightest ones, which it leaves to the list of Celestia Atlas.
+fn with_brightest_stars(sources: &Path) -> Result<Value, String> {
+    let read = |path: &Path| -> Result<Value, String> {
+        let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))
+    };
+    let mut hyg = read(&sources.join("hyg-star-catalog.json"))?;
+    let list = read(Path::new(
+        "crates/catalog/tests/fixtures/curated-star-data.json",
+    ))?;
+    let ids: HashMap<&str, &Value> = hyg["curatedCrossIds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some((entry["curatedName"].as_str()?, &entry["aliases"])))
+        .collect();
+    let mut bright = Vec::new();
+    for star in list.as_array().into_iter().flatten() {
+        let name = star["name"].as_str().unwrap_or_default();
+        let known: Vec<&str> = ids
+            .get(name)
+            .and_then(|aliases| aliases.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        let find = |prefix: &str| known.iter().find(|alias| alias.starts_with(prefix));
+        let hyg_id = find("HYG ").ok_or_else(|| format!("{name} has no HYG number"))?;
+        let mut aliases: Vec<&str> = star["alias"].as_str().into_iter().collect();
+        aliases.extend(known.iter().filter(|alias| !alias.starts_with("HYG ")));
+        bright.push(json!({
+            "id": find("HIP ").unwrap_or(hyg_id),
+            "uid": hyg_id.replace("HYG ", "hyg:"),
+            "name": name,
+            "named": true,
+            "ra": star["ra"],
+            "dec": star["dec"],
+            "mag": star["mag"],
+            "bv": star["bv"],
+            "con": star["con"],
+            "aliases": aliases,
+            "catalogSource": "Celestia Atlas",
+        }));
+    }
+    if bright.len() != ids.len() || bright.is_empty() {
+        return Err(format!(
+            "{} bright stars for {} numbers",
+            bright.len(),
+            ids.len()
+        ));
+    }
+    if let Some(stars) = hyg["stars"].as_array_mut() {
+        stars.extend(bright);
+    }
+    Ok(hyg)
+}
+
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut sources = PathBuf::from("reference/celestia_atlas/data");
     let mut output = PathBuf::from("target/catalog-packs");
@@ -140,11 +205,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     for set in datasets() {
         let mut source = sources.join(format!("{}.json", set.source));
-        if set.id == "dso" {
-            let merged = with_surface_brightness(&sources)?.to_string();
+        let merged = match set.id {
+            "dso" => Some(with_surface_brightness(&sources)?),
+            "hyg" => Some(with_brightest_stars(&sources)?),
+            _ => None,
+        };
+        if let Some(merged) = &merged {
             fs::create_dir_all(&output).map_err(|error| error.to_string())?;
-            source = output.join("dso-source.json");
-            fs::write(&source, merged).map_err(|error| error.to_string())?;
+            source = output.join(format!("{}-source.json", set.id));
+            fs::write(&source, merged.to_string()).map_err(|error| error.to_string())?;
         }
         let manifest = PackManifest {
             id: set.id.to_owned(),
@@ -161,7 +230,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         let staging = output.join(format!("{}.fskpack", set.id));
         let pack = build_pack(&source, &staging, &manifest)
             .map_err(|error| format!("{}: {error}", source.display()))?;
-        if set.id == "dso" {
+        if merged.is_some() {
             fs::remove_file(&source).map_err(|error| error.to_string())?;
         }
         let directory = if pack.distribution == Distribution::Bundled || flat {

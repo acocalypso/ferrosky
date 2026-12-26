@@ -266,20 +266,21 @@ platform-web-network-always = Die Konfiguration von Ferrosky lässt Verbindungen
 platform-web-network-busy = Netzwerkzugriff wird geändert ...
 platform-web-network-error = Andere Geräte können sich nicht verbinden: { $error }
 platform-web-here = Auf diesem Computer
-platform-web-here-hint = Öffnet die Weboberfläche im Browser und meldet ihn an.
+platform-web-here-hint = Öffnet die Weboberfläche im Browser dieses Computers.
+platform-web-here-hint-remote = Öffnet die Weboberfläche im Browser dieses Computers. Dort meldest du dich mit dem Passwort an.
+platform-web-password-first = Lege zuerst das Passwort fest.
+platform-web-password-busy = Passwort wird festgelegt ...
 platform-web-open-browser = Im Browser öffnen
 platform-web-devices = Handy oder Tablet
 platform-web-address = Adresse
 platform-web-address-help = Wähle das Netzwerk, in dem das Handy ist.
 platform-web-copy = Adresse kopieren
 platform-web-qr-show = QR-Code anzeigen
-platform-web-qr-new = Neuer QR-Code
-platform-web-qr-hint = Mit der Kamera des Handys scannen. Der Code meldet ein Gerät an.
+platform-web-qr-hide = QR-Code ausblenden
+platform-web-qr-hint = Scanne ihn mit der Kamera des Handys und melde dich dort mit dem Passwort an.
 platform-web-qr-alt = QR-Code für die Weboberfläche
-platform-web-qr-left = Noch { $time } gültig.
-platform-web-qr-expired = Der QR-Code ist abgelaufen. Erstelle einen neuen.
 platform-web-qr-failed = Die Adresse ist zu lang für einen QR-Code. Kopiere stattdessen die Adresse.
-platform-web-plain-http = Die Verbindung ist nicht verschlüsselt (http). Nutze sie nur in einem Netzwerk, dem du vertraust.
+platform-web-plain-http = Ohne HTTPS läuft die Verbindung unverschlüsselt. Nutze sie nur in deinem eigenen Netz.
 platform-web-unsupported = Dieses Ferrosky ist älter als dieses Programm und hat keinen Schalter für die Weboberfläche. Aktualisiere es.
 
 ## Updates

@@ -130,7 +130,7 @@ Catalogue, landscape and survey **data** keep their own licences. Rules:
   - It serves the API (`/api/v1`), the docs (`/api/v1/docs`), MCP (`/mcp`) and the optional web client on **one listener**, default port **7420**.
   - Reason for 7420: it collides with no astro tool (INDI 7624, PHD2 4400, Alpaca 11111/32227, ninaAPI 1888, PINS 4782).
 - **`ferrosky`** (CLI) is a client of the same API, built on `ferrosky-client`.
-  - Commands: `api list|show|call` (every operation of the daemon's own OpenAPI document), `events`, `token create|list|revoke`, `pair`, `diagnostics`, `solvers`, `service install|uninstall`, `setup`, `mcp`, `plugin`, `sdk fetch`. See [CLI](CLI.md).
+  - Commands: `api list|show|call` (every operation of the daemon's own OpenAPI document), `events`, `token create|list|revoke`, `password`, `diagnostics`, `solvers`, `service install|uninstall`, `setup`, `mcp`, `plugin`, `sdk fetch`. See [CLI](CLI.md).
 - **`ferrosky-gui`** (egui) uses **only the public HTTP/WS API** through `ferrosky-client`, for both remote and embedded use.
   - On a desktop it attaches to the local daemon or starts the bundled `ferroskyd` as a separate process for the current user (desktop mode), so closing the GUI never stops a running night.
   - Reason: one code path, and the GUI dogfoods the API so it stays complete. A 52 MB raw frame over loopback costs about 50 ms; previews are small.

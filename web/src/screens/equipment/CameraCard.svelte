@@ -4,13 +4,15 @@
   import { api, unwrap } from "$core/api";
   import { formatNumber, formatTime } from "$core/format";
   import { locale, t } from "$core/i18n.svelte";
-  import { Badge, Button, Card, NumberInput, Segmented, Select, Stat, Switch } from "$ui";
+  import { Badge, Button, Card, NumberInput, Segmented, Stat, Switch } from "$ui";
   import { pathOf, type Kind } from "./kinds";
   import { actions, blocked, type CameraState } from "./live.svelte";
+  import Readout from "./Readout.svelte";
   import Progress from "./Progress.svelte";
   import type { Job } from "$core/jobs.svelte";
 
   interface Props {
+    thermalOnly?: boolean;
     kind: Kind;
     state: CameraState;
     /** Cooling target of the profile. */
@@ -18,7 +20,7 @@
     jobs: Job[];
     reload: () => void;
   }
-  let { kind, state: device, target, jobs, reload }: Props = $props();
+  let { thermalOnly = false, kind, state: device, target, jobs, reload }: Props = $props();
 
   const act = actions(() => reload());
   const caps = $derived(device.capabilities);
@@ -96,6 +98,10 @@
     {#if caps.hasDewHeater}
       <Switch label={t("equipment.dewHeater")} checked={status.dewHeaterOn === true} onLabel={t("equipment.on")} offLabel={t("equipment.off")} busy={act.busy("dew")} {...extra} onchange={(on) => patch("dew", { dewHeaterOn: on })} />
     {/if}
+    {#if !thermalOnly && caps.readoutModes.length > 1}
+      <Readout modes={caps.readoutModes} value={status.readoutMode} disabledReason={readoutReason} onchange={(mode) => patch("readout", { readoutMode: mode })} />
+    {/if}
+    {#if !thermalOnly && (caps.gain.canSet || caps.offset.canSet || caps.usbLimit.canSet || caps.binningModes.length > 1)}
     <details>
       <summary>{t("equipment.cameraSettings")}</summary>
       <div class="fields">
@@ -111,11 +117,9 @@
         {#if caps.binningModes.length > 1}
           <Segmented label={t("equipment.binning")} value={String(status.binning)} options={caps.binningModes.map((b) => ({ value: String(b), label: `${b}×${b}` }))} {...readoutReason ? { disabledReason: readoutReason } : {}} onchange={(v) => patch("binning", { binning: Number(v) })} />
         {/if}
-        {#if caps.readoutModes.length > 1}
-          <Select label={t("equipment.readoutMode")} value={String(status.readoutMode ?? "")} options={caps.readoutModes.map((label, i) => ({ value: String(i), label }))} placeholder={t("equipment.noValue")} closeLabel={t("equipment.close")} emptyText={t("equipment.noValue")} {...readoutReason ? { disabledReason: readoutReason } : {}} onchange={(v) => patch("readout", { readoutMode: Number(v) })} />
-        {/if}
       </div>
     </details>
+    {/if}
   {:else}
     <p>{t("equipment.waiting")}</p>
   {/if}

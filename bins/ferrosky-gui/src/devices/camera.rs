@@ -26,6 +26,10 @@ const TARGET_RANGE: std::ops::RangeInclusive<f64> = -80.0..=40.0;
 
 /// A control operation for the imaging camera.
 pub(crate) enum Request {
+    /// Apply a mode reported by this camera.
+    Readout(i32),
+    /// Toggle the window heater independently of sensor cooling.
+    Dew(bool),
     /// Turn on the cooler and ramp to the chosen temperature.
     Cool(CoolingRequest),
     /// Ramp toward ambient and switch the cooler off.
@@ -36,6 +40,19 @@ impl Request {
     /// Dispatch the operation and wait for its daemon job to complete.
     pub(crate) async fn execute(self, client: &Client) -> Result<(), String> {
         let job = match self {
+            Self::Readout(_) | Self::Dew(_) => {
+                let mut patch = ferrosky_proto::CameraConfigPatch::default();
+                if let Self::Readout(mode) = self {
+                    patch.readout_mode = Some(mode);
+                } else if let Self::Dew(on) = self {
+                    patch.dew_heater_on = Some(on);
+                }
+                return client
+                    .camera_config(&patch)
+                    .await
+                    .map(|_| ())
+                    .map_err(|error| crate::i18n::client_error_text(&error));
+            }
             Self::Cool(request) => client.camera_cooling(&request).await,
             Self::Warm(request) => client.camera_warming(&request).await,
         }
@@ -89,7 +106,20 @@ impl Panel {
         device_card(ui, state, language, |ui, caps, status| {
             let ready =
                 enabled && status.state == CameraStateKind::Idle && !status.temperature_ramp.active;
-            if ui.available_width() >= TWO_COLUMNS_FROM {
+            let mut mode = status.readout_mode;
+            ui.add_enabled_ui(ready, |ui| {
+                crate::capture::readout_selector(
+                    ui,
+                    language,
+                    &caps.readout_modes,
+                    &mut mode,
+                    false,
+                );
+            });
+            if !ready && !caps.readout_modes.is_empty() {
+                ui.weak(language.t("capture-mode-busy"));
+            }
+            let thermal = if ui.available_width() >= TWO_COLUMNS_FROM {
                 // Readings and the trend on the left, the controls on the right.
                 let mut request = None;
                 ui.columns(2, |columns| {
@@ -102,25 +132,42 @@ impl Panel {
                 temperature(ui, status, language);
                 self.trend(ui, language);
                 self.thermal(ui, (caps, status), language, ready)
-            }
+            };
+            thermal.or_else(|| {
+                mode.filter(|m| Some(*m) != status.readout_mode)
+                    .map(Request::Readout)
+            })
         })
         .flatten()
     }
 
     /// Cooling controls, or why there are none.
-    fn thermal(
+    pub(super) fn thermal(
         &mut self,
         ui: &mut egui::Ui,
         (caps, status): (&CameraCapabilitiesDto, &CameraStatusDto),
         language: Language,
         ready: bool,
     ) -> Option<Request> {
-        if caps.can_set_temperature {
+        let cooling = if caps.can_set_temperature {
             self.controls(ui, status, language, ready)
         } else {
             ui.label(language.t("devices-this-camera-has-no-adjustable-cooler"));
             None
+        };
+        if caps.has_dew_heater {
+            let mut on = status.dew_heater_on.unwrap_or_default();
+            if ui
+                .add_enabled(
+                    ready,
+                    crate::theme::components::Check::new(&mut on, language.t("devices-dew-heater")),
+                )
+                .changed()
+            {
+                return Some(Request::Dew(on));
+            }
         }
+        cooling
     }
 
     fn controls(

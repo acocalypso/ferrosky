@@ -16,6 +16,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@acocalypso/celestia-atlas": "github:acocalypso/celestia_atlas#093bacb80efdcc7e7863cb1a3b500d09acfa0abf",
     "openapi-fetch": "0.17.0",
     "uplot": "1.6.32"
   },

@@ -269,6 +269,9 @@ fn is_local_request(cfg: &AuthConfig, req: &Request, path: &str, own: &[String])
 /// Paths (relative to `/api/v1`) that never need a token.
 const PUBLIC: &[&str] = &[
     "/system/health",
+    "/system/access",
+    "/system/access/setup",
+    "/system/access/login",
     "/system/pairing/redeem",
     "/docs",
     "/openapi.json",

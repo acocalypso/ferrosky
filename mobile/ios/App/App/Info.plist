@@ -50,6 +50,10 @@
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Ferrosky finds and controls the computer at your telescope in the local network.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The position turns the compass to geographic north when the sky map follows your phone.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>The sky map can follow the direction in which you hold your phone.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_ferrosky._tcp</string>

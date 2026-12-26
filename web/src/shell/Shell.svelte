@@ -11,11 +11,12 @@
   import ClockBanner from "./ClockBanner.svelte";
   import Nav from "./Nav.svelte";
   import Prompts from "./Prompts.svelte";
-  import { areaOf, screen } from "./routes";
+  import { areaOf, FILLS, screen } from "./routes";
   import StatusBar from "./StatusBar.svelte";
 
   const area = $derived(areaOf(route.segments[0]));
   const title = $derived(area ? t(`shell.area.${area}`) : t("shell.notFound"));
+  const fills = $derived(area !== null && FILLS.includes(area));
   const instance = $derived(session.info?.instance.name ?? "");
   let heading: HTMLHeadingElement | undefined = $state();
   let insecureSeen = $state(false);
@@ -56,8 +57,8 @@
     <Prompts />
   </div>
   <div class="side"><Nav current={area} /></div>
-  <main>
-    <h1 bind:this={heading} tabindex="-1">{title}</h1>
+  <main class={{ fills }}>
+    <h1 bind:this={heading} tabindex="-1" class={{ "sr-only": fills }}>{title}</h1>
     {#if area}
       {#key `${area} ${attempt}`}
         {#await screen(area)}
@@ -118,13 +119,18 @@
     flex-shrink: 0;
   }
 
+  main.fills {
+    overflow: hidden;
+    padding: 0;
+  }
+
   h1 {
     font-size: var(--text-display);
     letter-spacing: -0.025em;
   }
 
   @media (min-width: 1050px) and (min-height: 640px) {
-    main {
+    main:not(.fills) {
       padding: var(--space-4) var(--space-5) var(--space-5);
     }
   }

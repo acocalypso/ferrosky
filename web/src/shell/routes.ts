@@ -23,6 +23,7 @@ export const AREAS = [
   "focus",
   "sequence",
   "targets",
+  "atlas",
   "system",
 ] as const;
 
@@ -37,8 +38,12 @@ export const ICONS: Record<Area, IconName> = {
   focus: "focuser",
   sequence: "sequence",
   targets: "target",
+  atlas: "atlas",
   system: "info",
 };
+
+/** Areas that use the whole space below the status bar and scroll inside themselves. */
+export const FILLS: readonly Area[] = ["atlas"];
 
 /** The areas of the phone's bottom bar; the rest are behind "More". */
 export const PRIMARY: readonly Area[] = ["home", "equipment", "capture", "sequence"];

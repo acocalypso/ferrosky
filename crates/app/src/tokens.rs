@@ -22,8 +22,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod pairing;
+mod password;
 
 pub use pairing::{FAILURE_WINDOW, MAX_FAILURES, PairingError, PairingIdentity};
+pub use password::AccessError;
 
 const ALPHABET: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const TOKEN_CHARS: usize = 43; // ~256 bits
@@ -42,7 +44,15 @@ struct Record {
 }
 
 #[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct FileModel {
+    /// argon2 hash of the access password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    password: Option<String>,
+    /// Nobody has set the password yet and the first device may. Absent in files from before the
+    /// password, which keep the setup closed: their owner already has access.
+    #[serde(default)]
+    setup_open: bool,
     #[serde(default)]
     token: Vec<Record>,
 }
@@ -64,6 +74,8 @@ pub struct TokenMeta {
 
 struct Inner {
     records: Vec<Record>,
+    password: Option<String>,
+    setup_open: bool,
     /// sha256(token) -> (info, expiry); only successful verifications.
     cache: HashMap<[u8; 32], (TokenInfo, Option<Timestamp>)>,
 }
@@ -74,6 +86,8 @@ pub struct TokenStore {
     inner: Mutex<Inner>,
     pairing: Mutex<Option<pairing::Challenge>>,
     pairing_failures: Mutex<pairing::Failures>,
+    login_failures: Mutex<pairing::Failures>,
+    login_turn: tokio::sync::Mutex<()>,
 }
 
 fn generate() -> String {
@@ -102,23 +116,33 @@ impl TokenStore {
     /// Open (or initialise) the store. When the file does not exist, an `admin` token is created
     /// and its plaintext returned exactly once.
     pub fn open(path: &Path) -> anyhow::Result<(Self, Option<String>)> {
-        let (records, fresh) = match std::fs::read_to_string(path) {
+        let (model, fresh) = match std::fs::read_to_string(path) {
             Ok(t) => {
-                let m: FileModel =
+                let model: FileModel =
                     toml::from_str(&t).with_context(|| format!("parsing {}", path.display()))?;
-                (m.token, false)
+                (model, false)
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let model = FileModel {
+                    setup_open: true,
+                    ..FileModel::default()
+                };
+                (model, true)
+            }
             Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
         };
         let store = Self {
             path: path.to_path_buf(),
             inner: Mutex::new(Inner {
-                records,
+                records: model.token,
+                password: model.password,
+                setup_open: model.setup_open,
                 cache: HashMap::new(),
             }),
             pairing: Mutex::new(None),
             pairing_failures: Mutex::default(),
+            login_failures: Mutex::default(),
+            login_turn: tokio::sync::Mutex::default(),
         };
         let admin = if fresh {
             Some(store.create("admin", Scope::Admin, None)?)
@@ -128,8 +152,15 @@ impl TokenStore {
         Ok((store, admin))
     }
 
-    fn persist(&self, records: &[Record]) -> anyhow::Result<()> {
+    fn persist(
+        &self,
+        records: &[Record],
+        password: Option<&str>,
+        setup_open: bool,
+    ) -> anyhow::Result<()> {
         let text = toml::to_string_pretty(&FileModel {
+            password: password.map(str::to_owned),
+            setup_open,
             token: records.to_vec(),
         })?;
         crate::paths::atomic_write(&self.path, text.as_bytes())
@@ -167,7 +198,7 @@ impl TokenStore {
         }
         let mut next = inner.records.clone();
         next.push(record);
-        self.persist(&next)?;
+        self.persist(&next, inner.password.as_deref(), inner.setup_open)?;
         inner.records = next;
         Ok(token)
     }
@@ -201,7 +232,7 @@ impl TokenStore {
         if next.len() == inner.records.len() {
             return Ok(false);
         }
-        self.persist(&next)?;
+        self.persist(&next, inner.password.as_deref(), inner.setup_open)?;
         inner.records = next;
         inner.cache.clear();
         Ok(true)

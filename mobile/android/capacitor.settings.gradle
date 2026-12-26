@@ -5,3 +5,6 @@ project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/
 
 include ':acovanconis-capacitor-mdns'
 project(':acovanconis-capacitor-mdns').projectDir = new File('../node_modules/@acovanconis/capacitor-mdns/android')
+
+include ':capgo-capacitor-updater'
+project(':capgo-capacitor-updater').projectDir = new File('../node_modules/@capgo/capacitor-updater/android')

@@ -35,13 +35,13 @@ so scripts that read messages should set `FERROSKY_LANG=en`.
 
 | Command | Purpose |
 |---|---|
-| `ferrosky setup` | first steps on a computer without a screen: start the daemon, answer who may connect, open the firewall, sign in a phone. `--status` shows the state; `--web on\|off`, `--mcp on\|off`, `--start` and `--firewall` answer without questions |
+| `ferrosky setup` | first steps on a computer without a screen: start the daemon, answer who may connect, set the access password, open the firewall, sign in a phone. `--status` shows the state; `--web on\|off`, `--mcp on\|off`, `--password-stdin`, `--start` and `--firewall` answer without questions |
 | `ferrosky api list [TEXT]` | operations of the running daemon, with the scope each one needs |
 | `ferrosky api show OPERATION` | parameters and body fields; `*` marks required ones |
 | `ferrosky api call OPERATION [NAME=VALUE]...` | run an operation |
 | `ferrosky events [TOPIC]...` | live events, one JSON object per line |
-| `ferrosky token create NAME --scope read\|control\|admin`, `list`, `revoke NAME` | access tokens of apps, scripts and paired devices |
-| `ferrosky pair` | one-time code for pairing a phone or another computer |
+| `ferrosky token create NAME --scope read\|control\|admin`, `list`, `revoke NAME` | access tokens of apps, scripts and signed-in devices |
+| `ferrosky password` | set or replace the access password that phones and other computers sign in with. It is asked for twice and not shown; `--stdin` reads one line for scripts. Signed-in devices stay signed in |
 | `ferrosky diagnostics` | download a diagnostics bundle |
 | `ferrosky solvers status\|install\|remove` | plate solvers and their data |
 | `ferrosky plugin ...` | installed plugins and the catalogue, see [Plugins](#plugins) |

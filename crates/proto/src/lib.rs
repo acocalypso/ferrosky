@@ -6,6 +6,7 @@
 //! Every DTO derives `Serialize`, `Deserialize` and `ToSchema`, uses camelCase
 //! and normally serializes `None` as `null`. Platform probes omit unavailable readings.
 
+pub mod access;
 pub mod auth;
 pub mod aux_commands;
 pub mod aux_devices;
@@ -49,6 +50,7 @@ pub mod sequence;
 pub mod solar_system;
 pub mod surveys;
 pub mod system;
+pub use access::{AccessLoginRequest, AccessPasswordRequest, AccessStatusDto};
 pub use surveys::*;
 pub mod mcp;
 pub mod update;

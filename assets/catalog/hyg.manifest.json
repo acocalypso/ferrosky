@@ -5,10 +5,10 @@
   "licenseUrl": "https://github.com/astronexus/HYG-Database/blob/3bf37f4b2d5460e1278286320d1d62fab9b493c1/LICENSE",
   "source": "hyg-star-catalog",
   "version": "v4.1",
-  "attribution": "HYG Database by David Nash (Astronomy Nexus)",
-  "modifications": "Selected non-solar stars with apparent visual magnitude <= 6.5; excluded HYG components within 2 arcminutes of the curated STAR_DATA layer to prevent duplicate rendering; transferred HYG, HIP and HD identifiers only through unique exact identities, keyed by curated name; retained unconfirmed excluded components as search-only records; renamed HYG ci to optional bv; serialized compact JSON and JavaScript assets.",
-  "sourceSha256": "0875090cdfc5fe07dced7be52bc605c25e64ebf328ad7103a47d9f76a6e9a6d0",
+  "attribution": "HYG Database by David Nash (Astronomy Nexus); the brightest stars as listed by Celestia Atlas (MIT)",
+  "modifications": "Selected by Celestia Atlas: stars to magnitude 6.5, with the names, positions and magnitudes of its own list for the brightest ones. Ferrosky joined both lists and indexed the result as a data pack.",
+  "sourceSha256": "2e3810504e4552038769ccd101c387eac2b472396b2312ac845b9615a36a23bb",
   "distribution": "bundled",
   "localOnly": false,
-  "objectCount": 8790
+  "objectCount": 8920
 }

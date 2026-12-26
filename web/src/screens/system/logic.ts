@@ -250,12 +250,3 @@ export function filesRoute(root: string, path: string, file?: string): string {
 
 export const isImage = (name: string) =>
   /\.(fits?|fts|xisf|tiff?|cr2|cr3|nef|arw|dng|raf|orf|rw2|pef)$/i.test(name);
-
-/** Whole seconds until `expiresAt` on the daemon's clock (`skewMs` = daemon minus device). */
-export function secondsLeft(expiresAt: string, now: number, skewMs: number): number {
-  const left = (Date.parse(expiresAt) - (now + skewMs)) / 1000;
-  return Number.isFinite(left) ? Math.max(0, Math.ceil(left)) : 0;
-}
-
-export const countdown = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

@@ -29,7 +29,7 @@ pub(super) enum TokenCommand {
     },
     /// List all tokens without their secrets (admin token).
     List(Daemon),
-    /// Revoke a token, including the one of a paired phone or computer (admin token).
+    /// Revoke a token, including the one of a signed-in phone or computer (admin token).
     Revoke {
         /// Name of the token.
         name: String,

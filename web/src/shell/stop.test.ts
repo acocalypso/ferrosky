@@ -113,7 +113,7 @@ describe("stop", () => {
     render(StopControl);
     await fireEvent.click(button());
     expect(button().getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("tooltip").textContent).toContain("read only");
+    expect(screen.getByRole("tooltip").textContent).toContain("read access only");
     expect(calls.some((c) => c.path === "/observatory/stop")).toBe(false);
   });
 });

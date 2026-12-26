@@ -43,7 +43,10 @@ impl Rig {
         paths.ensure_dirs().unwrap();
         let config = DaemonConfig {
             security: SecurityConfig {
-                allow_from: vec!["192.0.2.0/24".parse().unwrap()],
+                allow_from: vec![
+                    "192.0.2.0/24".parse().unwrap(),
+                    "192.168.7.0/24".parse().unwrap(),
+                ],
                 trust_loopback: false,
                 read_only,
                 ..SecurityConfig::default()
@@ -325,4 +328,81 @@ async fn an_admin_lists_creates_and_revokes_scoped_tokens() {
     // The daemon stays administrable.
     assert_eq!(revoke("admin").await, StatusCode::CONFLICT);
     shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test]
+async fn the_first_device_sets_the_password_and_others_sign_in_with_it() {
+    const STATUS: &str = "/system/access";
+    const SETUP: &str = "/system/access/setup";
+    const LOGIN: &str = "/system/access/login";
+    let home = [192, 168, 7, 20];
+    let rig = Rig::new(false).await;
+    let status = async |rig: &Rig, peer| {
+        let response = rig.request(Method::GET, STATUS, None, None, peer).await;
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice::<Value>(&bytes).unwrap()
+    };
+    assert_eq!(
+        status(&rig, home).await,
+        json!({"passwordSet": false, "setupOpen": true})
+    );
+    let claim = |password: &str| json!({"password": password, "clientName": "iPhone"});
+
+    let response = rig.post(LOGIN, claim("sternklar"), None, home).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let response = rig.post(SETUP, claim("kurz"), None, home).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let first: PairedClientDto =
+        decode(rig.post(SETUP, claim("sternklar"), None, home).await).await;
+    assert_eq!(first.scope, Scope::Admin);
+    assert_eq!(
+        status(&rig, home).await,
+        json!({"passwordSet": true, "setupOpen": false})
+    );
+    for (path, password) in [(SETUP, "wolkenlos"), (LOGIN, "wolkenlos")] {
+        let response = rig.post(path, claim(password), None, home).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+    }
+
+    let second: PairedClientDto =
+        decode(rig.post(LOGIN, claim("sternklar"), None, home).await).await;
+    let put = async |password: &str, token: Option<&str>| {
+        let body = Some(json!({"password": password}));
+        rig.request(Method::PUT, "/system/access/password", body, token, home)
+            .await
+            .status()
+    };
+    assert_eq!(put("wolkenlos", None).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        put("wolkenlos", Some(&second.token)).await,
+        StatusCode::NO_CONTENT
+    );
+    let response = rig.post(LOGIN, claim("wolkenlos"), None, home).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // Signing out needs no admin help.
+    let response = rig
+        .request(
+            Method::DELETE,
+            "/system/pairing/token",
+            None,
+            Some(&second.token),
+            home,
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test]
+async fn the_setup_stays_closed_for_public_addresses_and_read_only_daemons() {
+    let claim = json!({"password": "sternklar", "clientName": "iPhone"});
+    for read_only in [false, true] {
+        let rig = Rig::new(read_only).await;
+        // 192.0.2.0/24 is not a private network.
+        let response = rig
+            .post("/system/access/setup", claim.clone(), None, ALLOWED)
+            .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        shutdown(&rig.core, Duration::from_secs(3)).await;
+    }
 }

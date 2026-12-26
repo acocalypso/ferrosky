@@ -48,37 +48,49 @@ test.describe("login", () => {
 
   test("by token, and a reload keeps the session", async ({ page }) => {
     await page.goto(daemon.url);
-    await expect(heading(page)).toHaveText("Sign in to Ferrosky");
+    await expect(heading(page)).toHaveText("Set up Ferrosky");
     await page.getByText("Advanced: access token").click();
     await page.getByRole("textbox", { name: "Access token" }).or(page.locator('input[name="token"]')).first().fill("wrong");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await page.locator('input[name="token"]').fill(daemon.token);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
     await expect(heading(page)).toHaveText("Home");
     await expect(page.locator("header.bar")).toContainText(daemon.instance);
     await page.reload();
     await expect(heading(page)).toHaveText("Home");
   });
 
-  test("by pairing code", async ({ page }) => {
-    const { code } = await daemon.api<{ code: string }>("POST", "/system/pairing/code", {});
-    await page.goto(daemon.url);
-    await page.locator('input[name="code"]').fill(code);
-    await page.getByRole("button", { name: "Pair", exact: true }).click();
-    await expect(heading(page)).toHaveText("Home");
-  });
+  test("the first device sets the password, the next one signs in with it", async ({ page, browser }) => {
+    const fresh = await startDaemon({ login: true });
+    try {
+      await page.goto(fresh.url);
+      await expect(heading(page)).toHaveText("Set up Ferrosky");
+      const send = page.getByRole("button", { name: "Set password" });
+      await page.locator('input[name="password"]').fill("kurz");
+      await send.click();
+      await expect(page.getByText("Choose a password with at least 8 characters.")).toBeVisible();
+      await page.locator('input[name="password"]').fill("stern klar");
+      await page.locator('input[name="repeat"]').fill("stern klat");
+      await send.click();
+      await expect(page.getByText("The passwords differ.")).toBeVisible();
+      await page.locator('input[name="repeat"]').fill("stern klar");
+      await page.locator('input[name="repeat"]').press("Enter");
+      await expect(heading(page)).toHaveText("Home");
 
-  test("by pairing link, which leaves the address before any request", async ({ page }) => {
-    const { link } = await daemon.api<{ link: string }>("POST", "/system/pairing/code", {});
-    const seen: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().includes("/api/")) seen.push(page.url());
-    });
-    await page.goto(`${daemon.url}/#pair=${encodeURIComponent(link)}`);
-    await expect(heading(page)).toHaveText("Home");
-    expect(page.url()).not.toContain("pair=");
-    expect(seen.filter((url) => url.includes("pair="))).toEqual([]);
+      const second = await (await browser.newContext()).newPage();
+      await second.goto(fresh.url);
+      await expect(heading(second)).toHaveText("Sign in to Ferrosky");
+      await second.locator('input[name="password"]').fill("wolkenlos");
+      await second.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(second.getByRole("alert")).toContainText("The password is wrong.");
+      await second.locator('input[name="password"]').fill("stern klar");
+      await second.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(heading(second)).toHaveText("Home");
+      await second.context().close();
+    } finally {
+      await fresh.stop();
+    }
   });
 
   test("a read token explains why it cannot stop", async ({ page }) => {
@@ -89,10 +101,10 @@ test.describe("login", () => {
     await page.goto(daemon.url);
     await page.getByText("Advanced: access token").click();
     await page.locator('input[name="token"]').fill(token);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
     await expect(stopButton(page)).toHaveAttribute("aria-disabled", "true");
     await stopButton(page).click({ force: true });
-    await expect(page.getByRole("tooltip")).toContainText("read only");
+    await expect(page.getByRole("tooltip")).toContainText("read access only");
   });
 
   for (const size of SIZES) {

@@ -1,5 +1,24 @@
 # Native vendor SDKs
 
+With driver isolation enabled, desktop and standalone daemons outside simulation look for all
+supported native camera libraries in the SDK roots below. Explicit settings take priority
+for each driver. On Windows x64 it also checks vendor folders under the standard N.I.N.A. installation's
+`External/x64` directory. The libraries stay in place. A veTEC 533 can appear as both
+veTEC533C (Omegon) and ATR533C (ToupTek). Choose one driver for that physical camera.
+Restart the daemon after installing an SDK. Services require explicit configuration.
+
+On supported ToupTek-family cameras, select **Rig → Camera** to change the live conversion
+gain and Ultra mode. **Capture** can override readout for an exposure. Leave it on camera
+default to inherit the active settings. Numeric gain, black level and USB speed are separate
+controls. Availability depends on model flags and the functions the loaded SDK provides.
+
+The cooling controls show sensor temperature in degrees Celsius. **Cool to target** and
+**Warm camera** use the daemon's temperature ramp. The power indicator is the ratio of
+current to maximum TEC voltage reported by the SDK, sampled at most every three seconds.
+The dew heater can operate independently of cooling. Switching it on retains an existing
+positive setting or starts at level one. The public camera switch does not expose a level
+selector or an independent fan speed.
+
 Ferrosky loads the SDK libraries configured in `ferroskyd.toml`. Install the vendor's
 library for the daemon's operating system and architecture. Vendor SDK libraries are
 installed separately from Ferrosky. [ZWO SDKs](https://www.zwoastro.com/software/product-sdk/), [QHYCCD drivers](https://www.qhyccd.com/download/), [Player One SDKs](https://www.player-one-astronomy.com/service/software/)

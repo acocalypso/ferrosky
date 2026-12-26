@@ -269,6 +269,7 @@ pub(super) struct Panel {
     pub(super) exposure: f64,
     pub(super) count: u32,
     gain: Option<i32>,
+    readout_mode: Option<i32>,
     pub(super) offset: Option<i32>,
     pub(super) binning: Option<u32>,
     pub(super) filter: Option<String>,
@@ -313,6 +314,7 @@ impl Default for Panel {
             exposure: 1.0,
             count: 1,
             gain: None,
+            readout_mode: None,
             offset: None,
             binning: None,
             filter: None,
@@ -372,8 +374,8 @@ impl Panel {
             binning: self.binning,
             gain: self.gain,
             offset: self.offset,
-            readout_mode: None,
             subframe: None,
+            readout_mode: self.readout_mode,
             filter: self.filter.clone(),
             save: self.save,
             target_name,
@@ -449,6 +451,7 @@ impl Panel {
             if key.camera != self.device_key.camera {
                 self.options.camera = None;
                 self.gain = None;
+                self.readout_mode = None;
                 self.offset = None;
                 self.binning = None;
             }
@@ -621,6 +624,15 @@ impl Panel {
 
     fn apply_options(&mut self, options: Options) {
         self.devices_error = None;
+        if self
+            .options
+            .camera
+            .as_ref()
+            .map(|camera| &camera.readout_modes)
+            != options.camera.as_ref().map(|camera| &camera.readout_modes)
+        {
+            self.readout_mode = None;
+        }
         if let Some(camera) = &options.camera {
             self.gain = self.gain.filter(|value| {
                 camera.gain.can_set && (camera.gain.min..=camera.gain.max).contains(value)
@@ -1050,6 +1062,15 @@ impl Panel {
     }
 
     fn capture_options(&mut self, ui: &mut egui::Ui, language: Language) {
+        if let Some(camera) = &self.options.camera {
+            readout_selector(
+                ui,
+                language,
+                &camera.readout_modes,
+                &mut self.readout_mode,
+                true,
+            );
+        }
         egui::CollapsingHeader::new(language.t("capture-capture-settings"))
             .id_salt("capture-settings")
             .show(ui, |ui| {
@@ -1560,6 +1581,95 @@ fn binning_text(mode: u32) -> String {
     format!("{mode} x {mode}")
 }
 
+/// Present driver-supplied modes without assuming that all cameras have gain switches.
+/// A paired Ultra bank uses the same indices as its normal bank, offset by its size.
+pub(crate) fn readout_selector(
+    ui: &mut egui::Ui,
+    language: Language,
+    modes: &[String],
+    selected: &mut Option<i32>,
+    allow_default: bool,
+) {
+    if modes.is_empty() {
+        return;
+    }
+    let conversion = matches!(
+        modes.first().map(String::as_str),
+        Some("Low conversion gain")
+    ) && modes
+        .get(1)
+        .is_some_and(|mode| mode == "High conversion gain");
+    let ultra_only = modes == ["Normal", "Ultra mode"];
+    let half = modes.len() / 2;
+    let paired = ultra_only
+        || modes.len().is_multiple_of(2)
+            && modes[..half]
+                .iter()
+                .zip(&modes[half..])
+                .all(|(normal, ultra)| {
+                    ultra.strip_suffix(" + Ultra mode") == Some(normal.as_str())
+                });
+    let count = if paired { half } else { modes.len() };
+    let index = selected
+        .and_then(|m| usize::try_from(m).ok())
+        .filter(|&i| i < modes.len());
+    let mut ultra = paired && index.is_some_and(|i| i >= count);
+    let mut base = index.map(|i| i % count);
+    let label = |i: usize| match modes[i].as_str() {
+        "Low conversion gain" => language.t("capture-low-conversion"),
+        "High conversion gain" => language.t("capture-high-conversion"),
+        "Ultra mode" => language.t("capture-ultra"),
+        _ => modes[i].as_str(),
+    };
+    let default = language.t("capture-camera-default");
+    if conversion || ultra_only {
+        ui.strong(language.t(if conversion {
+            "capture-conversion"
+        } else {
+            "settings-field-readout-mode"
+        }));
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().interact_size.y = 40.0;
+            if allow_default {
+                ui.selectable_value(&mut base, None, default);
+            }
+            if conversion {
+                for i in 0..count {
+                    ui.selectable_value(&mut base, Some(i), label(i));
+                }
+            } else if allow_default {
+                ui.selectable_value(&mut base, Some(0), language.t("capture-manual-mode"));
+            }
+        });
+    } else {
+        ui.horizontal_wrapped(|ui| {
+            let title = ui.label(language.t("settings-field-readout-mode"));
+            egui::ComboBox::from_id_salt("camera-readout")
+                .selected_text(base.map_or(default, label))
+                .show_ui(ui, |ui| {
+                    if allow_default {
+                        ui.selectable_value(&mut base, None, default);
+                    }
+                    for i in 0..count {
+                        ui.selectable_value(&mut base, Some(i), label(i));
+                    }
+                })
+                .response
+                .labelled_by(title.id);
+        });
+    }
+    if paired {
+        ui.add_enabled(
+            base.is_some(),
+            crate::theme::components::Check::new(&mut ultra, language.t("capture-ultra")),
+        );
+        if base.is_none() {
+            ui.weak(language.t("capture-choose-mode"));
+        }
+    }
+    *selected = base.and_then(|i| i32::try_from(if ultra { i + count } else { i }).ok());
+}
+
 /// The product name of a plate solver, the same in every language.
 pub(crate) fn solver_name(solver: PlateSolver) -> &'static str {
     match solver {
@@ -1592,6 +1702,67 @@ fn preview_tint(theme: Theme) -> egui::Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ultra_switch_preserves_conversion_gain_and_updates_the_capture_request() {
+        use crate::test_window::BuildCtx;
+        use egui_kittest::{Harness, kittest::Queryable};
+
+        for theme in [Theme::Day, Theme::Dark, Theme::Night] {
+            for language in [Language::English, Language::German] {
+                for size in [[810.0, 550.0], [1920.0, 1080.0]] {
+                    let mut initialized = false;
+                    let modes = [
+                        "Low conversion gain",
+                        "High conversion gain",
+                        "Low conversion gain + Ultra mode",
+                        "High conversion gain + Ultra mode",
+                    ]
+                    .map(str::to_owned);
+                    let mut h = Harness::builder().with_size(size).build_ctx_state(
+                        move |ctx, mode| {
+                            if !initialized {
+                                theme.apply(ctx);
+                                initialized = true;
+                                ctx.request_repaint();
+                                return;
+                            }
+                            egui::CentralPanel::default().show(
+                                &mut crate::test_window::root(ctx),
+                                |ui| {
+                                    ui.set_max_width(320.0);
+                                    readout_selector(ui, language, &modes, mode, true);
+                                },
+                            );
+                        },
+                        Some(1),
+                    );
+                    h.run();
+                    h.get_by_label(language.t("capture-ultra")).click();
+                    h.run();
+                    assert_eq!(*h.state(), Some(3));
+                    let panel = Panel {
+                        readout_mode: *h.state(),
+                        ..Panel::default()
+                    };
+                    assert_eq!(panel.capture_request(None).readout_mode, Some(3));
+                    h.get_by_label(language.t("capture-ultra")).click();
+                    h.run();
+                    assert_eq!(*h.state(), Some(1));
+                    h.get_by_label(language.t("capture-low-conversion")).click();
+                    h.run();
+                    assert_eq!(*h.state(), Some(0));
+                    h.get_by_label(language.t("capture-ultra")).click();
+                    h.run();
+                    assert_eq!(*h.state(), Some(2));
+                    h.get_by_label(language.t("capture-high-conversion"))
+                        .click();
+                    h.run();
+                    assert_eq!(*h.state(), Some(3));
+                }
+            }
+        }
+    }
 
     #[test]
     fn reconnect_assigns_cleanup_to_the_side_that_owns_the_live_job() {

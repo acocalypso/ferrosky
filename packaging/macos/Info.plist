@@ -22,7 +22,13 @@
   <string>@VERSION@</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.utilities</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_ferrosky._tcp</string>
+  </array>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Ferrosky finds and connects your astronomy devices and your other computers with Ferrosky in this network.</string>
 </dict>
 </plist>

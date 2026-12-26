@@ -103,6 +103,8 @@
   "targets.tolerance": "Tolerance",
   "targets.sync": "Sync the mount while centering",
   "targets.syncHelp": "Without it, offsets correct the position and the pointing model stays as it is.",
+  "targets.showInAtlas": "Show in Celestia Atlas",
+  "targets.showNamedInAtlas": "Show {name} in Celestia Atlas",
   "targets.useCapture": "Use for capture",
   "targets.useSequence": "Use in sequence",
   "targets.sequence.choose": "Target container",

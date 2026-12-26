@@ -297,7 +297,7 @@ mod tests {
     /// it cannot on one without (a checkout where `web/dist` was never built).
     fn web_flow(app: &mut App, client: &ferrosky_client::Client) {
         let runtime = app.runtime.handle().clone();
-        app.remote_pairing = crate::remote_pairing::Panel::default();
+        app.remote = crate::remote::Panel::default();
         app.shell.nav.area = Area::Settings;
         app.settings_tab = SettingsTab::Web;
         let installed = runtime.block_on(client.web_interface()).unwrap().available;
@@ -321,6 +321,18 @@ mod tests {
             assert!(shown(&h, "is not installed"));
             return;
         }
+        // The password comes first; this daemon has none yet.
+        assert!(shown(&h, "Set the password first"));
+        runtime
+            .block_on(crate::access_password::set(
+                client,
+                crate::access_password::Secret::new("sternklare Nacht".to_owned()),
+            ))
+            .unwrap();
+        h.state_mut().web.clear();
+        until(&mut h, "the password", |h| {
+            shown(h, "Turn web server on") && !shown(h, "Set the password first")
+        });
         press(&mut h, "Turn web server on");
         until(&mut h, "the server", |h| shown(h, "The web server is on."));
         assert_eq!(status(), 200);

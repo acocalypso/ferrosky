@@ -6,6 +6,8 @@ Includes the Messier completion from Celestia Atlas, with Messier 40 from SIMBAD
 
 HYG Database by David Nash (Astronomy Nexus)
 https://github.com/astronexus/HYG-Database
+The names, positions and magnitudes of the 130 brightest stars come from the list of Celestia Atlas
+(MIT, https://github.com/acocalypso/celestia_atlas).
 
 Celestia Atlas normalized and selected the data. Ferrosky indexes these records
 as separate binary data packs. See the accompanying manifests for input hashes,

@@ -17,8 +17,8 @@ ferroskyd --sim --data-dir /tmp/fs    # simulator devices, every directory below
 
 The first start prints the initial admin token once. A GUI on another computer connects with
 **Remote Ferrosky** on its connection screen, or with `ferrosky-gui --remote http://host:7420`.
-Pair it with `ferrosky pair` on the host instead of copying the admin token. To start the
-daemon at boot, install it as a service as described below. The Windows MSI's
+Set a password with `ferrosky password` on the host and sign in with it instead of copying the admin token.
+To start the daemon at boot, install it as a service as described below. The Windows MSI's
 **Headless service only** setup type does that for the `default` instance.
 
 ## Install as a service
@@ -42,7 +42,8 @@ access to the Ferrosky folder under Program Files.
 
 On a fresh system service with no configuration file, Ferrosky advertises the daemon through
 mDNS on the local network. For an existing configuration, set `[api.mdns] enabled = true` to
-advertise it. Remote clients can pair using a code created on the host. See the [API guide](API.md).
+advertise it. The first device in the network sets the password, further ones sign in with it. See the
+[API guide](API.md#113-first-time-setup-and-sign-in).
 
 An `[alpaca]` section enables network equipment discovery. For servers that should be reached
 directly, list their base URLs in `direct`. This example configures an explicit server and turns

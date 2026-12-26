@@ -74,7 +74,11 @@ impl Plan {
             None => bundled_daemon()?,
         };
         let mut daemon = tokio::process::Command::new(&executable);
-        daemon.args(["--desktop", "--instance", &self.instance, "--port", "0"]);
+        daemon.args(["--desktop", "--instance", &self.instance]);
+        // Keep the normal workstation address stable for paired mobile clients.
+        if simulate || self.data_dir.is_some() || self.instance != DEFAULT_INSTANCE {
+            daemon.args(["--port", "0"]);
+        }
         if let Some(dir) = &self.data_dir {
             daemon.arg("--data-dir").arg(dir);
         }

@@ -45,7 +45,7 @@ built-in simulator lets you try everything without a rig.
   and trained exposures you can reuse.
 - **Work at night.** The desktop app has Day, Dark and a red-only Night theme, large
   controls for gloves and touch screens, full keyboard use, and English and German text.
-  It can control the local daemon or a remote one, paired with a one-time code.
+  It can control the local daemon or a remote one, signed in with your password.
 - **Automate.** Start and follow jobs over REST and WebSocket, with OpenAPI and AsyncAPI
   descriptions. API v1 is frozen: clients written against it keep working
   ([stability policy](docs/API.md#111-stability-of-v1)). The `ferrosky` command line calls

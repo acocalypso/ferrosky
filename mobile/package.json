@@ -9,15 +9,18 @@
   },
   "scripts": {
     "web": "npm --prefix ../web run build -- --mode app --outDir ../mobile/www --emptyOutDir",
-    "sync": "npm run web && cap sync"
+    "sync": "npm run web && cap sync",
+    "bundle": "npm run web && node scripts/bundle.mjs"
   },
   "dependencies": {
-    "@acovanconis/capacitor-mdns": "github:acocalypso/capacitor-mdns#92025ec92439109d0d87d39fd79b0ada43a5c40f",
+    "@acovanconis/capacitor-mdns": "github:acocalypso/capacitor-mdns#1dea3ba1b144541cf2b7730a11cbb7a3f796dbbf",
     "@capacitor/android": "9.2.1",
     "@capacitor/core": "9.2.1",
-    "@capacitor/ios": "9.2.1"
+    "@capacitor/ios": "9.2.1",
+    "@capgo/capacitor-updater": "9.1.9"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.2.1"
+    "@capacitor/cli": "9.2.1",
+    "fflate": "0.8.4"
   }
 }

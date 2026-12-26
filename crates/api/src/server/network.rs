@@ -21,13 +21,47 @@ use axum::middleware::Next;
 use axum::response::Response;
 use axum::serve::{IncomingStream, Listener};
 use ferrosky_app::web::{WebInterface, WebReport};
+use ferrosky_app::{InstanceIdentity, discovery::MdnsAdvertisement};
 use ferrosky_core::CancellationToken;
+use ferrosky_proto::InstanceRole;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
 /// How often changed network addresses (a new Wi-Fi, a new lease) are looked for.
 const RESCAN: Duration = Duration::from_secs(10);
+
+/// A separately started daemon already has LAN sockets. Follow web sharing
+/// even if the GUI attaches after startup and no dynamic listeners are needed.
+pub(super) async fn announce_shared_api(
+    core: ferrosky_app::CoreHandle,
+    bound: Vec<SocketAddr>,
+    tls: bool,
+) -> io::Result<()> {
+    let mut choice = core.web().watch();
+    let stop = core.shutdown_token();
+    let mut announcement: Option<MdnsAdvertisement> = None;
+    loop {
+        let enabled = choice.borrow_and_update().settings.enabled;
+        if enabled && announcement.is_none() && core.web().served().is_some() {
+            match MdnsAdvertisement::start(core.instance(), core.role(), bound.clone(), tls).await {
+                Ok(handle) => announcement = handle,
+                Err(error) => tracing::warn!(%error, "web discovery unavailable"),
+            }
+        } else if !enabled && let Some(old) = announcement.take() {
+            let _ = old.shutdown().await;
+        }
+        tokio::select! {
+            () = stop.cancelled() => break,
+            changed = choice.changed() => if changed.is_err() { break },
+            () = tokio::time::sleep(RESCAN), if enabled && announcement.is_none() => {}
+        }
+    }
+    if let Some(old) = announcement {
+        let _ = old.shutdown().await;
+    }
+    Ok(())
+}
 
 /// This computer's IPv4 addresses on its networks, the one of the default route first.
 pub(crate) fn lan_addresses() -> Vec<IpAddr> {
@@ -61,9 +95,12 @@ pub(super) async fn follow(
     port: u16,
     stop: CancellationToken,
     addresses: fn() -> Vec<IpAddr>,
+    identity: Option<(InstanceIdentity, InstanceRole)>,
 ) -> io::Result<()> {
     let app = app.layer(axum::middleware::from_fn(name_peer));
     let mut choice = web.watch();
+    let mut announced = Vec::new();
+    let mut advertisement: Option<MdnsAdvertisement> = None;
     let mut open: BTreeMap<IpAddr, (CancellationToken, JoinHandle<()>)> = BTreeMap::new();
     loop {
         let state = *choice.borrow_and_update();
@@ -100,14 +137,36 @@ pub(super) async fn follow(
                 }
             }
         }
+        let bound: Vec<_> = wanted
+            .iter()
+            .filter(|ip| open.contains_key(ip))
+            .map(|ip| SocketAddr::new(*ip, port))
+            .collect();
+        // The desktop daemon starts on loopback. Only advertise successfully shared
+        // sockets, and withdraw them on unshare or an interface change.
+        if let Some((instance, role)) = &identity
+            && announced != bound
+        {
+            if let Some(old) = advertisement.take()
+                && let Err(error) = old.shutdown().await
+            {
+                tracing::warn!(%error, "could not withdraw web announcement");
+            }
+            announced.clear();
+            if !bound.is_empty() {
+                match MdnsAdvertisement::start(instance, *role, bound.clone(), false).await {
+                    Ok(handle) => {
+                        advertisement = handle;
+                        announced.clone_from(&bound);
+                    }
+                    Err(error) => tracing::warn!(%error, "web discovery unavailable"),
+                }
+            }
+        }
         web.report(WebReport {
             revision: state.revision,
             managed: true,
-            addresses: wanted
-                .iter()
-                .filter(|ip| open.contains_key(ip))
-                .map(|ip| SocketAddr::new(*ip, port))
-                .collect(),
+            addresses: bound,
             error,
         });
         tokio::select! {
@@ -259,7 +318,7 @@ mod tests {
         );
         let port = free_port().await;
         let stop = CancellationToken::new();
-        let task = tokio::spawn(follow(web.clone(), app, port, stop.clone(), stand_in));
+        let task = tokio::spawn(follow(web.clone(), app, port, stop.clone(), stand_in, None));
         let mut ready = web.watch();
         assert!(!ready.borrow_and_update().settings.enabled);
         while !web.last_report().managed {
@@ -326,6 +385,7 @@ mod tests {
             port,
             stop.clone(),
             stand_in,
+            None,
         ));
         let reported = async {
             while web.last_report().error.is_none() {

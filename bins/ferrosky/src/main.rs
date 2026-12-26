@@ -9,9 +9,10 @@ mod events;
 mod i18n;
 mod mcp;
 mod operations;
-mod pair;
+mod password;
 mod plugin_author;
 mod plugins;
+mod qr;
 mod sdk;
 mod service;
 mod setup;
@@ -58,8 +59,8 @@ enum Command {
         #[command(subcommand)]
         command: tokens::TokenCommand,
     },
-    /// Create a short-lived code for pairing a remote client.
-    Pair(pair::Pair),
+    /// Set or replace the access password that every further device signs in with.
+    Password(password::Password),
     /// Manage plugins: list, catalogue, install, update, rollback, remove, enable, disable,
     /// start, stop and logs.
     Plugin {
@@ -157,7 +158,7 @@ fn main() -> ExitCode {
         Command::Events(args) => events::run(&args),
         Command::Mcp(args) => mcp::run(&args),
         Command::Token { command } => tokens::run(&command),
-        Command::Pair(args) => pair::run(&args),
+        Command::Password(args) => password::run(&args),
         Command::Solvers { command } => solvers::run(&command),
         Command::Plugin { command } => plugins::run(&command),
     };

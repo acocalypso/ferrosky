@@ -103,6 +103,8 @@
   "targets.tolerance": "Toleranz",
   "targets.sync": "Montierung beim Zentrieren synchronisieren",
   "targets.syncHelp": "Ohne Synchronisierung korrigieren Offsets die Position; das Pointing-Modell bleibt unverändert.",
+  "targets.showInAtlas": "In Celestia Atlas zeigen",
+  "targets.showNamedInAtlas": "{name} in Celestia Atlas zeigen",
   "targets.useCapture": "Als Aufnahmeziel",
   "targets.useSequence": "In Sequenz verwenden",
   "targets.sequence.choose": "Zielcontainer",

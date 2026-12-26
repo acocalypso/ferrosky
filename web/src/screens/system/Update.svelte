@@ -10,6 +10,8 @@
   import { session } from "$core/session.svelte";
   import { Button, Card, confirm, ProgressBar, Switch } from "$ui";
   import { blocked, done, fail, known } from "./common";
+  import { IN_APP } from "$core/daemon";
+  import AppUpdate from "./AppUpdate.svelte";
   import Load from "./Load.svelte";
   import { notes } from "./notes";
 
@@ -72,6 +74,7 @@
   }
 </script>
 
+{#if IN_APP}<AppUpdate />{/if}
 <Load res={info}>
   {#snippet children(data)}
     {const next = $derived(data.available)}

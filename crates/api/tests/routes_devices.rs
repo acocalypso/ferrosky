@@ -902,8 +902,10 @@ async fn autofocus_goes_on_when_the_best_focus_is_near_the_end_of_the_sweep() {
         Method::POST,
         "/autofocus/runs",
         json!({
-            "exposureS": 0.5,
-            "binning": 2,
+            // Sample the central minimum at full resolution. At 2x2 the three
+            // sharpest samples can be indistinguishable with Hocus Focus.
+            "exposureS": 2.0,
+            "binning": 1,
             "options": {"stepSize": 100, "samples": 5, "stepPreviews": false}
         }),
         false,

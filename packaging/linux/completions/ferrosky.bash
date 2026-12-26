@@ -34,8 +34,8 @@ _ferrosky() {
             ferrosky,mcp)
                 cmd="ferrosky__subcmd__mcp"
                 ;;
-            ferrosky,pair)
-                cmd="ferrosky__subcmd__pair"
+            ferrosky,password)
+                cmd="ferrosky__subcmd__password"
                 ;;
             ferrosky,plugin)
                 cmd="ferrosky__subcmd__plugin"
@@ -100,8 +100,8 @@ _ferrosky() {
             ferrosky__subcmd__help,mcp)
                 cmd="ferrosky__subcmd__help__subcmd__mcp"
                 ;;
-            ferrosky__subcmd__help,pair)
-                cmd="ferrosky__subcmd__help__subcmd__pair"
+            ferrosky__subcmd__help,password)
+                cmd="ferrosky__subcmd__help__subcmd__password"
                 ;;
             ferrosky__subcmd__help,plugin)
                 cmd="ferrosky__subcmd__help__subcmd__plugin"
@@ -461,7 +461,7 @@ _ferrosky() {
 
     case "${cmd}" in
         ferrosky)
-            opts="-h -V --help --version setup update service diagnostics api events mcp token pair plugin sdk solvers completions help"
+            opts="-h -V --help --version setup update service diagnostics api events mcp token password plugin sdk solvers completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -755,7 +755,7 @@ _ferrosky() {
             return 0
             ;;
         ferrosky__subcmd__help)
-            opts="setup update service diagnostics api events mcp token pair plugin sdk solvers completions help"
+            opts="setup update service diagnostics api events mcp token password plugin sdk solvers completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -908,7 +908,7 @@ _ferrosky() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        ferrosky__subcmd__help__subcmd__pair)
+        ferrosky__subcmd__help__subcmd__password)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -1558,8 +1558,8 @@ _ferrosky() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        ferrosky__subcmd__pair)
-            opts="-h --instance --url --token --ca --code-only --help"
+        ferrosky__subcmd__password)
+            opts="-h --stdin --instance --url --token --ca --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -2683,7 +2683,7 @@ _ferrosky() {
             return 0
             ;;
         ferrosky__subcmd__setup)
-            opts="-h --web --mcp --start --firewall --status --instance --url --token --ca --help"
+            opts="-h --web --mcp --start --firewall --password-stdin --status --instance --url --token --ca --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

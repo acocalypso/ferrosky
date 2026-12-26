@@ -47,6 +47,9 @@ async fn page(app: Router, query: &str) -> EventsResponse {
 }
 
 async fn daemon() -> (tempfile::TempDir, CoreHandle) {
+    // Only the first subscriber installed in a process receives tracing events.
+    // Both router fixtures need its ring regardless of test order.
+    static LOG: std::sync::OnceLock<logging::LogHandle> = std::sync::OnceLock::new();
     let dir = tempfile::tempdir().unwrap();
     let paths = Roots::under(dir.path()).paths("events-test");
     paths.ensure_dirs().unwrap();
@@ -54,7 +57,9 @@ async fn daemon() -> (tempfile::TempDir, CoreHandle) {
         level: Some("warn".to_owned()),
         ..LogConfig::default()
     };
-    let log = logging::init(&paths, &log_config, false);
+    let log = LOG
+        .get_or_init(|| logging::init(&paths, &log_config, false))
+        .clone();
     let (tokens, _) = TokenStore::open(&paths.tokens_file).unwrap();
     let opts = CoreOptions::new(
         DaemonConfig::default(),

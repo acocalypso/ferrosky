@@ -62,6 +62,17 @@ test.describe("capture", () => {
   });
   test.afterAll(async () => daemon?.stop());
 
+  test("control the sensor temperature directly from capture", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${daemon.url}/#/capture`);
+    await page.getByRole("button", { name: "Cool to target" }).click();
+    await expect(page.getByText(/Temperature ramp to/)).toBeVisible();
+    await page.getByRole("button", { name: "Cancel ramp" }).click();
+    await expect(page.getByText(/Temperature ramp to/)).toBeHidden();
+    await expect.poll(() => running(daemon, "camera.cooling")).toBe(0);
+    expect(await overflow(page)).toEqual([]);
+  });
+
   test("expose, look, browse and delete", async ({ page }) => {
     await page.setViewportSize(SIZES[0]!);
     const previews: string[] = [];
@@ -227,8 +238,8 @@ test.describe("capture without permission or camera", () => {
     await page.goto(`${daemon.url}/#/capture`);
     await page.getByText("Advanced: access token").click();
     await page.locator('input[name="token"]').fill(token);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Sign in with the token" }).click();
+    await expect(page.getByRole("button", { name: "Sign in with the token" })).toHaveCount(0);
     await page.goto(`${daemon.url}/#/capture`);
     await expect(page.getByText("No camera connected.")).toBeVisible();
     await shot(page, "no-camera-read");

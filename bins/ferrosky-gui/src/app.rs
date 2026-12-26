@@ -14,7 +14,7 @@ use crate::incidents::{self, Panel as IncidentsPanel};
 use crate::launch::{self, Start};
 use crate::network::{self, Snapshot, Target};
 use crate::polar::{self, Panel as PolarPanel};
-use crate::remote_pairing::{self, RemoteConnection};
+use crate::remote::{self, RemoteConnection};
 use crate::shell::{Area, GuidingTab, duration_text, jobs_panel::job_label};
 use crate::{prompts, sequence, shell};
 
@@ -113,9 +113,9 @@ const POLL: Duration = Duration::from_secs(2);
 enum Update {
     Local(Result<LocalConnection, String>),
     Setup(Result<setup::Preferences, String>),
-    /// The saved pairing for a remote address chosen without a token, if any.
-    SavedPairing(Option<RemoteConnection>),
-    Pairing(Box<remote_pairing::Update>),
+    /// The saved connection for a remote address chosen without a token, if any.
+    SavedConnection(Option<RemoteConnection>),
+    Remote(Box<remote::Update>),
     InterfaceSaved(Result<(), String>),
     Settings(Box<settings_panel::Update>),
     /// The Rig page's device settings drawer.
@@ -242,14 +242,14 @@ pub(super) struct App {
     local: Option<LocalConnection>,
     /// Earliest time to repeat the local rendezvous after a leased connection failed.
     local_retry_at: Instant,
-    paired: Option<RemoteConnection>,
+    credential: Option<RemoteConnection>,
     link: Link,
     launch: launch::Screen,
     /// Read and write the user's workstation and connection files (off in tests).
     user_files: bool,
     /// No workstation settings existed at startup.
     first_run: bool,
-    remote_pairing: remote_pairing::Panel,
+    remote: remote::Panel,
     setup_preferences: setup::Preferences,
     setup: setup::Panel,
     settings: settings_panel::Panel,
@@ -287,6 +287,8 @@ pub(super) struct App {
     notice: Option<String>,
     capture: capture::Panel,
     browse_bench: Option<Box<crate::browse_bench::Bench>>,
+    confirm_exit: bool,
+    exit_approved: bool,
     action_pending: bool,
     /// A connect, start or dither request of the guider is running; only guiding waits for it.
     guiding_pending: bool,
@@ -422,7 +424,7 @@ impl App {
     fn connect_local(&mut self, ctx: &egui::Context) {
         self.link = Link::Local;
         self.launch.open = false;
-        self.paired = None;
+        self.credential = None;
         self.token.clear();
         // Stop the current connection while the local rendezvous runs.
         if let Some(watcher) = self.watcher.take() {
@@ -451,15 +453,17 @@ impl App {
     /// Use a daemon by address. Releases any local lease, so a local desktop daemon is free to
     /// stop when idle, and never starts one.
     fn connect_remote(&mut self, ctx: &egui::Context, address: &str, token: String) {
+        // Ready for a sign-in, should the daemon ask for one.
+        self.remote.set_address(address);
         self.release_local();
-        self.paired = None;
+        self.credential = None;
         address.trim().clone_into(&mut self.address);
         self.token = token;
         self.reconnect(ctx);
         if self.token.trim().is_empty() && self.user_files {
             let address = launch::normalise(&self.address);
             self.dispatch(ctx, async move {
-                Update::SavedPairing(remote_pairing::saved_connection(address).await)
+                Update::SavedConnection(remote::saved_connection(address).await)
             });
         }
     }
@@ -498,14 +502,14 @@ impl App {
         });
     }
 
-    /// Use the saved pairing token for a remote address chosen without a token.
-    fn apply_saved_pairing(&mut self, ctx: &egui::Context, found: Option<RemoteConnection>) {
+    /// Use the saved token for a remote address chosen without a token.
+    fn apply_saved_connection(&mut self, ctx: &egui::Context, found: Option<RemoteConnection>) {
         if let Some(connection) = found.filter(|found| {
             self.link == Link::Remote
                 && self.token.trim().is_empty()
                 && same_address(&found.address, &self.address)
         }) {
-            self.paired = Some(connection);
+            self.credential = Some(connection);
             self.reconnect(ctx);
         }
     }
@@ -523,13 +527,13 @@ impl App {
                 self.start(ctx, &Start::Remote(address), token, true);
             }
             launch::Action::Saved(address) => {
-                let request = remote_pairing::Request::Select(address);
+                let request = remote::Request::Select(address);
                 let client = self.client.clone();
                 self.dispatch(ctx, async move {
-                    Update::Pairing(Box::new(request.execute(client.as_ref()).await))
+                    Update::Remote(Box::new(request.execute(client.as_ref()).await))
                 });
             }
-            launch::Action::Pair => self.remote_pairing.open(),
+            launch::Action::SignIn => self.remote.open(),
             launch::Action::Close => {}
             launch::Action::Theme(theme) => {
                 self.apply_interface(ctx, InterfaceChange::Theme(theme));
@@ -539,9 +543,9 @@ impl App {
 
     /// The connection screen, painted instead of the workspaces.
     fn connection_screen(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
-        if let Some(request) = self.remote_pairing.load_request() {
+        if let Some(request) = self.remote.load_request() {
             self.dispatch(ctx, async move {
-                Update::Pairing(Box::new(request.execute(None).await))
+                Update::Remote(Box::new(request.execute(None).await))
             });
         }
         let current = match self.link {
@@ -558,7 +562,7 @@ impl App {
         let view = launch::View {
             language: self.interface.language,
             theme: self.theme,
-            saved: self.remote_pairing.saved(),
+            saved: self.remote.saved(),
             recent: &recent,
             current,
             error: self
@@ -603,12 +607,12 @@ impl App {
             local_job: None,
             local: None,
             local_retry_at: Instant::now(),
-            paired: None,
+            credential: None,
             link: Link::None,
             launch: launch::Screen::default(),
             user_files: false,
             first_run: false,
-            remote_pairing: remote_pairing::Panel::default(),
+            remote: remote::Panel::default(),
             setup_preferences: setup::Preferences::default(),
             setup: setup::Panel::default(),
             settings: settings_panel::Panel::default(),
@@ -647,6 +651,8 @@ impl App {
             notice: None,
             capture: capture::Panel::default(),
             browse_bench: crate::browse_bench::Bench::from_env(),
+            confirm_exit: false,
+            exit_approved: false,
             action_pending: false,
             guiding_pending: false,
             guide_telemetry: guiding_controls::Telemetry::default(),
@@ -790,11 +796,11 @@ impl App {
             self.local = None;
         }
         if self
-            .paired
+            .credential
             .as_ref()
-            .is_some_and(|paired| !same_address(&paired.address, &self.address))
+            .is_some_and(|saved| !same_address(&saved.address, &self.address))
         {
-            self.paired = None;
+            self.credential = None;
         }
         if let Some(watcher) = self.watcher.take() {
             watcher.abort();
@@ -812,9 +818,9 @@ impl App {
         self.next_poll = Instant::now();
         let local = self.local.as_ref().filter(|local| local.lease.is_some());
         let token = self
-            .paired
+            .credential
             .as_ref()
-            .map(|paired| paired.token.as_str())
+            .map(|saved| saved.token.as_str())
             .or_else(|| local.map(|local| local.token.as_str()))
             .unwrap_or(&self.token);
         (self.client, self.connection_error) = match network::connect(&self.address, token) {
@@ -922,10 +928,11 @@ impl App {
                         self.address.clone_from(&local.address);
                         let prompt = local.requires_credentials
                             && self.token.trim().is_empty()
-                            && self.paired.is_none();
+                            && self.credential.is_none();
                         self.local = Some(local);
                         self.reconnect(ctx);
                         if prompt {
+                            self.remote.set_address(&self.address);
                             // An installed service needs a credential; ask instead of
                             // showing a bare connection failure.
                             self.launch.ask_token(
@@ -943,8 +950,8 @@ impl App {
                 }
             }
             Update::Setup(result) => self.apply_setup(ctx, result),
-            Update::SavedPairing(found) => self.apply_saved_pairing(ctx, found),
-            Update::Pairing(update) => self.apply_pairing(ctx, *update),
+            Update::SavedConnection(found) => self.apply_saved_connection(ctx, found),
+            Update::Remote(update) => self.apply_remote(ctx, *update),
             Update::InterfaceSaved(result) => {
                 if let Err(error) = result {
                     self.notice = Some(error);
@@ -1202,13 +1209,13 @@ impl App {
         }
     }
 
-    fn apply_pairing(&mut self, ctx: &egui::Context, update: remote_pairing::Update) {
-        if let Some(connection) = self.remote_pairing.apply(update) {
+    fn apply_remote(&mut self, ctx: &egui::Context, update: remote::Update) {
+        if let Some(connection) = self.remote.apply(update) {
             let start = Start::Remote(connection.address.clone());
             self.release_local();
             self.address.clone_from(&connection.address);
             self.token.clear();
-            self.paired = Some(connection);
+            self.credential = Some(connection);
             self.reconnect(ctx);
             launch::remember(&mut self.setup_preferences, &start, self.launch.always);
             self.save_launch(ctx);
@@ -1802,6 +1809,24 @@ impl App {
     }
 
     fn imaging_frames(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        if let Some(state) = self.snapshot.as_ref()
+            && state.devices.camera.connected
+            && let Some(client) = self.client.clone()
+        {
+            let poll = self
+                .rig_devices
+                .tick_camera(&state.devices, self.daemon_ready());
+            let enabled = self.usable() && !state.imaging.busy;
+            let change = self
+                .rig_devices
+                .capture_temperature(ui, self.interface.language, enabled);
+            for command in poll.into_iter().chain(change) {
+                let client = client.clone();
+                self.dispatch(ctx, async move {
+                    Update::RigDevices(Box::pin(command.execute(&client)).await)
+                });
+            }
+        }
         let snapshot = self.snapshot.as_ref();
         let running = snapshot.and_then(|state| {
             let id = state.imaging.current_job_id;
@@ -1881,7 +1906,7 @@ impl App {
     fn show_dialogs(&mut self, ctx: &egui::Context) {
         let ready = self.client.is_some() && self.connection_error.is_none();
         self.show_setup(ctx, ready);
-        self.show_pairing(ctx, ready);
+        self.show_remote(ctx, ready);
         for request in self
             .diagnostics
             .show(ctx, self.interface.language, self.theme, ready)
@@ -2059,15 +2084,57 @@ impl App {
         }
     }
 
-    fn show_pairing(&mut self, ctx: &egui::Context, ready: bool) {
-        for request in self
-            .remote_pairing
-            .show(ctx, self.interface.language, ready)
-        {
+    fn show_remote(&mut self, ctx: &egui::Context, ready: bool) {
+        for request in self.remote.show(ctx, self.interface.language, ready) {
             let client = self.client.clone();
             self.dispatch(ctx, async move {
-                Update::Pairing(Box::new(request.execute(client.as_ref()).await))
+                Update::Remote(Box::new(request.execute(client.as_ref()).await))
             });
+        }
+    }
+}
+
+impl App {
+    fn close_dialog(&mut self, ctx: &egui::Context) {
+        use crate::theme::components::{Button, Dialog, DialogSize, dialog_actions};
+        if self.exit_approved {
+            return;
+        }
+        if ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.confirm_exit = true;
+        }
+        if !self.confirm_exit {
+            return;
+        }
+        let language = self.interface.language;
+        let leased = self
+            .local
+            .as_ref()
+            .is_some_and(|local| local.lease.is_some());
+        let dialog = Dialog::new(
+            "confirm-exit",
+            DialogSize::Small,
+            language.t("app-exit-question"),
+        )
+        .show(ctx, |ui, first_frame| {
+            ui.label(language.t(if leased {
+                "app-exit-local"
+            } else {
+                "app-exit-independent"
+            }));
+            dialog_actions(
+                ui,
+                Button::danger(language.t("app-exit-close")),
+                Button::secondary(language.t("app-exit-stay")),
+                first_frame,
+            )
+        });
+        if dialog.inner.commit.clicked() {
+            self.exit_approved = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if dialog.close_requested || dialog.inner.safe.clicked() {
+            self.confirm_exit = false;
         }
     }
 }
@@ -2084,6 +2151,7 @@ impl eframe::App for App {
         crate::i18n::set_error_language(self.interface.language);
         crate::theme::components::track_focus_modality(ctx);
         self.show(ui);
+        self.close_dialog(ctx);
         crate::theme::components::paint_native_focus(ctx);
     }
 }

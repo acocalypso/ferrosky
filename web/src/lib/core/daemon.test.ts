@@ -13,14 +13,7 @@ describe("parseAddress", () => {
     ["https://sky.example.org", "https://sky.example.org"],
     ["http://pi.local:7420/api/v1/", "http://pi.local:7420"],
   ])("reads %s", (input, url) => {
-    expect(parseAddress(input)).toEqual({ url, pair: null });
-  });
-
-  it("takes the pairing link apart", () => {
-    expect(parseAddress("http://pi.local:7420/#pair=FSKPAIR1%3AAB-CD%3A01")).toEqual({
-      url: "http://pi.local:7420",
-      pair: "FSKPAIR1:AB-CD:01",
-    });
+    expect(parseAddress(input)).toBe(url);
   });
 
   it.each(["", "  ", "two words", "ftp://pi.local", "http://"])("refuses %j", (input) => {

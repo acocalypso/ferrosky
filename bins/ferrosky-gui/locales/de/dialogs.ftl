@@ -1,4 +1,4 @@
-## Dialogs: diagnostics bundle, About and remote pairing.
+## Dialogs: diagnostics bundle, About, remote connection and access password.
 
 ## Diagnostics bundle
 
@@ -36,36 +36,46 @@ dialogs-about-daemon-host = Verbundener Computer: { $os }/{ $arch }, Instanz { $
 dialogs-about-not-connected = Mit keinem Computer verbunden
 dialogs-about-licence = Lizenz: MPL-2.0
 
-## Remote connection and pairing
+## Remote connection
 
 dialogs-remote-connection = Remote-Verbindung
-dialogs-pairing-saved = Gespeicherte Verbindungen
-dialogs-pairing-connect = Verbinden
-dialogs-pairing-forget = Entfernen
+dialogs-remote-saved = Gespeicherte Verbindungen
+dialogs-remote-connect = Verbinden
+dialogs-remote-forget = Entfernen
     .tooltip = Zugang dieses Rechners dort widerrufen und hier löschen
-dialogs-pairing-find = Computer mit Ferrosky im Netzwerk suchen
-dialogs-pairing-none-found = Kein Ferrosky gefunden. Unten eine Adresse eingeben.
-dialogs-pairing-address = Adresse des Computers
-dialogs-pairing-code = Kopplungscode oder -link
-dialogs-pairing-client-name = Name dieses Clients
-dialogs-pairing-client-name-invalid = 1 bis 25 UTF-8-Bytes ohne Steuerzeichen verwenden. Umlaute zählen als zwei Bytes.
-dialogs-pairing-remember = Verbindung auf diesem Rechner speichern
-dialogs-pairing-http-warning = HTTP überträgt Code und Token unverschlüsselt. Wer mitliest, kann die Verbindung übernehmen. Außerhalb eines vertrauenswürdigen Netzes HTTPS oder einen privaten Tunnel verwenden.
-dialogs-pairing-pair = Koppeln und verbinden
-dialogs-pairing-create-code = Code für das verbundene Ferrosky erstellen
-dialogs-pairing-expires = Gültig bis { $time }
-dialogs-pairing-link = Kopplungslink
-dialogs-pairing-copy = Kopieren
-dialogs-pairing-no-tls = Ohne TLS werden Code und Client-Token im Klartext übertragen.
-dialogs-pairing-expired = Der Kopplungscode ist abgelaufen.
-dialogs-pairing-not-admin = Als Administrator mit Ferrosky verbinden.
-dialogs-pairing-unreachable = Ferrosky ist nicht erreichbar ({ $error }).
-dialogs-pairing-not-ferrosky = Unter dieser Adresse antwortet kein Ferrosky.
-dialogs-pairing-bad-code = Den auf dem Rechner angezeigten Kopplungscode eingeben oder den Kopplungslink einfügen.
-dialogs-pairing-not-paired = Nicht gekoppelt: { $error }.
-dialogs-pairing-daemon-changed = Nicht gekoppelt: Ferrosky hat sich während der Kopplung geändert.
-dialogs-pairing-not-revoked = Auf diesem Rechner entfernt, aber Ferrosky hat das Token nicht widerrufen ({ $error }). Den `pair-`-Eintrag in der Zugangsliste von Ferrosky widerrufen.
-dialogs-pairing-not-remembered = Die Verbindung konnte nicht gespeichert werden. { $error }
+dialogs-remote-find = Computer mit Ferrosky im Netzwerk suchen
+dialogs-remote-none-found = Kein Ferrosky gefunden. Gib unten eine Adresse ein.
+dialogs-remote-address = Adresse des Computers
+dialogs-remote-remember = Verbindung auf diesem Rechner speichern
+dialogs-remote-address-missing = Wähle einen gefundenen Computer oder gib seine Adresse ein.
+dialogs-remote-next = Weiter
+dialogs-remote-check-again = Erneut prüfen
+dialogs-remote-first-password = Hier ist noch kein Passwort festgelegt. Wähle jetzt eins: Damit meldet sich jedes weitere Gerät an.
+dialogs-remote-sign-in = Anmelden
+dialogs-remote-set-and-connect = Passwort festlegen und verbinden
+dialogs-remote-not-admin = Dafür musst du als Administrator verbunden sein.
+dialogs-remote-unreachable = Ferrosky ist nicht erreichbar ({ $error }).
+dialogs-remote-not-ferrosky = Unter dieser Adresse antwortet kein Ferrosky.
+dialogs-remote-too-old = Das Ferrosky unter dieser Adresse ist älter als dieses Programm und kennt noch kein Passwort. Aktualisiere es.
+dialogs-remote-daemon-changed = Nicht angemeldet: Unter dieser Adresse antwortet jetzt ein anderes Ferrosky.
+dialogs-remote-not-revoked = Auf diesem Rechner entfernt, aber der Zugang gilt dort noch ({ $error }). Widerrufe ihn in der Liste der Zugänge jenes Computers.
+dialogs-remote-not-remembered = Die Verbindung konnte nicht gespeichert werden. { $error }
+
+## Access password
+
+dialogs-password = Passwort
+dialogs-password-new = Neues Passwort
+dialogs-password-repeat = Passwort wiederholen
+dialogs-password-show = Passwort anzeigen
+dialogs-password-missing = Gib das Passwort ein.
+dialogs-password-rules = Wähle mindestens 8 Zeichen.
+dialogs-password-repeat-missing = Gib das Passwort noch einmal ein.
+dialogs-password-differs = Die beiden Eingaben sind verschieden.
+dialogs-password-title = Zugriffspasswort
+dialogs-password-purpose = Damit meldet sich jedes weitere Gerät an, zum Beispiel dein Handy.
+dialogs-password-set = Passwort festlegen
+dialogs-password-change = Zugriffspasswort festlegen oder ändern
+dialogs-password-saved = Das neue Passwort gilt. Angemeldete Geräte bleiben angemeldet.
 
 ## Zugangstoken des verbundenen Daemons
 
@@ -78,6 +88,6 @@ dialogs-access-created = seit { $date }
 dialogs-access-expires = bis { $date }
 dialogs-access-expired = abgelaufen { $date }
 dialogs-access-revoke = { $name } widerrufen
-dialogs-access-confirm = Das Gerät oder die App verliert den Zugang sofort und muss neu gekoppelt werden.
+dialogs-access-confirm = Das Gerät oder die App verliert den Zugang sofort und muss sich neu anmelden.
 dialogs-access-confirm-revoke = Zugang widerrufen
 dialogs-access-keep = Behalten

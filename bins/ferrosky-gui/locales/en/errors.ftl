@@ -127,16 +127,21 @@ error-recovery-focuser-no-temperature = The focuser has no valid temperature rea
 error-recovery-focuser-move-overflow = The relative temperature move overflows the focuser position.
 error-recovery-focuser-move-range = The temperature move exceeds the focuser coordinate range.
 
-# Access, pairing and request handling
+# Access, sign-in and request handling
 error-auth-required = Sign in first: this request needs authentication.
-error-auth-token-required = A bearer token is required. Pair this client with Ferrosky first.
-error-auth-token-invalid = The access token is invalid or has expired. Pair this client again.
+error-auth-token-required = Sign in with the password first, or give an access token.
+error-auth-token-invalid = The access is invalid or has expired. Sign in again.
 error-auth-address-not-allowed = Ferrosky does not accept connections from this address.
 error-auth-read-only = Ferrosky is in read-only mode, so it cannot change anything.
 error-auth-scope-required = Your access level is not high enough: the { $scope } scope is required.
-error-pairing-code-invalid = The pairing code is wrong.
-error-pairing-rate-limited = Too many pairing attempts. Try again in { $seconds } s.
-error-pairing-revoke-not-paired = Only credentials created by pairing can revoke themselves.
+error-access-password-rules = Choose a password with at least 8 characters.
+error-access-setup-closed = The first-time setup is not open. Set the password on the computer Ferrosky runs on: “ferrosky password”.
+error-access-no-password = No password is set yet.
+error-access-wrong-password = The password is wrong.
+error-access-rate-limited = Too many wrong attempts. Try again in { $seconds } s.
+error-pairing-code-invalid = The one-time code is wrong.
+error-pairing-rate-limited = Too many attempts. Try again in { $seconds } s.
+error-pairing-revoke-not-paired = Only a device that signed itself in can sign itself out.
 error-token-name-taken = A token named { $name } already exists.
 error-token-last-admin = The only admin token cannot be revoked. Create another one first.
 error-token-unknown = No token is named { $name }.

@@ -6,10 +6,9 @@
   import { hasDaemon, IN_APP, onDaemonChange, setDaemonUrl } from "$core/daemon";
   import { route } from "$core/router.svelte";
   import { session } from "$core/session.svelte";
-  import { Button, EmptyState, Skeleton, Toaster, toast } from "$ui";
+  import { Button, EmptyState, Skeleton, Toaster } from "$ui";
   import Connect from "./shell/Connect.svelte";
   import Login from "./shell/Login.svelte";
-  import { onPairLink, takePairLink } from "./shell/pair";
   import Shell from "./shell/Shell.svelte";
   import "./shell/theme.svelte";
 
@@ -18,34 +17,7 @@
   const inGallery = $derived(gallery !== null && route.path === "/dev/gallery");
 
   let connected = $state(hasDaemon());
-  let pairing = $state(false);
-  let pairError = $state.raw<unknown>(undefined);
-
-  async function pair(link = takePairLink()) {
-    if (!link) return;
-    pairing = true;
-    pairError = undefined;
-    try {
-      await session.redeemCode(link);
-    } catch (error) {
-      pairError = error;
-      if (session.phase === "online") toast({ tone: "danger", text: problemText(error) });
-    } finally {
-      pairing = false;
-    }
-  }
-
-  function connect(url: string, link: string | null) {
-    setDaemonUrl(url);
-    if (link) void pair(link);
-  }
-
-  onMount(() => {
-    const stop = onDaemonChange(() => (connected = hasDaemon()));
-    onPairLink(() => void pair());
-    void pair();
-    return stop;
-  });
+  onMount(() => onDaemonChange(() => (connected = hasDaemon())));
 
   const refused = $derived(session.phase === "offline" && session.error?.status === 403);
   const tooNew = $derived(Number(session.info?.apiVersion.split(".")[0] ?? 1) > 1);
@@ -61,9 +33,9 @@
   {/await}
 {:else}
   {#if !connected}
-    <Connect onconnect={connect} />
+    <Connect onconnect={setDaemonUrl} />
   {:else if session.phase === "needsLogin"}
-    <Login {pairing} {pairError} />
+    <Login />
   {:else if refused}
     <main class="full">
       <EmptyState icon="alert" title={t("shell.refused")} message={t("shell.refusedHint")}>

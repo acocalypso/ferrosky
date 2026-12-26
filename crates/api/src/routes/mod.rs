@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
 //! HTTP route handlers.
+mod access;
 mod alpaca;
 mod autofocus;
 pub mod aux_devices;
@@ -60,6 +61,7 @@ use crate::server::RouteTable;
 pub(crate) fn table() -> RouteTable<CoreHandle> {
     system::routes()
         .merge(diagnostics::routes())
+        .merge(access::routes())
         .merge(pairing::routes())
         .merge(jobs::routes())
         .merge(prompts::routes())
@@ -113,6 +115,7 @@ pub(crate) fn documents() -> impl IntoIterator<Item = utoipa::openapi::OpenApi> 
     vec![
         system::Doc::openapi(),
         diagnostics::Doc::openapi(),
+        access::Doc::openapi(),
         pairing::Doc::openapi(),
         jobs::Doc::openapi(),
         prompts::Doc::openapi(),

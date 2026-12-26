@@ -107,6 +107,8 @@
   "sequence.field.filterKeep": "Aktuellen Filter behalten",
   "sequence.field.filterTyped": "Das Filterrad ist nicht verbunden: Filternamen eingeben. Leer behält den aktuellen Filter.",
   "sequence.field.noFilters": "Keine Filter im Profil.",
+  "sequence.editInAtlas": "Ausschnitt in Celestia Atlas bearbeiten",
+  "sequence.noCoordinates": "Dieses Ziel hat noch keine Koordinaten.",
   "sequence.field.target": "Zielname",
   "sequence.field.nameMissing": "Einen Zielnamen eingeben.",
   "sequence.field.search": "Im Katalog suchen",

@@ -6,10 +6,10 @@
   import { api, unwrap, type Schemas } from "$core/api";
   import { formatDec, formatNumber, formatRa } from "$core/format";
   import { locale, problemText, t } from "$core/i18n.svelte";
-  import type { Job } from "$core/jobs.svelte";
   import { loadSetting, storeSetting } from "$core/daemon";
   import { navigate } from "$core/router.svelte";
-  import { Badge, Button, Card, NumberInput, Select, Skeleton, Stat, Switch, confirm, toast } from "$ui";
+  import { Badge, Button, Card, NumberInput, Skeleton, Stat, Switch, confirm, toast } from "$ui";
+  import { atlasPath, CENTER_DEFAULTS, moveMount, saveTarget } from "./actions";
   import AltitudeChart from "./AltitudeChart.svelte";
   import Framing from "./Framing.svelte";
   import {
@@ -22,8 +22,8 @@
     type Sample,
     type SlewState,
   } from "./logic";
+  import SequenceUse from "./SequenceUse.svelte";
   import { cameraAngle, taken } from "./taken.svelte";
-  import { motion } from "./motion.svelte";
   import type { Target } from "./target";
 
   interface Props {
@@ -100,9 +100,9 @@
     }),
   );
 
-  let exposure = $state<number | null>(2);
-  let tolerance = $state<number | null>(30);
-  let sync = $state(true);
+  let exposure = $state<number | null>(CENTER_DEFAULTS.exposureS);
+  let tolerance = $state<number | null>(CENTER_DEFAULTS.toleranceArcsec);
+  let sync = $state(CENTER_DEFAULTS.sync);
   let rotation = $state<number | null>(0);
   $effect(() => {
     rotation = target.rotationDeg ?? 0;
@@ -117,61 +117,21 @@
     framingOpen = true;
   });
 
-  async function move(kind: "slew" | "center") {
+  function move(kind: "slew" | "center") {
     const goal = target;
-    const ok = await confirm({
-      title: t(`targets.confirm.${kind}`, { name: goal.name }),
-      message: t("targets.confirm.moves"),
-      confirmLabel: t(`targets.action.${kind}`),
-      cancelLabel: t("targets.cancel"),
-      closeLabel: t("targets.close"),
-    });
-    if (!ok) return;
-    // The sky and the mount moved on while the question was open.
-    const again = goal.key === target.key ? slewRefusal({ ...mount, level: levelNow(Date.now()) }) : "unknown";
-    if (again) {
-      toast({ tone: "danger", text: t(`targets.why.${again}`) });
-      return;
-    }
-    const position = { raDeg: goal.raDeg, decDeg: goal.decDeg, epoch: "j2000" as const };
-    motion.start(kind, goal.name, async () =>
-      (await unwrap(
-        kind === "slew"
-          ? api.POST("/devices/mount/slew", { body: { target: position, guard: true } })
-          : api.POST("/observatory/center", {
-              body: {
-                target: position,
-                capture: { exposureS: exposure ?? 2 },
-                toleranceArcsec: tolerance ?? 30,
-                sync,
-                guard: true,
-              },
-            }),
-      )) as Job,
+    return moveMount(
+      kind,
+      goal,
+      () => (goal.key === target.key ? slewRefusal({ ...mount, level: levelNow(Date.now()) }) : "unknown"),
+      { exposureS: exposure ?? CENTER_DEFAULTS.exposureS, toleranceArcsec: tolerance ?? CENTER_DEFAULTS.toleranceArcsec, sync },
     );
   }
 
   let saving = $state(false);
   async function save() {
     saving = true;
-    try {
-      await unwrap(
-        api.POST("/targets", {
-          body: {
-            name: target.name.slice(0, 100),
-            raDeg: target.raDeg,
-            decDeg: target.decDeg,
-            ...(target.catalogId ? { catalogObjectId: target.catalogId } : {}),
-            ...(rotation ? { rotationDeg: rotation % 360 } : {}),
-          },
-        }),
-      );
-      toast({ tone: "success", text: t("targets.saved.done") });
-    } catch (error) {
-      toast({ tone: "danger", text: problemText(error) });
-    } finally {
-      saving = false;
-    }
+    await saveTarget({ ...target, rotationDeg: rotation });
+    saving = false;
   }
 
   async function remove() {
@@ -207,61 +167,6 @@
     }
     storeSetting("ferrosky.capture", JSON.stringify({ ...stored, targetName: target.name }));
     navigate("/capture");
-  }
-
-  let containers = $state.raw<{ id: string; label: string }[]>([]);
-  let container = $state("");
-  let assigning = $state(false);
-
-  function targetNodes(node: Schemas["Node"], out: { id: string; label: string }[] = []) {
-    if (node.kind === "container.deepSkyObject" && node.id) {
-      const name = node.params?.["name"];
-      out.push({ id: node.id, label: typeof name === "string" && name ? name : t("targets.sequence.unnamed", { n: out.length + 1 }) });
-    }
-    for (const child of node.items ?? []) targetNodes(child, out);
-    return out;
-  }
-
-  async function assign(id: string) {
-    assigning = true;
-    try {
-      await unwrap(
-        api.PUT("/sequencer/target", {
-          body: { nodeId: id, name: target.name.slice(0, 200), target: { raDeg: target.raDeg, decDeg: target.decDeg, epoch: "j2000" } },
-        }),
-      );
-      toast({ tone: "success", text: t("targets.sequence.done") });
-      containers = [];
-    } catch (error) {
-      toast({ tone: "danger", text: problemText(error) });
-    } finally {
-      assigning = false;
-      container = "";
-    }
-  }
-
-  async function useInSequence() {
-    assigning = true;
-    try {
-      const nodes = targetNodes((await unwrap(api.GET("/sequencer/tree"))).root);
-      if (nodes.length === 0) toast({ tone: "warning", text: t("targets.sequence.none") });
-      else if (nodes.length > 1) containers = nodes;
-      else {
-        const only = nodes[0] as { id: string; label: string };
-        const ok = await confirm({
-          title: t("targets.sequence.question"),
-          message: t("targets.sequence.detail", { name: target.name, container: only.label }),
-          confirmLabel: t("targets.sequence.replace"),
-          cancelLabel: t("targets.cancel"),
-          closeLabel: t("targets.close"),
-        });
-        if (ok) await assign(only.id);
-      }
-    } catch (error) {
-      toast({ tone: "danger", text: problemText(error) });
-    } finally {
-      assigning = false;
-    }
   }
 
   const write = $derived(writeReason ? { disabledReason: writeReason } : {});
@@ -333,21 +238,10 @@
         {:else}
           <Button icon="plus" busy={saving} {...write} onclick={() => void save()}>{t("targets.saved.add")}</Button>
         {/if}
+        <Button icon="atlas" onclick={() => navigate(atlasPath({ ...target, rotationDeg: rotation }))}>{t("targets.showInAtlas")}</Button>
         <Button icon="camera" onclick={capture}>{t("targets.useCapture")}</Button>
-        <Button icon="sequence" busy={assigning} {...write} onclick={() => void useInSequence()}>{t("targets.useSequence")}</Button>
+        <SequenceUse name={target.name} raDeg={target.raDeg} decDeg={target.decDeg} disabledReason={writeReason} />
       </div>
-      {#if containers.length > 0}
-        <Select
-          label={t("targets.sequence.choose")}
-          bind:value={container}
-          placeholder={t("targets.sequence.choose")}
-          closeLabel={t("targets.close")}
-          emptyText={t("targets.sequence.none")}
-          options={containers.map((c) => ({ value: c.id, label: c.label }))}
-          onchange={(id) => void assign(id)}
-        />
-      {/if}
-
       <details bind:open={framingOpen}>
         <summary>{t("targets.framing")}</summary>
         <Framing raDeg={target.raDeg} decDeg={target.decDeg} {picture} disabledReason={writeReason} bind:rotation />

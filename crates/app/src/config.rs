@@ -257,6 +257,9 @@ pub struct ApiConfig {
     /// True when the file set `api.port` (filled by [`load`], never serialised).
     #[serde(skip)]
     pub port_explicit: bool,
+    /// The configuration explicitly disables discovery, including web sharing announcements.
+    #[serde(skip)]
+    pub mdns_disabled: bool,
     /// Optional public web bundle. Relative paths resolve beside the daemon configuration.
     #[serde(
         rename = "staticDir",
@@ -277,6 +280,7 @@ impl Default for ApiConfig {
         Self {
             port: DEFAULT_PORT,
             port_explicit: false,
+            mdns_disabled: false,
             static_dir: None,
             cors: CorsConfig::default(),
             tls: None,
@@ -527,6 +531,12 @@ fn load_with_defaults(path: Option<&Path>, service: bool) -> anyhow::Result<Daem
     let mut cfg: DaemonConfig =
         toml::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
     cfg.api.port_explicit = explicit;
+    cfg.api.mdns_disabled = raw
+        .get("api")
+        .and_then(|api| api.get("mdns"))
+        .and_then(|mdns| mdns.get("enabled"))
+        .and_then(toml::Value::as_bool)
+        == Some(false);
     if let Some(root) = &mut cfg.api.static_dir {
         anyhow::ensure!(
             !root.as_os_str().is_empty(),
@@ -590,8 +600,10 @@ mod tests {
         let file = dir.path().join("ferroskyd.toml");
         assert!(load_service(Some(&file)).unwrap().api.mdns.enabled);
         assert!(!load(Some(&file)).unwrap().api.mdns.enabled);
+        assert!(!load(Some(&file)).unwrap().api.mdns_disabled);
         std::fs::write(&file, "[api.mdns]\nenabled = false\n").unwrap();
         assert!(!load_service(Some(&file)).unwrap().api.mdns.enabled);
+        assert!(load(Some(&file)).unwrap().api.mdns_disabled);
     }
 
     #[test]

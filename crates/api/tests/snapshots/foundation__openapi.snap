@@ -5,6 +5,59 @@ expression: doc
 {
   "components": {
     "schemas": {
+      "AccessLoginRequest": {
+        "additionalProperties": false,
+        "description": "The password and the name of the device that signs in.",
+        "properties": {
+          "clientName": {
+            "description": "Device label shown in the list of tokens (1 to 25 UTF-8 bytes).",
+            "type": "string"
+          },
+          "password": {
+            "description": "Access password: at least 8 characters, at most 256 UTF-8 bytes.",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "clientName"
+        ],
+        "type": "object"
+      },
+      "AccessPasswordRequest": {
+        "additionalProperties": false,
+        "description": "A new access password.",
+        "properties": {
+          "password": {
+            "description": "Access password: at least 8 characters, at most 256 UTF-8 bytes.",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
+      "AccessStatusDto": {
+        "description": "How a device gets in.",
+        "properties": {
+          "passwordSet": {
+            "description": "The access password is set: sign in with it.",
+            "type": "boolean"
+          },
+          "setupOpen": {
+            "description": "This device may set the password now (first-time setup). When both values are false, the\npassword has to be set on the computer Ferrosky runs on, or by an admin client.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passwordSet",
+          "setupOpen"
+        ],
+        "type": "object"
+      },
       "AckDecision": {
         "description": "Decision of a peer on a barrier.",
         "enum": [
@@ -57832,6 +57885,360 @@ expression: doc
           "surveys"
         ],
         "x-ferrosky-scope": "read"
+      }
+    },
+    "/system/access": {
+      "get": {
+        "operationId": "getAccessStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessStatusDto"
+                }
+              }
+            },
+            "description": "How this device gets in"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Whether the access password is set, and whether this device may set it.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/system/access/login": {
+      "post": {
+        "operationId": "loginWithPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedClientDto"
+                }
+              }
+            },
+            "description": "Admin credential of this device"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden or wrong password"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No password is set"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported media type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid client name"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many failed attempts from this address",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next attempt",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unable to update the token store"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Exchange the access password for an access token of this device.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/system/access/password": {
+      "put": {
+        "operationId": "setAccessPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password is set"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported media type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid password"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unable to update the token store"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Set or replace the access password. Devices that are signed in stay signed in.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/access/setup": {
+      "post": {
+        "operationId": "setUpAccess",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedClientDto"
+                }
+              }
+            },
+            "description": "The password is set; admin credential of this device"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The setup is over, or not open for this address"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported media type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid password or client name"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unable to update the token store"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "First-time setup: set the access password and sign this device in.",
+        "tags": [
+          "system"
+        ]
       }
     },
     "/system/capabilities": {

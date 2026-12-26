@@ -1,37 +1,70 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
-  import Brand from "./Brand.svelte";
+  /* The way in: the first device sets the password, every further one signs in with it. */
+  import { onMount } from "svelte";
+  import { api, unwrap, type Schemas } from "$core/api";
+  import { daemonUrl, IN_APP, setDaemonUrl } from "$core/daemon";
   import { problemText, t } from "$core/i18n.svelte";
+  import { deviceName } from "$core/native";
   import { session } from "$core/session.svelte";
-  import { Button, Card, Icon, IconButton, TextInput } from "$ui";
+  import { Button, Card, Icon, IconButton, Skeleton, Switch, TextInput } from "$ui";
+  import Brand from "./Brand.svelte";
+  import { passwordProblem } from "./password";
   import Settings from "./Settings.svelte";
   import { theme } from "./theme.svelte";
 
-  interface Props {
-    /** A pairing link is being redeemed. */
-    pairing?: boolean;
-    /** Why redeeming the link failed. */
-    pairError?: unknown;
-  }
-  let { pairing = false, pairError }: Props = $props();
-
-  let code = $state("");
+  let access = $state.raw<Schemas["AccessStatusDto"] | null>(null);
+  let password = $state("");
+  let repeated = $state("");
+  let visible = $state(false);
   let token = $state("");
-  let busy = $state<"code" | "token" | null>(null);
-  let failure = $state.raw<{ form: "code" | "token"; error: unknown } | null>(null);
+  let checked = $state(false);
+  let busy = $state<"password" | "token" | null>(null);
+  let failure = $state.raw<unknown>(null);
 
-  async function submit(event: SubmitEvent, form: "code" | "token") {
-    event.preventDefault();
-    const value = (form === "code" ? code : token).trim();
-    if (!value || busy) return;
-    busy = form;
+  const mode = $derived(
+    access === null ? "unknown" : access.passwordSet ? "login" : access.setupOpen ? "setup" : "closed",
+  );
+  const weak = $derived(mode === "setup" && checked ? passwordProblem(password, repeated) : null);
+
+  async function look() {
     failure = null;
     try {
-      if (form === "code") await session.redeemCode(value);
-      else await session.loginWithToken(value);
+      access = await unwrap(api.GET("/system/access"));
     } catch (error) {
-      failure = { form, error };
+      failure = error;
+    }
+  }
+  onMount(() => void look());
+
+  async function enter(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy) return;
+    checked = true;
+    if (mode === "setup" ? passwordProblem(password, repeated) : password === "") return;
+    busy = "password";
+    failure = null;
+    try {
+      await session.enter(mode === "setup" ? "setup" : "login", password, deviceName());
+    } catch (error) {
+      await look();
+      failure = error;
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function useToken(event: SubmitEvent) {
+    event.preventDefault();
+    const value = token.trim();
+    if (!value || busy) return;
+    busy = "token";
+    failure = null;
+    try {
+      await session.loginWithToken(value);
+    } catch (error) {
+      failure = error;
     } finally {
       busy = null;
     }
@@ -39,16 +72,17 @@
 
   /* A first visit without a token is not an error. */
   const rejected = $derived(session.error?.reason === "auth-token-required" ? null : session.error);
-  const problem = $derived(failure?.error ?? pairError ?? rejected);
+  const problem = $derived(failure ?? rejected);
+  const title = $derived(t(mode === "setup" ? "shell.login.setupTitle" : "shell.login.title"));
   $effect(() => {
-    document.title = `${t("shell.login.title")} - Ferrosky`;
+    document.title = `${title} - Ferrosky`;
   });
 </script>
 
 <main class="login">
   <Brand />
   <header>
-    <h1>{t("shell.login.title")}</h1>
+    <h1>{title}</h1>
     <IconButton
       icon="night"
       label={t("shell.nightSwitch")}
@@ -56,38 +90,66 @@
       onclick={() => theme.toggleNight()}
     />
   </header>
-  {#if session.insecure}
-    <p class="note"><Icon name="alert" /><span>{t("shell.insecure")}</span></p>
-  {/if}
-  {#if pairing}<p role="status">{t("shell.login.pairing")}</p>{/if}
   {#if problem}<p class="note" role="alert"><Icon name="alert" /><span>{problemText(problem)}</span></p>{/if}
 
-  <Card title={t("shell.login.codeTitle")}>
-    <form onsubmit={(e) => submit(e, "code")}>
-      <TextInput label={t("shell.login.code")} help={t("shell.login.codeHelp")} bind:value={code} name="code" />
-      <Button type="submit" variant="primary" block busy={busy === "code"}>{t("shell.login.pair")}</Button>
-    </form>
-  </Card>
+  {#if mode === "unknown"}
+    {#if failure}
+      <Button onclick={() => void look()}>{t("shell.retry")}</Button>
+    {:else}
+      <Skeleton label={t("shell.starting")} />
+    {/if}
+  {:else if mode === "closed"}
+    <p class="note" role="status"><Icon name="info" /><span>{t("shell.login.closed")}</span></p>
+    <Button onclick={() => void look()}>{t("shell.login.closedRetry")}</Button>
+  {:else}
+    <Card>
+      <form onsubmit={enter}>
+        {#if mode === "setup"}<p>{t("shell.login.setupHint")}</p>{/if}
+        <TextInput
+          label={t(mode === "setup" ? "shell.login.newPassword" : "shell.login.password")}
+          help={mode === "setup" ? t("shell.login.passwordHelp") : undefined}
+          error={weak === "rules" ? t("core.error.access-password-rules") : undefined}
+          type={visible ? "text" : "password"}
+          autocomplete={mode === "setup" ? "new-password" : "current-password"}
+          bind:value={password}
+          name="password"
+        />
+        {#if mode === "setup"}
+          <TextInput
+            label={t("shell.login.repeat")}
+            error={weak === "different" ? t("shell.login.different") : undefined}
+            type={visible ? "text" : "password"}
+            autocomplete="new-password"
+            bind:value={repeated}
+            name="repeat"
+          />
+        {/if}
+        <Switch label={t("shell.login.show")} checked={visible} onchange={(on) => (visible = on)} />
+        <Button type="submit" variant="primary" block busy={busy === "password"}>
+          {t(mode === "setup" ? "shell.login.setUp" : "shell.login.signIn")}
+        </Button>
+        {#if mode === "login"}<p class="muted">{t("shell.login.forgotten")}</p>{/if}
+      </form>
+    </Card>
+  {/if}
+  {#if session.insecure}<p class="muted">{t("shell.insecure")}</p>{/if}
 
   <details>
     <summary>{t("shell.login.advanced")}</summary>
-    <form onsubmit={(e) => submit(e, "token")}>
-      <TextInput
-        label={t("shell.login.token")}
-        help={t("shell.login.tokenHelp")}
-        type="password"
-        autocomplete="current-password"
-        bind:value={token}
-        name="token"
-      />
-      <Button type="submit" block busy={busy === "token"}>{t("shell.login.signIn")}</Button>
+    <form onsubmit={useToken}>
+      <TextInput label={t("shell.login.token")} help={t("shell.login.tokenHelp")} type="password" bind:value={token} name="token" />
+      <Button type="submit" block busy={busy === "token"}>{t("shell.login.useToken")}</Button>
     </form>
   </details>
 
   <details>
     <summary>{t("shell.settings")}</summary>
-    <div class="settings"><Settings /></div>
+    <div class="settings"><Settings connection={!IN_APP} /></div>
   </details>
+  {#if IN_APP}
+    <p class="muted">{t("shell.connect.current", { address: daemonUrl() })}</p>
+    <Button onclick={() => setDaemonUrl(null)}>{t("shell.connect.other")}</Button>
+  {/if}
 </main>
 
 <style>
@@ -116,6 +178,11 @@
     padding: var(--space-2) var(--space-3);
     border: var(--stroke-emphasis) dashed var(--color-warning);
     border-radius: var(--radius-card);
+  }
+
+  .muted {
+    color: var(--color-ink-muted);
+    overflow-wrap: anywhere;
   }
 
   form,

@@ -128,6 +128,9 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     } else {
         config::load(Some(&config_file))?
     };
+    if !cli.service && !cli.sim && cfg.drivers.isolate {
+        cfg.sdk.get_or_insert_default().detect_desktop_cameras();
+    }
     if cli.desktop {
         cfg.security.bind = vec![std::net::Ipv4Addr::LOCALHOST.into()];
         cfg.security.trust_loopback = false;
@@ -154,7 +157,19 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     paths.ensure_dirs().context("creating directories")?;
     let socket = cli
         .desktop
-        .then(|| std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, inst.port)))
+        .then(|| {
+            let bind = |port| std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port));
+            match bind(inst.port) {
+                Err(error)
+                    if cli.port.is_none()
+                        && cfg.api.explicit_port().is_none()
+                        && error.kind() == std::io::ErrorKind::AddrInUse =>
+                {
+                    bind(0)
+                }
+                result => result,
+            }
+        })
         .transpose()
         .context("reserving desktop listener")?;
     let port = socket

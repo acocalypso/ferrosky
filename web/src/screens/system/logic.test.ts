@@ -4,13 +4,11 @@
 import { describe, expect, it } from "vitest";
 import {
   at,
-  countdown,
   diskFor,
   diskLevel,
   filesRoute,
   history,
   mergePatch,
-  secondsLeft,
   type EventFrame,
 } from "./logic";
 
@@ -81,13 +79,5 @@ describe("settings", () => {
 describe("routes and times", () => {
   it("escapes folder and file names", () => {
     expect(filesRoute("lights", "M 31/a#b", "x?.fits")).toBe("/system/files/lights/M%2031/a%23b?file=x%3F.fits");
-  });
-
-  it("counts down on the daemon's clock", () => {
-    const now = Date.parse("2026-12-22T10:00:00Z");
-    expect(secondsLeft("2026-12-22T10:05:00Z", now, 0)).toBe(300);
-    expect(secondsLeft("2026-12-22T10:05:00Z", now, 60_000)).toBe(240);
-    expect(secondsLeft("2026-12-22T09:00:00Z", now, 0)).toBe(0);
-    expect(countdown(65)).toBe("1:05");
   });
 });

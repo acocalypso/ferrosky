@@ -186,9 +186,12 @@ For daemons running as different users or in different service modes, set
 `claim_runtime_dir` under `[paths]` to the same absolute directory in every daemon's
 configuration. Each daemon account needs access to that directory and its claim files.
 
-The mDNS setting is optional and defaults to off. It advertises each reachable instance as
+By default Ferrosky advertises a reachable instance while its web interface is shared
+on the LAN. Set `[api.mdns] enabled = false` to suppress discovery even during sharing,
+or `enabled = true` to advertise a reachable API independently of the web interface.
+The service is published as
 `_ferrosky._tcp.local.` on its bound API port. TXT keys are `instance`, `id`,
-`apiVersion`, `tls` and `role`. Standalone instances report `role=standalone`.
+`apiVersion`, `tls` and `role`, with optional `computer` for the host name. Standalone instances report `role=standalone`.
 Loopback-only listeners skip advertisement. Graceful shutdown withdraws the record.
 
 ## 5. Errors (RFC 9457)
@@ -217,7 +220,7 @@ Content-Type: application/problem+json
 | 412 | `precondition-failed` |
 | 415 | `unsupported-media-type` |
 | 422 | `validation-failed` with `errors: [{ "pointer": "/telescope/focalLengthMm", "message": "must be > 0" }]` |
-| 429 | `too-many-requests` (`retryAfterS` and a `Retry-After` header; e.g. repeated failed pairing redemptions) |
+| 429 | `too-many-requests` (`retryAfterS` and a `Retry-After` header; e.g. repeated wrong passwords) |
 | 501 | `not-supported` (the device lacks the capability) |
 | 502 | `driver-error` (`driverCode` included) |
 | 503 | `unavailable` (shutting down, backend missing) |
@@ -279,7 +282,7 @@ Reason ids (arguments in braces):
 | Plate solving | `platesolve-no-solver`, `platesolve-needs-fits` {image} |
 | Autofocus | `autofocus-device-missing`, `autofocus-focuser-busy`, `autofocus-preview-unavailable` |
 | Flats / sequence | `flat-device-power-unsupported`, `flat-safety-disconnected`, `flat-safety-unsafe`, `flat-safety-no-status`, `flat-run-not-found` {id}, `flat-exposure-not-found` {id}, `sequence-running`, `sequence-definition-locked`, `recovery-camera-selection-changed`, `recovery-camera-wrong-device`, `recovery-focuser-no-temperature`, `recovery-focuser-move-overflow`, `recovery-focuser-move-range` |
-| Access / pairing | `auth-required`, `auth-token-required`, `auth-token-invalid`, `auth-address-not-allowed`, `auth-read-only`, `auth-scope-required` {scope}, `pairing-code-invalid`, `pairing-rate-limited` {seconds}, `pairing-revoke-not-paired`, `token-name-taken` {name}, `token-last-admin`, `token-unknown` {name} |
+| Access / pairing | `auth-required`, `auth-token-required`, `auth-token-invalid`, `auth-address-not-allowed`, `auth-read-only`, `auth-scope-required` {scope}, `access-password-rules`, `access-setup-closed`, `access-no-password`, `access-wrong-password`, `access-rate-limited` {seconds}, `pairing-code-invalid`, `pairing-rate-limited` {seconds}, `pairing-revoke-not-paired`, `token-name-taken` {name}, `token-last-admin`, `token-unknown` {name} |
 | Request handling | `request-body-unreadable`, `request-body-invalid`, `request-patch-not-object`, `request-content-type-invalid`, `request-header-invalid`, `request-wait-invalid`, `request-if-match-invalid`, `request-path-invalid`, `etag-mismatch`, `cursor-invalid`, `route-not-found`, `ws-message-invalid`, `ws-binary-unsupported` |
 | Profiles / data / sequences | `profile-not-found`, `profile-active-delete`, `alpaca-profile-changed`, `client-data-key-invalid`, `client-data-not-found`, `sequence-inactive`, `sequence-item-type-unknown`, `sequence-node-unknown` {id}, `sequence-plugin-missing` {plugin}, `sequence-plugin-unavailable` {plugin}, `sequence-store-not-found`, `sequence-store-changed`, `sequence-store-read-only`, `favorite-target-unknown`, `catalog-object-unknown`, `catalog-layer-unknown`, `visibility-unavailable`, `night-window-invalid`, `night-unavailable` |
 | Devices / images / files | `device-kind-unknown` {kind}, `device-not-found` {id}, `device-no-setup-dialog`, `device-cancel-timeout`, `device-disconnect-timeout`, `aux-operation-unsupported` {operation}, `camera-setting-unsupported` {setting}, `image-not-found` {id}, `image-left-memory` {id}, `image-file-missing` {id}, `range-not-satisfiable` {length}, `live-preview-unavailable`, `guide-frame-unavailable`, `file-not-found`, `file-path-invalid`, `file-image-unsupported`, `upload-invalid`, `upload-too-large`, `job-not-found` {id}, `prompt-not-found` {id}, `diagnostics-busy`, `host-power-refused`, `host-power-unsupported` |
@@ -2017,56 +2020,48 @@ entries such as images are copied unchanged. Review the ZIP before sharing it. I
 **Help → Create diagnostics bundle**. From the CLI, run
 `ferrosky diagnostics --out diagnostics.zip`.
 
-### 11.3 Pairing a client
+### 11.3 First-time setup and sign-in
 
-> **Plain HTTP exposes the pairing code and the client token.** Without `[api.tls]`, anyone
-> who can read traffic on the network can capture the code or the issued token and act as the
-> paired client (`control` scope) until the token is revoked. Pair and operate over HTTPS, or
-> through a private tunnel such as Tailscale or WireGuard, whenever the network is not fully
-> trusted. `ferrosky pair` and the GUI's pairing dialog repeat this warning for a daemon
-> without TLS.
-
-The host can issue a code with `ferrosky pair` or from the GUI. Select the corresponding daemon
-on the other device before entering or scanning the code. Each code lasts five minutes, and
-issuing another code invalidates the previous one. `ferrosky pair --instance <name>` uses the
-user's own instance or, if that is not running, an installed system service of that name.
-
-Each code is bound to the daemon that issued it. The displayed code has five groups,
-`XXXX-XXXX-XXXX-XXXX-CCCC`: four secret groups and an identity check derived from the instance
-id and, with TLS, the SHA-256 fingerprint of the API certificate. The pairing link
-`FSKPAIR1:<code>:<instance id>[:<fingerprint>]`, which `ferrosky pair` also prints as a QR
-code, carries the full identity. Before sending the code, a client reads the public
-`instanceId` from `/system/health` and the certificate fingerprint of its own TLS session and
-compares them with the code or link; on a mismatch it does not send the code. After
-redemption the GUI confirms `system/info` reports the same instance. The four-character check
-catches a wrong or misdirected daemon; it is not a strong defence against an active attacker
-who can mint many certificates, and the instance id is public. The full fingerprint in the
-pairing link is the strong binding. The daemon accepts the code with or without the check
-group.
-
-Use **Find daemons on this network** to find hosts with `[api.mdns] enabled = true`. The same
-dialog accepts a daemon address when DNS-SD is unavailable.
+A daemon has one **access password**. The first device sets it, and every further device signs in with it. Setting it
+and signing in both answer with a token of its own for the device; the device keeps the token, not the password.
 
 | Method and path | Request | Response |
 |---|---|---|
-| POST `/system/pairing/code` | `{}` as JSON with the `admin` scope | `code`, `expiresAt`, `instanceId`, `tlsFingerprint` (with TLS) and `link` |
-| POST `/system/pairing/redeem` | JSON with `code` and a short `clientName` | One-time delivery of a `token`, its `tokenName`, granted `scope` and `expiresAt` (when limited) |
-| DELETE `/system/pairing/token` | Bearer token of a paired client | `204`; revokes the caller's own paired token. Other tokens get `409` `invalid-state` |
+| GET `/system/access` | No token | `passwordSet`, and `setupOpen`: this device may set the password now |
+| POST `/system/access/setup` | No token; `password` and `clientName` | Sets the password. `token`, `tokenName`, `scope` and `expiresAt` (when limited) |
+| POST `/system/access/login` | No token; `password` and `clientName` | The same answer for a device that knows the password |
+| PUT `/system/access/password` | `password`, with the `admin` scope | `204`; sets or replaces the password. Signed-in devices stay signed in |
+| DELETE `/system/pairing/token` | Token of a signed-in device | `204`; signs the device out. Other tokens get `409` `invalid-state` |
 
-Redemption uses the code as the credential and stays subject to the daemon's network allowlist
-and read-only policy. The daemon logs every failed redemption with the peer address. After 10
-failed attempts within one minute from one address, further attempts from it get `429`
-`too-many-requests` with `Retry-After` until the minute has passed, even with the right code.
-Paired clients each get their own `control` token. Paired tokens do not expire by default; set
-`[security] paired_token_expiry_days = N` to limit new ones to N days. The desktop app saves
-the connection only when the user chooses **Remember this connection on this computer**.
-**Forget** revokes the token on the daemon through `DELETE /system/pairing/token` and removes
-the local copy; if the daemon cannot be reached, the GUI still removes the local copy and says
-so, and the `pair-…` entry must then be removed from the daemon's `tokens.toml`.
+**Rules.** A password has at least 8 characters, at most 256 UTF-8 bytes and no control characters. `clientName` has 1 to
+25 UTF-8 bytes. The daemon stores an Argon2 hash of the password in `tokens.toml`.
 
-Clients use the token as the bearer credential on subsequent requests. Both pairing responses
-use `Cache-Control: no-store`. Codes and tokens belong in request bodies or authorization
-headers. Use TLS or a private tunnel when pairing over an untrusted network.
+**Who may do the setup.** It is open only on an installation that never had a password, only for private addresses (local
+network, link-local, `100.64.0.0/10` and `fc00::/7`), only when the request names the daemon by an address or a local name
+(against DNS rebinding), and not with `read_only`. The first request wins; after that `setup` answers `403`
+`access-setup-closed`. So set the password soon after the installation: `ferrosky setup` asks for it on the computer itself.
+An installation from before 0.2.33 has access already, so its setup stays closed: set the password with `ferrosky password`
+on that computer, in the desktop app, or with an `admin` token.
+
+**Scope.** The password stands for the owner, so its tokens have the `admin` scope. For less, create a token with
+`POST /system/tokens` or `ferrosky token create`. Tokens of devices do not expire by default;
+`[security] paired_token_expiry_days = N` limits new ones to N days. They are named `pair-<id>-<clientName>`.
+
+**Wrong passwords.** The daemon logs each one with the peer address. After 10 within one minute from one address (for IPv6
+one /64), further attempts get `429` with `Retry-After` until the minute has passed, even with the right password.
+The network allowlist applies to all of these routes.
+
+**Forgotten password.** `ferrosky password` on the computer Ferrosky runs on sets a new one.
+
+> **Plain HTTP sends the password and the tokens unencrypted.** Use it only in your own network, and HTTPS (`[api.tls]`) or a
+> private tunnel such as Tailscale or WireGuard everywhere else.
+
+Hosts advertising the API (see section 4) are found with DNS-SD as `_ferrosky._tcp`. A client can compare the `id` of the
+advertisement with the public `instanceId` of `/system/health`.
+
+**One-time codes (deprecated).** `POST /system/pairing/code` (`admin`) and `POST /system/pairing/redeem` still exchange a
+single-use code of five minutes for a `control` token, because v1 only gains routes. No Ferrosky program uses them
+any more.
 
 ## 12. Coordination (dual rig)
 

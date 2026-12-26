@@ -214,6 +214,8 @@ fn match_device(device: &UsbDevice) -> Option<Hardware> {
                 "https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers",
             ));
         }
+        // The veTEC533C/ATR533C may report only "USB3.0 Camera" to Windows.
+        (0x0547, 0x12bc) => touptek(&name).unwrap_or(TOUPTEK),
         (0x0547 | 0x04b4, _) => touptek(&name)?,
         _ => return None,
     };
@@ -523,10 +525,12 @@ mod tests {
         let unknown = camera(0x0547, 0x0001, "USB interface");
         let touptek = camera(0x0547, 0x001f, "ToupCam");
         let asi = camera(0x03c3, 0x3210, "ASI camera");
-        let items = map(vec![unknown, touptek, asi], &SdkConfig::default());
+        let vetec = camera(0x0547, 0x12bc, "USB3.0 Camera");
+        let items = map(vec![unknown, touptek, asi, vetec], &SdkConfig::default());
         assert_eq!(items[0].candidates, []);
         assert_eq!(items[1].candidates[0].name, "ToupTek SDK");
         assert_eq!(items[2].candidates[0].name, "ZWO ASI SDK");
+        assert_eq!(items[3].candidates[0].name, "ToupTek SDK");
     }
 
     #[test]

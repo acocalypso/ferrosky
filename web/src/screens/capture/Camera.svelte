@@ -20,6 +20,9 @@
     Switch,
     TextInput,
   } from "$ui";
+  import CameraCard from "../equipment/CameraCard.svelte";
+  import Readout from "../equipment/Readout.svelte";
+  import type { CameraState } from "../equipment/live.svelte";
   import ImagePanel from "./ImagePanel.svelte";
   import {
     FRAME_TYPES,
@@ -87,6 +90,11 @@
         },
       },
     );
+  const thermalJobs = resource(
+    async (signal) => (await unwrap(api.GET("/jobs", { params: { query: { state: "running" } }, signal }))).items,
+    { topics: ["job.created", "job.finished"] },
+  );
+  const target = $derived((profile.data?.settings as { camera?: { coolingTargetC?: number } } | undefined)?.camera?.coolingTargetC ?? -10);
   const captures = running("camera.capture");
   const lives = running("camera.live-view");
 
@@ -330,6 +338,9 @@
     </section>
 
     <section class="settings">
+      {#if caps && caps.readoutModes.length > 1}
+        <Readout modes={caps.readoutModes} value={effective.readoutMode} onchange={(v) => (settings.readoutMode = v)} />
+      {/if}
       <details>
         <summary>
           <span>{t("capture.settings")}</span>
@@ -386,16 +397,6 @@
               options={caps.binningModes.map((b) => ({ value: String(b), label: `${b}×${b}` }))}
             />
           {/if}
-          {#if caps && caps.readoutModes.length > 1}
-            <Select
-              label={t("capture.readoutMode")}
-              placeholder={t("capture.readoutMode")}
-              closeLabel={t("capture.close")}
-              emptyText={t("capture.readoutMode")}
-              bind:value={() => String(effective.readoutMode), (v) => (settings.readoutMode = Number(v))}
-              options={caps.readoutModes.map((name, i) => ({ value: String(i), label: name }))}
-            />
-          {/if}
           <Switch label={t("capture.loop")} help={t("capture.loop.help")} bind:checked={settings.loop} />
           {#if !settings.loop}
             <NumberInput
@@ -413,6 +414,9 @@
           <TextInput label={t("capture.target")} bind:value={settings.targetName} />
         </div>
       </details>
+      {#if camera.data && (caps?.canSetTemperature || caps?.hasDewHeater)}
+        <CameraCard thermalOnly kind="camera" state={camera.data as unknown as CameraState} {target} jobs={thermalJobs.data ?? []} reload={() => void camera.reload()} />
+      {/if}
       {#if caps}
         {#if liveJob}
           <Button block disabledReason={access} onclick={() => void stopLive()}>

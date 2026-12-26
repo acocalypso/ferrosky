@@ -4,7 +4,7 @@
 //! `ferrosky setup`: the first steps on a computer without a screen, and the same answers later.
 //!
 //! It starts the daemon, asks in plain words whether browsers and AI programs may connect, opens
-//! the firewall and shows how the first phone gets in. Every answer is also an option, for
+//! the firewall, sets the access password and shows how the first phone gets in. Every answer is also an option, for
 //! scripts and installers.
 
 use std::fmt::Write as _;
@@ -16,16 +16,17 @@ use anyhow::{Context as _, bail};
 use clap::{Args, ValueEnum};
 use ferrosky_client::Client;
 use ferrosky_proto::web::{WebInterfaceDto, WebInterfaceRequest};
-use ferrosky_proto::{McpServerDto, McpServerRequest};
+use ferrosky_proto::{AccessStatusDto, McpServerDto, McpServerRequest};
 
 use crate::daemon::{Host, NotRunning, block_on};
 use crate::i18n::{Language, say};
-use crate::pair::qr;
+use crate::{password, qr};
 
 /// How long a daemon that was just started may take to answer.
 const START: Duration = Duration::from_secs(40);
 
 #[derive(Args)]
+#[allow(clippy::struct_excessive_bools, reason = "one per command line flag")]
 pub(super) struct Setup {
     /// Operate Ferrosky from a browser on this computer and in the network.
     #[arg(long, value_enum)]
@@ -39,8 +40,11 @@ pub(super) struct Setup {
     /// Open the port in the firewall of this computer, without asking (ufw or firewalld).
     #[arg(long)]
     firewall: bool,
+    /// Read the access password as one line from standard input, if none is set yet.
+    #[arg(long)]
+    password_stdin: bool,
     /// Only show the current state.
-    #[arg(long, conflicts_with_all = ["web", "mcp", "start", "firewall"])]
+    #[arg(long, conflicts_with_all = ["web", "mcp", "start", "firewall", "password_stdin"])]
     status: bool,
     #[command(flatten)]
     host: Host,
@@ -152,7 +156,12 @@ async fn switch_web(client: &Client, on: bool) -> anyhow::Result<WebInterfaceDto
 }
 
 /// What is switched on, and how to get in.
-fn summary(language: Language, web: &WebInterfaceDto, mcp: &McpServerDto) -> String {
+fn summary(
+    language: Language,
+    web: &WebInterfaceDto,
+    mcp: &McpServerDto,
+    password_set: bool,
+) -> String {
     let state = |on: bool| {
         if on {
             say!(language, "cli-setup-on")
@@ -175,6 +184,16 @@ fn summary(language: Language, web: &WebInterfaceDto, mcp: &McpServerDto) -> Str
     if let Some(error) = &web.error {
         let _ = writeln!(text, "  {error}");
     }
+    let _ = writeln!(
+        text,
+        "{}: {}",
+        say!(language, "cli-setup-password"),
+        if password_set {
+            say!(language, "cli-setup-password-set")
+        } else {
+            say!(language, "cli-setup-password-missing")
+        }
+    );
     let _ = write!(
         text,
         "{}: {}",
@@ -184,20 +203,54 @@ fn summary(language: Language, web: &WebInterfaceDto, mcp: &McpServerDto) -> Str
     text
 }
 
-/// The way in for the first phone: a QR code of the address and a pairing code.
-async fn way_in(client: &Client, language: Language, web: &WebInterfaceDto) -> Option<String> {
+/// The way in for the first phone: a QR code of the address, then the password.
+fn way_in(language: Language, web: &WebInterfaceDto, access: AccessStatusDto) -> Option<String> {
     let url = web.network_urls.first()?;
-    let code = client.system_pairing_code().await.ok()?;
     // Scheme and host ignore case, and the encoder takes capital letters only.
     let picture = qr::render(&url.to_ascii_uppercase()).unwrap_or_default();
     Some(format!(
-        "\n{}\n  1. {} {url}\n{picture}\n  2. {} {}\n     {}\n",
+        "\n{}\n  1. {} {url}\n{picture}\n  2. {}\n",
         say!(language, "cli-setup-phone"),
         say!(language, "cli-setup-scan"),
-        say!(language, "cli-setup-enter-code"),
-        code.code,
-        say!(language, "cli-setup-code-short"),
+        if access.password_set {
+            say!(language, "cli-setup-sign-in")
+        } else {
+            without_password(language, access)
+        },
     ))
+}
+
+/// What happens while no password is set.
+fn without_password(language: Language, access: AccessStatusDto) -> String {
+    if access.setup_open {
+        say!(language, "cli-setup-first-device")
+    } else {
+        say!(language, "cli-setup-nobody")
+    }
+}
+
+/// The password to set before browsers get in: asked for, or read for a script. `None` when one
+/// is set already or a script gave none.
+fn first_password(
+    args: &Setup,
+    language: Language,
+    asks: bool,
+    needed: bool,
+    access: AccessStatusDto,
+) -> anyhow::Result<Option<String>> {
+    if access.password_set {
+        return Ok(None);
+    }
+    if args.password_stdin {
+        return password::from_stdin(language).map(Some);
+    }
+    if !(asks && needed) {
+        return Ok(None);
+    }
+    println!("{}", say!(language, "cli-setup-password-purpose"));
+    let password = password::ask(language)?;
+    println!();
+    Ok(Some(password))
 }
 
 fn offer_firewall(
@@ -237,16 +290,21 @@ fn offer_firewall(
 
 pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     let language = Language::detect();
-    let given = args.web.is_some() || args.mcp.is_some();
+    let given = args.web.is_some() || args.mcp.is_some() || args.password_stdin;
     let asks = !given && !args.status && std::io::stdin().is_terminal();
     if !given && !asks && !args.status && !args.start {
         bail!(say!(language, "cli-setup-no-terminal"));
     }
     let client = connect(args, language, asks)?;
-    let (mut web, mut mcp) =
-        block_on(async { Ok((client.web_interface().await?, client.mcp_server().await?)) })?;
+    let (mut web, mut mcp, mut access) = block_on(async {
+        Ok((
+            client.web_interface().await?,
+            client.mcp_server().await?,
+            client.access_status().await?,
+        ))
+    })?;
     if args.status {
-        return Ok(summary(language, &web, &mcp));
+        return Ok(summary(language, &web, &mcp, access.password_set));
     }
 
     let want = |switch: Option<Switch>, question: &str, default: bool| match switch {
@@ -267,6 +325,9 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     } else {
         None
     };
+    let browsers = web_on.unwrap_or(web.enabled);
+    let had_password = access.password_set;
+    let new_password = first_password(args, language, asks, browsers, access)?;
     let mcp_on = if mcp.available {
         want(
             args.mcp,
@@ -277,6 +338,11 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
         None
     };
     block_on(async {
+        // The password comes first: from then on the web server lets nobody in without it.
+        if let Some(password) = &new_password {
+            password::set(&client, password).await?;
+            access = client.access_status().await?;
+        }
         if let Some(on) = web_on {
             web = switch_web(&client, on).await?;
         }
@@ -294,12 +360,17 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
         offer_firewall(args, language, asks, &web)?;
     }
 
-    let mut text = summary(language, &web, &mcp);
+    let mut text = summary(language, &web, &mcp, access.password_set);
     if web_on == Some(true)
-        && let Some(steps) = block_on(async { Ok(way_in(&client, language, &web).await) })?
+        && let Some(steps) = way_in(language, &web, access)
     {
         text.push('\n');
         text.push_str(&steps);
+    } else if browsers && !access.password_set {
+        let _ = write!(text, "\n\n{}", without_password(language, access));
+    }
+    if had_password && (browsers || args.password_stdin) {
+        let _ = write!(text, "\n\n{}", say!(language, "cli-setup-password-change"));
     }
     if mcp_on == Some(true) {
         let _ = write!(text, "\n\n{}", say!(language, "cli-setup-mcp-next"));
@@ -335,12 +406,27 @@ mod tests {
             tokenless_scope: ferrosky_proto::Scope::Read,
             toolsets: Vec::new(),
         };
-        let text = summary(Language::English, &web, &mcp);
+        let text = summary(Language::English, &web, &mcp, false);
         assert!(
             text.contains("Web interface: on\n  http://10.0.0.5:7420/\n"),
             "{text}"
         );
-        assert!(text.ends_with("AI programs (MCP): off"), "{text}");
+        assert!(
+            text.ends_with("Access password: not set\nAI programs (MCP): off"),
+            "{text}"
+        );
         assert!(qr::render(&web.network_urls[0].to_ascii_uppercase()).is_some());
+
+        // The way in names the password, or who sets it.
+        let steps = |password_set, setup_open| {
+            let access = AccessStatusDto {
+                password_set,
+                setup_open,
+            };
+            way_in(Language::English, &web, access).unwrap()
+        };
+        assert!(steps(true, false).contains("2. Sign in with the password."));
+        assert!(steps(false, true).contains("the first device in your network"));
+        assert!(steps(false, false).contains("ferrosky password"));
     }
 }

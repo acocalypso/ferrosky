@@ -13,7 +13,7 @@ const stored = () => JSON.parse(localStorage.getItem("ferrosky.token") ?? "null"
 /** A daemon that knows the tokens in `tokens`; without one it trusts loopback when told to. */
 function daemon(tokens: Record<string, Scope>, loopback = false, revoke = 204) {
   return (call: Call): Response => {
-    if (call.path === "/system/pairing/redeem") {
+    if (call.path === "/system/access/login" || call.path === "/system/access/setup") {
       return json({ token: "paired", tokenName: "pair-1", scope: "control" });
     }
     if (call.path === "/system/health") return json({ status: "ok", instanceId: "me" });
@@ -105,32 +105,22 @@ describe("session", () => {
     expect(calls.at(-1)?.authorization).toBe("Bearer t");
   });
 
-  it("redeems a code and revokes on logout, also clearing when that fails", async () => {
-    for (const [status, expected] of [[204, true], [500, false]] as const) {
+  it("sets the password or signs in with it and revokes on logout, also clearing when that fails", async () => {
+    for (const [how, status, expected] of [["setup", 204, true], ["login", 500, false]] as const) {
       const calls = fakeFetch(daemon({ paired: "control" }, false, status));
-      await session.redeemCode(" ABCD ", "Phone");
-      expect(calls[0]).toMatchObject({ path: "/system/pairing/redeem", authorization: null, body: { code: "ABCD", clientName: "Phone" } });
+      await session.enter(how, " stern klar ", "Phone");
+      expect(calls[0]).toMatchObject({
+        path: `/system/access/${how}`,
+        authorization: null,
+        body: { password: " stern klar ", clientName: "Phone" },
+      });
       expect(session.phase).toBe("online");
+      expect(stored()).not.toContain("stern");
       expect(await session.logout()).toBe(expected);
       expect(calls.some((c) => c.method === "DELETE" && c.path === "/system/pairing/token")).toBe(true);
       expect(session.phase).toBe("needsLogin");
       expect(stored()).toBeNull();
     }
-  });
-
-  it("does not send a link's code to another daemon", async () => {
-    const calls = fakeFetch(daemon({ paired: "control" }));
-    await expect(session.redeemCode("FSKPAIR1:CODE:other")).rejects.toMatchObject({ reason: "pairing-wrong-daemon" });
-    expect(calls.map((c) => c.path)).toEqual(["/system/health"]);
-    await session.redeemCode("FSKPAIR1:CODE:me");
-    expect(calls.find((c) => c.path === "/system/pairing/redeem")?.body).toMatchObject({ code: "CODE" });
-  });
-
-  it("accepts the daemon's own spelling of the instance id in a link", async () => {
-    const calls = fakeFetch(daemon({ paired: "control" }));
-    // The daemon reports `me`; a link carries it upper case and without dashes.
-    await session.redeemCode("FSKPAIR1:CODE:M-E");
-    expect(calls.some((c) => c.path === "/system/pairing/redeem")).toBe(true);
   });
 
   it("goes offline, keeps the token and returns through the socket", async () => {

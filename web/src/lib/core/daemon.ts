@@ -43,17 +43,16 @@ function normalize(url: string): string {
 }
 
 /**
- * What a user types or pastes: `host`, `host:port`, an address, or the web link of a pairing
- * dialog (`http://host:7420/#pair=...`). Without a scheme it is `http` on Ferrosky's port.
+ * What a user types or pastes: `host`, `host:port` or an address. Without a scheme it is `http` on
+ * Ferrosky's port.
  */
-export function parseAddress(input: string): { url: string; pair: string | null } {
+export function parseAddress(input: string): string {
   const text = input.trim();
   const bare = !/^[a-z][a-z0-9+.-]*:\/\//i.test(text);
   const parsed = new URL(bare ? `http://${text}` : text);
   if (parsed.hostname === "") throw new TypeError("the address has no host");
   if (bare && parsed.port === "" && !/:80(\/|$)/.test(text)) parsed.port = DEFAULT_PORT;
-  const pair = parsed.hash.startsWith("#pair=") ? decodeURIComponent(parsed.hash.slice(6)) : null;
-  return { url: normalize(parsed.href), pair };
+  return normalize(parsed.href);
 }
 
 /** False until the app knows a daemon. */

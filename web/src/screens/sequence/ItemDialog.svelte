@@ -7,6 +7,7 @@
   import { formatDec, formatNumber, formatRa } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
+  import { navigate } from "$core/router.svelte";
   import { session } from "$core/session.svelte";
   import { Button, confirm, Dialog, NumberInput, Select, TextInput } from "$ui";
   import type { EditOutcome, Live } from "./live.svelte";
@@ -27,6 +28,9 @@
   const exposure = $derived(item ? isExposure(item.kind) : false);
   const switching = $derived(item?.kind === "filterWheel.switchFilter" && textParam(item.node, "filter") !== null);
   const targeting = $derived(item?.kind === "container.deepSkyObject");
+  const hasPosition = $derived(
+    typeof (item?.node.params?.target as { raDeg?: unknown } | undefined)?.raDeg === "number",
+  );
   const fixed = $derived(!item?.parent || /^container\.(start|target|end)Area$/.test(item.kind));
 
   const filters = resource((signal) => unwrap(api.GET("/devices/filter-wheel/filters", { signal })));
@@ -198,6 +202,15 @@
       {/if}
 
       <div class="actions">
+        {#if targeting}
+          <Button
+            icon="atlas"
+            disabledReason={blocked ?? (hasPosition ? undefined : t("sequence.noCoordinates"))}
+            onclick={() => navigate(`/atlas?seq=${encodeURIComponent(id)}`)}
+          >
+            {t("sequence.editInAtlas")}
+          </Button>
+        {/if}
         {#if live.running && status?.status === "running" && item.parent}
           <Button busy={live.pending === "skip"} disabledReason={blocked} onclick={() => void skip()}>
             {t("sequence.skip")}
