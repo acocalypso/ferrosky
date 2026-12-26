@@ -1,0 +1,210 @@
+name: Release
+
+# Started by hand only, by the owner: Actions > Release > Run workflow. It builds every package of
+# the version in Cargo.toml, signs the release feed and leaves a draft that the owner publishes.
+# Until then no Ferrosky sees the new version. See packaging/README.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  shared:
+    name: Version, web interface and licences
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      epoch: ${{ steps.version.outputs.epoch }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: The changelog must describe the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          grep -m1 '^## \[[0-9]' CHANGELOG.md | grep -qF "[$version]"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: cargo install cargo-about --locked --version 0.9.3 --features cli
+      - run: cargo xtask licences
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shared
+          path: |
+            web/dist/
+            target/licences/
+          if-no-files-found: error
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: shared
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, deb: amd64, runner: ubuntu-24.04, tool: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0, runtime: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d }
+          - { arch: aarch64, deb: arm64, runner: ubuntu-24.04-arm, tool: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158, runtime: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 }
+    runs-on: ${{ matrix.runner }}
+    # The oldest supported system, so that the programs run on all newer ones.
+    container: debian:12
+    env:
+      SOURCE_DATE_EPOCH: ${{ needs.shared.outputs.epoch }}
+      DEBEMAIL: ${{ vars.FERROSKY_PACKAGE_EMAIL }}
+      VERSION: ${{ needs.shared.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install the build tools
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y build-essential ca-certificates curl desktop-file-utils dpkg-dev file git libudev1 libusb-1.0-0 zsync
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: shared
+      - run: cargo xtask release
+      - name: Pack
+        run: |
+          sh packaging/linux/build-tarball.sh ${{ matrix.arch }} "$VERSION" target/release out
+          sh packaging/debian/build.sh --split ${{ matrix.deb }} "$VERSION" \
+            target/release/ferroskyd out target/release/ferrosky target/release/ferrosky-gui
+      - name: Pack the AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          mkdir tools
+          curl -fsSL --retry 3 -o tools/appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.arch }}.AppImage
+          curl -fsSL --retry 3 -o tools/runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-${{ matrix.arch }}
+          echo "${{ matrix.tool }}  tools/appimagetool" | sha256sum --check
+          echo "${{ matrix.runtime }}  tools/runtime" | sha256sum --check
+          chmod +x tools/appimagetool
+          PATH="$PWD/tools:$PATH" sh packaging/linux/build-appimage.sh ${{ matrix.arch }} "$VERSION" target/release tools/runtime out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux
+    needs: [shared, linux]
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64
+          path: in
+      - name: Pack
+        env:
+          VERSION: ${{ needs.shared.outputs.version }}
+        run: |
+          useradd -m builder
+          install -d -o builder out
+          chmod -R a+rX .
+          su builder -c "sh packaging/arch/build.sh $VERSION in/ferrosky-$VERSION-linux-x86_64.tar.gz out"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch
+          path: out/
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    needs: shared
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: shared
+      # For ferrosky-devhost, which runs 32-bit ASCOM drivers.
+      - run: rustup target add i686-pc-windows-msvc
+      - run: cargo xtask release
+      - name: Pack
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.shared.outputs.version }}
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Firewall.wixext/5.0.2
+          ./packaging/windows/build-msi.ps1 -Version $env:VERSION -BinaryDirectory target/release -OutputDirectory out
+          wix msi validate -sice ICE38 -sice ICE43 -sice ICE57 "out/Ferrosky-$env:VERSION-x64.msi"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: out/*.msi
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: shared
+    strategy:
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x86_64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    env:
+      SOURCE_DATE_EPOCH: ${{ needs.shared.outputs.epoch }}
+      VERSION: ${{ needs.shared.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: shared
+      - run: cargo xtask release
+      - run: sh packaging/macos/build-dmg.sh ${{ matrix.arch }} "$VERSION" target/release out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: out/*.dmg
+          if-no-files-found: error
+
+  draft:
+    name: Sign and prepare the release
+    needs: [shared, linux, arch, windows, macos]
+    runs-on: ubuntu-24.04
+    # Protect this environment: only the owner may let it use the key.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "{linux-*,arch,windows,macos-*}"
+          path: out
+          merge-multiple: true
+      - run: cargo xtask release-feed out
+      - name: Sign the feed
+        env:
+          VERSION: ${{ needs.shared.outputs.version }}
+          FERROSKY_PLUGIN_KEY: ${{ secrets.FERROSKY_RELEASE_KEY }}
+          FERROSKY_PLUGIN_KEY_PASSWORD: ${{ secrets.FERROSKY_RELEASE_KEY_PASSWORD }}
+        run: |
+          mkdir tools
+          tar -xzf "out/ferrosky-$VERSION-linux-x86_64.tar.gz" -C tools --strip-components 1
+          tools/bin/ferrosky plugin sign out/ferrosky-release.json
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.shared.outputs.version }}
+        run: |
+          sed -n "/^## \[$VERSION\]/,/^## \[/p" CHANGELOG.md | sed '1d;$d' > notes.md
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Ferrosky $VERSION" \
+            --notes-file notes.md out/*

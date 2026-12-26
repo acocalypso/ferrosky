@@ -1,0 +1,34 @@
+[package]
+name = "ferrosky-scheduler"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Night scheduler: project model, ledger, grading, decision planner and preview"
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-astrometry = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-sequencer = { workspace = true }
+jiff = { workspace = true }
+parking_lot = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+hex = { workspace = true }
+sha2 = "0.11"
+thiserror = { workspace = true }
+tokio = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+tempfile = { workspace = true }
+
+[[bench]]
+name = "planner"
+harness = false

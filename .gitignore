@@ -1,0 +1,19 @@
+reference/
+target/
+*.cany/
+.craft/
+build-activity.log
+craft.json
+feed.json
+usage.json
+
+*.part
+ferrosky-icon-kit.zip
+
+# Large real camera frames for the real_frames bench (kept locally only)
+benchmark/*.fit
+benchmark/*.fits
+
+# Notes of the maintainer (tasks, records, research), kept on the own computer only
+docs/internal/
+CLAUDE.local.md

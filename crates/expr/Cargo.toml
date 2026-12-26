@@ -1,0 +1,21 @@
+[package]
+name = "ferrosky-expr"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff = { workspace = true }
+libm = "0.2"
+rand = { workspace = true }
+thiserror = { workspace = true }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ferrosky</string>
+    <string name="title_activity_main">Ferrosky</string>
+    <string name="package_name">io.github.acocalypso.ferrosky</string>
+    <string name="custom_url_scheme">io.github.acocalypso.ferrosky</string>
+</resources>

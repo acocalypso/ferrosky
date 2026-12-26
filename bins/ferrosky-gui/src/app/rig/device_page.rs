@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+//! The device page: header, live controls and settings of the chosen slot, or the page that adds
+//! a device.
+
+use super::device_list::{IMAGING, OBSERVATORY};
+use super::{Facts, Page, slot};
+use crate::app::App;
+use crate::devices;
+use crate::equipment;
+use crate::equipment_discovery;
+use crate::settings_panel::{PAGE_WIDTH, sheet};
+use crate::theme::{
+    self,
+    components::{Button, Chip, Glyph, Status, TitleLevel, title},
+};
+use crate::ui_preferences::Language;
+use eframe::egui;
+use ferrosky_proto::DeviceKindDto as Kind;
+
+/// Content width from which operation and settings stand side by side.
+const TWO_COLUMNS_FROM: f32 = 640.0;
+
+/// What the page asks the Rig to do after the frame.
+#[derive(Default)]
+pub(in crate::app) struct Output {
+    /// Equipment panel requests (connect, disconnect, rescan, ...).
+    pub(super) equipment: Vec<equipment::Request>,
+    /// Device commands and polls.
+    pub(super) devices: Vec<devices::Request>,
+    /// A discovery request.
+    pub(super) discovery: Option<equipment_discovery::Request>,
+    /// The user chose another jog rate.
+    pub(super) jog_rate: Option<usize>,
+    /// Show another page of the Rig.
+    pub(super) open: Option<Page>,
+    /// Go to Settings > Guiding.
+    pub(super) guiding_settings: bool,
+    /// Go to Guiding > Live.
+    pub(super) open_guiding: bool,
+    /// Go to the Focus view.
+    pub(super) run_autofocus: bool,
+    /// Read the driver properties of this slot.
+    pub(super) properties: Option<Kind>,
+}
+
+impl App {
+    /// Draw `page`.
+    pub(super) fn device_page(
+        &mut self,
+        ui: &mut egui::Ui,
+        page: Page,
+        facts: &Facts,
+        usable: bool,
+        language: Language,
+    ) -> Output {
+        let mut output = Output::default();
+        let kind = match page {
+            Page::Device(kind) => kind,
+            Page::Add => {
+                self.add_device(ui, facts, usable, language, &mut output);
+                return output;
+            }
+            // The Rig draws the panel of a plugin itself.
+            Page::Plugin(_) => return output,
+        };
+        let summary = slot(&facts.devices, kind);
+        let connecting = facts
+            .connecting
+            .iter()
+            .find(|(slot, _)| *slot == kind)
+            .map(|(_, job)| *job);
+        let known = summary.connected || self.equipment.saved(kind).is_some();
+        // A connected device shows its live controls; the device choice opens on request.
+        let choosing =
+            !summary.connected && (!known || self.rig_state.choosing || connecting.is_some());
+        self.header(
+            ui,
+            kind,
+            facts,
+            (connecting.is_some(), choosing, known),
+            usable,
+            &mut output,
+            language,
+        );
+        if choosing {
+            let request =
+                self.equipment
+                    .connector(ui, &facts.devices, connecting, usable, language);
+            if request.as_ref().is_some_and(equipment::Request::connects) {
+                self.rig_state.choosing = false;
+            }
+            output.equipment.extend(request);
+        } else {
+            self.equipment.failure(ui, kind);
+        }
+        let space = theme::space(ui);
+        // A table of filters needs the whole width.
+        if ui.available_width() >= TWO_COLUMNS_FROM
+            && kind != Kind::FilterWheel
+            && summary.connected
+        {
+            ui.columns(2, |columns| {
+                self.controls(&mut columns[0], kind, facts, language, &mut output);
+                self.device_settings(&mut columns[1], kind, language, &mut output);
+            });
+        } else {
+            if summary.connected {
+                self.controls(ui, kind, facts, language, &mut output);
+                ui.add_space(space.stack);
+                ui.separator();
+            }
+            ui.add_space(space.inline);
+            ui.scope(|ui| {
+                ui.set_max_width(ui.available_width().min(PAGE_WIDTH));
+                self.device_settings(ui, kind, language, &mut output);
+            });
+        }
+        self.properties_section(ui, kind, summary.connected, language, &mut output);
+        output
+    }
+
+    /// What the device does now and its commands.
+    fn controls(
+        &mut self,
+        ui: &mut egui::Ui,
+        kind: Kind,
+        facts: &Facts,
+        language: Language,
+        output: &mut Output,
+    ) {
+        if matches!(kind, Kind::GuideCamera | Kind::Guider) {
+            if ui
+                .add(Button::secondary(language.t("rig-open-guiding")))
+                .clicked()
+            {
+                output.open_guiding = true;
+            }
+        } else if self.rig_devices.has_page(kind) {
+            let page = self
+                .rig_devices
+                .show_kind(ui, kind, language, &facts.controls);
+            output.devices = page.requests;
+            output.jog_rate = page.jog_rate;
+            output.run_autofocus = page.run_autofocus;
+        }
+    }
+
+    /// The part of the profile that belongs to the device.
+    fn device_settings(
+        &mut self,
+        ui: &mut egui::Ui,
+        kind: Kind,
+        language: Language,
+        output: &mut Output,
+    ) {
+        title(
+            ui,
+            TitleLevel::Section,
+            language.t(match kind {
+                Kind::Camera => "rig-settings-camera",
+                Kind::Focuser => "rig-settings-autofocus",
+                Kind::FilterWheel => "rig-settings-filters",
+                Kind::Weather => "rig-settings-weather",
+                Kind::Dome => "rig-settings-dome",
+                _ => "rig-settings",
+            }),
+        );
+        if kind == Kind::Guider
+            && ui
+                .add(Button::secondary(language.t("rig-guiding-settings")))
+                .clicked()
+        {
+            output.guiding_settings = true;
+        }
+        let context = self.settings_context();
+        ui.push_id(("rig-settings", kind), |ui| {
+            self.settings.show(ui, sheet::device(kind), context);
+        });
+    }
+
+    /// The kinds the user has no device for yet, then the servers that provide devices.
+    fn add_device(
+        &mut self,
+        ui: &mut egui::Ui,
+        facts: &Facts,
+        usable: bool,
+        language: Language,
+        output: &mut Output,
+    ) {
+        let own = |kind: Kind| {
+            slot(&facts.devices, kind).connected || self.equipment.saved(kind).is_some()
+        };
+        let first = !Kind::ALL.into_iter().any(own);
+        title(
+            ui,
+            TitleLevel::Section,
+            language.t(if first {
+                "rig-add-first"
+            } else {
+                "rig-add-title"
+            }),
+        );
+        ui.label(language.t("rig-add-hint"));
+        let space = theme::space(ui);
+        for (heading, kinds) in [
+            (language.t("rig-group-imaging"), IMAGING),
+            (language.t("rig-group-observatory"), OBSERVATORY),
+        ] {
+            if kinds.into_iter().all(own) {
+                continue;
+            }
+            ui.add_space(space.stack);
+            ui.strong(heading);
+            ui.horizontal_wrapped(|ui| {
+                for kind in kinds.into_iter().filter(|kind| !own(*kind)) {
+                    let button = Button::secondary(equipment::label(kind, language))
+                        .glyph(Glyph::of_device(kind));
+                    if ui.add(button).clicked() {
+                        output.open = Some(Page::Device(kind));
+                    }
+                }
+            });
+        }
+        ui.add_space(space.stack);
+        egui::CollapsingHeader::new(language.t("rig-add-network"))
+            .id_salt("rig-add-network")
+            .show(ui, |ui| {
+                let alpaca_found = self.equipment.alpaca_found();
+                output.discovery = self.equipment_discovery.show(
+                    ui,
+                    usable && !self.equipment.busy(),
+                    &alpaca_found,
+                    language,
+                );
+                let context = self.settings_context();
+                self.settings.show(ui, &sheet::COMBINED, context);
+            });
+    }
+
+    /// The state chip of a device page: its mark and words.
+    fn state_words(
+        faulted: bool,
+        connected: bool,
+        connecting: bool,
+        language: Language,
+    ) -> (Status, &'static str) {
+        if faulted {
+            (Status::Failed, language.t("rig-state-fault"))
+        } else if connected {
+            (Status::Done, language.t("rig-state-connected"))
+        } else if connecting {
+            (Status::Running, language.t("rig-state-connecting"))
+        } else {
+            (Status::Offline, language.t("rig-state-disconnected"))
+        }
+    }
+
+    /// The collapsed driver properties, for a connected device in Advanced mode.
+    fn properties_section(
+        &mut self,
+        ui: &mut egui::Ui,
+        kind: Kind,
+        connected: bool,
+        language: Language,
+        output: &mut Output,
+    ) {
+        if !connected || !self.advanced() {
+            return;
+        }
+        ui.add_space(theme::tokens(ui.ctx()).space.stack);
+        output.properties = self.rig_state.properties.show(ui, kind, language);
+    }
+
+    /// The device's name and state on the left; choose, connect and disconnect on the right.
+    #[allow(clippy::too_many_arguments, reason = "one caller")]
+    fn header(
+        &mut self,
+        ui: &mut egui::Ui,
+        kind: Kind,
+        facts: &Facts,
+        (connecting, choosing, known): (bool, bool, bool),
+        usable: bool,
+        output: &mut Output,
+        language: Language,
+    ) {
+        let tokens = theme::tokens(ui.ctx());
+        let summary = slot(&facts.devices, kind);
+        let (faulted, connected) = (summary.faulted, summary.connected);
+        let free = usable && !self.equipment.busy();
+        let name = self.rig_device_name(facts, kind, language);
+        let label = equipment::label(kind, language);
+        ui.horizontal(|ui| {
+            ui.set_min_height(tokens.size.control_height);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if connected {
+                    let disconnect = Button::secondary(language.t("equipment-disconnect"));
+                    if ui.add_enabled(free, disconnect).clicked() {
+                        output.equipment.extend(self.equipment.disconnect(kind));
+                    }
+                } else if known && !choosing {
+                    let connect = Button::primary(language.t("equipment-connect"));
+                    if ui.add_enabled(free, connect).clicked() {
+                        output.equipment.extend(self.equipment.reconnect(kind));
+                    }
+                }
+                // Changing a device in use would end what runs with it.
+                if known
+                    && !choosing
+                    && !(connected && facts.rig_busy)
+                    && ui
+                        .add_enabled(free, Button::secondary(language.t("rig-other-device")))
+                        .clicked()
+                {
+                    self.rig_state.choosing = true;
+                    if connected {
+                        output.equipment.extend(self.equipment.disconnect(kind));
+                    }
+                }
+                ui.with_layout(
+                    egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
+                    |ui| {
+                        title(ui, TitleLevel::Section, &name);
+                        if name != label {
+                            ui.weak(label);
+                        }
+                        if known || connecting {
+                            let (state, words) =
+                                Self::state_words(faulted, connected, connecting, language);
+                            ui.add(Chip::new(state, words));
+                        }
+                    },
+                );
+            });
+        });
+        ui.add_space(tokens.space.inline);
+    }
+}

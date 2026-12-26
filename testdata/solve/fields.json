@@ -1,0 +1,627 @@
+{
+  "source": "Gaia DR3 (gaiadr3.gaia_source) via the ESA Gaia archive TAP service or its ARI Heidelberg mirror",
+  "epoch": "J2000.0 (propagated from J2016.0 with Gaia proper motions)",
+  "projection": "TAN; CRPIX at the image center; FITS pixel coordinates are 1-based",
+  "fields": [
+    {
+      "name": "m31",
+      "stars": "stars/01-m31.csv",
+      "starCount": 822,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        10.684,
+        41.269
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          -0.0003333333333333333,
+          0.0
+        ],
+        [
+          0.0,
+          0.0003333333333333333
+        ]
+      ],
+      "scaleArcsecPerPx": 1.2,
+      "rotationDeg": 0.0,
+      "mirrored": false,
+      "fwhmPx": 2.8,
+      "gLimit": 17.0,
+      "seed": 1
+    },
+    {
+      "name": "ra-wrap-north",
+      "stars": "stars/02-ra-wrap-north.csv",
+      "starCount": 867,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        359.92,
+        20.0
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          -0.00044368639447071824,
+          0.0003343416795289157
+        ],
+        [
+          0.0003343416795289157,
+          0.00044368639447071824
+        ]
+      ],
+      "scaleArcsecPerPx": 2.0,
+      "rotationDeg": 37.0,
+      "mirrored": false,
+      "fwhmPx": 3.0,
+      "gLimit": 17.0,
+      "seed": 2
+    },
+    {
+      "name": "ncp",
+      "stars": "stars/03-ncp.csv",
+      "starCount": 711,
+      "width": 1500,
+      "height": 1000,
+      "crval": [
+        45.0,
+        86.5
+      ],
+      "crpix": [
+        750.5,
+        500.5
+      ],
+      "cd": [
+        [
+          0.00020833333333333327,
+          0.0003608439182435162
+        ],
+        [
+          0.0003608439182435162,
+          -0.00020833333333333327
+        ]
+      ],
+      "scaleArcsecPerPx": 1.5,
+      "rotationDeg": 120.0,
+      "mirrored": false,
+      "fwhmPx": 2.6,
+      "gLimit": 17.0,
+      "seed": 3
+    },
+    {
+      "name": "scp",
+      "stars": "stars/04-scp.csv",
+      "starCount": 1500,
+      "width": 1400,
+      "height": 1100,
+      "crval": [
+        200.0,
+        -85.0
+      ],
+      "crpix": [
+        700.5,
+        550.5
+      ],
+      "cd": [
+        [
+          0.00023751398842060317,
+          -0.0006525643199902142
+        ],
+        [
+          -0.0006525643199902142,
+          -0.00023751398842060317
+        ]
+      ],
+      "scaleArcsecPerPx": 2.5,
+      "rotationDeg": 250.0,
+      "mirrored": false,
+      "fwhmPx": 3.2,
+      "gLimit": 17.0,
+      "seed": 4
+    },
+    {
+      "name": "cygnus",
+      "stars": "stars/05-cygnus.csv",
+      "starCount": 445,
+      "width": 1280,
+      "height": 960,
+      "crval": [
+        305.0,
+        40.0
+      ],
+      "crpix": [
+        640.5,
+        480.5
+      ],
+      "cd": [
+        [
+          -0.000246201938253052,
+          4.3412044416732584e-05
+        ],
+        [
+          4.3412044416732584e-05,
+          0.000246201938253052
+        ]
+      ],
+      "scaleArcsecPerPx": 0.9,
+      "rotationDeg": 10.0,
+      "mirrored": false,
+      "fwhmPx": 2.4,
+      "gLimit": 16.0,
+      "seed": 5
+    },
+    {
+      "name": "anticenter",
+      "stars": "stars/06-anticenter.csv",
+      "starCount": 1500,
+      "width": 1600,
+      "height": 1100,
+      "crval": [
+        90.0,
+        22.0
+      ],
+      "crpix": [
+        800.5,
+        550.5
+      ],
+      "cd": [
+        [
+          0.0001944444444444445,
+          -0.00033678765702728166
+        ],
+        [
+          0.00033678765702728166,
+          0.0001944444444444445
+        ]
+      ],
+      "scaleArcsecPerPx": 1.4,
+      "rotationDeg": 300.0,
+      "mirrored": true,
+      "fwhmPx": 2.7,
+      "gLimit": 16.5,
+      "seed": 6
+    },
+    {
+      "name": "coma-ngp",
+      "stars": "stars/07-coma-ngp.csv",
+      "starCount": 1500,
+      "width": 2000,
+      "height": 1500,
+      "crval": [
+        190.0,
+        27.0
+      ],
+      "crpix": [
+        1000.5,
+        750.5
+      ],
+      "cd": [
+        [
+          -0.00035218188478391624,
+          0.0007552564891972083
+        ],
+        [
+          0.0007552564891972083,
+          0.00035218188478391624
+        ]
+      ],
+      "scaleArcsecPerPx": 3.0,
+      "rotationDeg": 65.0,
+      "mirrored": false,
+      "fwhmPx": 2.5,
+      "gLimit": 17.5,
+      "seed": 7
+    },
+    {
+      "name": "hydra",
+      "stars": "stars/08-hydra.csv",
+      "starCount": 1500,
+      "width": 1800,
+      "height": 1200,
+      "crval": [
+        150.0,
+        -30.0
+      ],
+      "crpix": [
+        900.5,
+        600.5
+      ],
+      "cd": [
+        [
+          0.00025000000000000006,
+          -0.0004330127018922193
+        ],
+        [
+          0.0004330127018922193,
+          0.00025000000000000006
+        ]
+      ],
+      "scaleArcsecPerPx": 1.8,
+      "rotationDeg": 300.0,
+      "mirrored": true,
+      "fwhmPx": 3.0,
+      "gLimit": 17.0,
+      "seed": 8
+    },
+    {
+      "name": "reticulum",
+      "stars": "stars/09-reticulum.csv",
+      "starCount": 1104,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        60.0,
+        -60.0
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          0.0006111111111111112,
+          7.483952661456049e-20
+        ],
+        [
+          7.483952661456049e-20,
+          -0.0006111111111111112
+        ]
+      ],
+      "scaleArcsecPerPx": 2.2,
+      "rotationDeg": 180.0,
+      "mirrored": false,
+      "fwhmPx": 2.9,
+      "gLimit": 17.0,
+      "seed": 9
+    },
+    {
+      "name": "bulge",
+      "stars": "stars/10-bulge.csv",
+      "starCount": 521,
+      "width": 1000,
+      "height": 800,
+      "crval": [
+        270.0,
+        -25.0
+      ],
+      "crpix": [
+        500.5,
+        400.5
+      ],
+      "cd": [
+        [
+          -0.00015713484026367726,
+          0.00015713484026367726
+        ],
+        [
+          0.00015713484026367726,
+          0.00015713484026367726
+        ]
+      ],
+      "scaleArcsecPerPx": 0.8,
+      "rotationDeg": 45.0,
+      "mirrored": false,
+      "fwhmPx": 2.3,
+      "gLimit": 15.5,
+      "seed": 10
+    },
+    {
+      "name": "monoceros",
+      "stars": "stars/11-monoceros.csv",
+      "starCount": 1124,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        120.0,
+        5.0
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          -2.3812576650087424e-20,
+          0.00038888888888888887
+        ],
+        [
+          0.00038888888888888887,
+          2.3812576650087424e-20
+        ]
+      ],
+      "scaleArcsecPerPx": 1.4,
+      "rotationDeg": 90.0,
+      "mirrored": false,
+      "fwhmPx": 2.8,
+      "gLimit": 16.5,
+      "seed": 11
+    },
+    {
+      "name": "ursa-major",
+      "stars": "stars/12-ursa-major.csv",
+      "starCount": 1500,
+      "width": 1800,
+      "height": 1300,
+      "crval": [
+        220.0,
+        55.0
+      ],
+      "crpix": [
+        900.5,
+        650.5
+      ],
+      "cd": [
+        [
+          -0.0007512756426692754,
+          0.000201303701746405
+        ],
+        [
+          0.000201303701746405,
+          0.0007512756426692754
+        ]
+      ],
+      "scaleArcsecPerPx": 2.8,
+      "rotationDeg": 15.0,
+      "mirrored": false,
+      "fwhmPx": 2.6,
+      "gLimit": 17.5,
+      "seed": 12
+    },
+    {
+      "name": "ra-wrap-south",
+      "stars": "stars/13-ra-wrap-south.csv",
+      "starCount": 234,
+      "width": 1400,
+      "height": 1000,
+      "crval": [
+        0.2,
+        -5.0
+      ],
+      "crpix": [
+        700.5,
+        500.5
+      ],
+      "cd": [
+        [
+          0.0002610257279960857,
+          -9.50055953682413e-05
+        ],
+        [
+          -9.50055953682413e-05,
+          -0.0002610257279960857
+        ]
+      ],
+      "scaleArcsecPerPx": 1.0,
+      "rotationDeg": 200.0,
+      "mirrored": false,
+      "fwhmPx": 3.4,
+      "gLimit": 19.0,
+      "seed": 13
+    },
+    {
+      "name": "grus",
+      "stars": "stars/14-grus.csv",
+      "starCount": 617,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        330.0,
+        -45.0
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          0.00042930036723958594,
+          0.00011503068671223145
+        ],
+        [
+          -0.00011503068671223145,
+          0.00042930036723958594
+        ]
+      ],
+      "scaleArcsecPerPx": 1.6,
+      "rotationDeg": 15.0,
+      "mirrored": true,
+      "fwhmPx": 3.1,
+      "gLimit": 17.0,
+      "seed": 14
+    },
+    {
+      "name": "canis-major",
+      "stars": "stars/15-canis-major.csv",
+      "starCount": 879,
+      "width": 1500,
+      "height": 1100,
+      "crval": [
+        100.0,
+        -20.0
+      ],
+      "crpix": [
+        750.5,
+        550.5
+      ],
+      "cd": [
+        [
+          0.0002160604053625562,
+          0.00021606040536255623
+        ],
+        [
+          0.00021606040536255623,
+          -0.0002160604053625562
+        ]
+      ],
+      "scaleArcsecPerPx": 1.1,
+      "rotationDeg": 135.0,
+      "mirrored": false,
+      "fwhmPx": 2.7,
+      "gLimit": 16.5,
+      "seed": 15
+    },
+    {
+      "name": "hercules",
+      "stars": "stars/16-hercules.csv",
+      "starCount": 1500,
+      "width": 2000,
+      "height": 1400,
+      "crval": [
+        250.0,
+        10.0
+      ],
+      "crpix": [
+        1000.5,
+        700.5
+      ],
+      "cd": [
+        [
+          0.0006264617471906056,
+          -0.0002280134288837791
+        ],
+        [
+          -0.0002280134288837791,
+          -0.0006264617471906056
+        ]
+      ],
+      "scaleArcsecPerPx": 2.4,
+      "rotationDeg": 200.0,
+      "mirrored": false,
+      "fwhmPx": 3.6,
+      "gLimit": 17.0,
+      "seed": 16
+    },
+    {
+      "name": "cassiopeia",
+      "stars": "stars/17-cassiopeia.csv",
+      "starCount": 556,
+      "width": 1300,
+      "height": 1000,
+      "crval": [
+        30.0,
+        60.0
+      ],
+      "crpix": [
+        650.5,
+        500.5
+      ],
+      "cd": [
+        [
+          4.847560246624939e-20,
+          -0.00026388888888888886
+        ],
+        [
+          -0.00026388888888888886,
+          -4.847560246624939e-20
+        ]
+      ],
+      "scaleArcsecPerPx": 0.95,
+      "rotationDeg": 270.0,
+      "mirrored": false,
+      "fwhmPx": 2.5,
+      "gLimit": 16.0,
+      "seed": 17
+    },
+    {
+      "name": "draco",
+      "stars": "stars/18-draco.csv",
+      "starCount": 671,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        170.0,
+        70.0
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          -0.000481125224324688,
+          -0.00027777777777777805
+        ],
+        [
+          -0.00027777777777777805,
+          0.000481125224324688
+        ]
+      ],
+      "scaleArcsecPerPx": 2.0,
+      "rotationDeg": 330.0,
+      "mirrored": false,
+      "fwhmPx": 2.8,
+      "gLimit": 17.0,
+      "seed": 18
+    },
+    {
+      "name": "lyra",
+      "stars": "stars/19-lyra.csv",
+      "starCount": 1275,
+      "width": 1600,
+      "height": 1200,
+      "crval": [
+        280.0,
+        35.0
+      ],
+      "crpix": [
+        800.5,
+        600.5
+      ],
+      "cd": [
+        [
+          9.346243295368806e-05,
+          0.0003488065483821636
+        ],
+        [
+          -0.0003488065483821636,
+          9.346243295368806e-05
+        ]
+      ],
+      "scaleArcsecPerPx": 1.3,
+      "rotationDeg": 75.0,
+      "mirrored": true,
+      "fwhmPx": 2.9,
+      "gLimit": 16.5,
+      "seed": 19
+    },
+    {
+      "name": "sculptor",
+      "stars": "stars/20-sculptor.csv",
+      "starCount": 1500,
+      "width": 2400,
+      "height": 1600,
+      "crval": [
+        15.0,
+        -35.0
+      ],
+      "crpix": [
+        1200.5,
+        800.5
+      ],
+      "cd": [
+        [
+          0.0005106882308569512,
+          -0.000510688230856951
+        ],
+        [
+          -0.000510688230856951,
+          -0.0005106882308569512
+        ]
+      ],
+      "scaleArcsecPerPx": 2.6,
+      "rotationDeg": 225.0,
+      "mirrored": false,
+      "fwhmPx": 3.0,
+      "gLimit": 17.5,
+      "seed": 20
+    }
+  ]
+}

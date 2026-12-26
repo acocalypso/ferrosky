@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
+<!--
+  One per-machine MSI for every Windows use (owner decision 2026-12-07).
+
+  Setup types (property SETUPTYPE, chosen in the "Setup type" dialog or on the command line):
+    Desktop         GUI, CLI and the bundled daemon the GUI starts for the signed-in user.
+    DesktopService  Desktop, plus the Ferrosky-default Windows service started at boot.
+    Headless        Daemon, CLI and the Windows service; no GUI.
+
+  Access (properties WEBINTERFACE and MCP, "1" or empty, asked in the "Access" dialog): written to
+  setup.toml beside the daemon. They are only the first values; a later choice in an app counts.
+
+  Features: Core (daemon and CLI, always), Gui, DesktopLink, Service, RemoteAccess, WebAccess.
+  ADDLOCAL/REMOVE on the msiexec command line still select features directly.
+  The service runs its own copy of ferroskyd.exe below Program Files, because the Windows
+  Installer service tables bind a service to the key file of its component; WiX stores the
+  identical file once in the cabinet.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:firewall="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <Package Name="Ferrosky" Manufacturer="Christian Wöhrle"
+           Version="$(var.Version)" UpgradeCode="5F3215B1-B855-41CE-9B8E-1E966FA69142"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of Ferrosky is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="FerroskyIcon" SourceFile="$(var.RepoDir)\assets\icons\windows\ferrosky.ico" />
+    <Property Id="ARPPRODUCTICON" Value="FerroskyIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/acocalypso/ferrosky" />
+
+    <!-- Setup type; the registry value restores the last choice for maintenance runs. -->
+    <Property Id="SETUPTYPE" Value="Desktop" Secure="yes">
+      <RegistrySearch Id="PreviousSetupType" Root="HKLM" Key="Software\Ferrosky\Installer"
+                      Name="SetupType" Type="raw" />
+    </Property>
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="REMOTEACCESS" Secure="yes" />
+    <!-- The desktop app starts an update with RELAUNCH=1 and comes back by itself, with the
+         rights of the user and not those of the installer. -->
+    <Property Id="RELAUNCH" Secure="yes" />
+    <CustomAction Id="RelaunchGui" Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]ferrosky-gui.exe&quot;"
+                  Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="RelaunchGui" After="InstallFinalize"
+              Condition='RELAUNCH="1" AND NOT Installed AND &amp;Gui=3' />
+    </InstallExecuteSequence>
+    <!-- The answers of the first installation; an update does not ask again. -->
+    <Property Id="WEBINTERFACE" Secure="yes">
+      <RegistrySearch Id="PreviousWebInterface" Root="HKLM" Key="Software\Ferrosky\Installer"
+                      Name="WebInterface" Type="raw" />
+    </Property>
+    <Property Id="MCP" Secure="yes">
+      <RegistrySearch Id="PreviousMcp" Root="HKLM" Key="Software\Ferrosky\Installer"
+                      Name="Mcp" Type="raw" />
+    </Property>
+    <SetProperty Id="WEBCHOICE" Value="true" Before="CostFinalize" Sequence="execute"
+                 Condition='WEBINTERFACE="1"' />
+    <SetProperty Id="MCPCHOICE" Value="true" Before="CostFinalize" Sequence="execute"
+                 Condition='MCP="1"' />
+    <Property Id="WEBCHOICE" Value="false" />
+    <Property Id="MCPCHOICE" Value="false" />
+    <SetProperty Id="SETUPTYPE" Value="Desktop" Before="CostInitialize" Sequence="both"
+                 Condition='SETUPTYPE&lt;&gt;"Desktop" AND SETUPTYPE&lt;&gt;"DesktopService" AND SETUPTYPE&lt;&gt;"Headless"' />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Ferrosky">
+        <Component Id="Daemon">
+          <File Id="DaemonExe" Source="$(var.BinaryDir)\ferroskyd.exe" KeyPath="yes" />
+        </Component>
+        <!-- The x86 helper for 32-bit ASCOM drivers. A daemon looks for it beside itself. -->
+        <Component Id="Devhost">
+          <File Id="DevhostExe" Source="$(var.BinaryDir)\ferrosky-devhost.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="Cli">
+          <File Id="CliExe" Source="$(var.BinaryDir)\ferrosky.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="License">
+          <File Id="LicenseFile" Source="$(var.RepoDir)\LICENSE" KeyPath="yes" />
+        </Component>
+        <Component Id="Notices">
+          <File Id="NoticesFile" Source="$(var.RepoDir)\THIRD_PARTY_NOTICES.md" KeyPath="yes" />
+        </Component>
+        <Component Id="Licences">
+          <File Id="LicencesFile" Source="$(var.RepoDir)\target\licences\THIRD_PARTY_LICENSES.txt" KeyPath="yes" />
+        </Component>
+        <Component Id="InstallerState">
+          <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                         Name="SetupType" Type="string" Value="[SETUPTYPE]" KeyPath="yes" />
+        </Component>
+        <Component Id="Answers">
+          <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                         Name="WebInterface" Type="string" Value="[WEBINTERFACE]" KeyPath="yes" />
+          <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                         Name="Mcp" Type="string" Value="[MCP]" />
+          <IniFile Id="SetupWeb" Directory="INSTALLFOLDER" Name="setup.toml" Section="setup"
+                   Key="web" Value="[WEBCHOICE]" Action="addLine" />
+          <IniFile Id="SetupMcp" Directory="INSTALLFOLDER" Name="setup.toml" Section="setup"
+                   Key="mcp" Value="[MCPCHOICE]" Action="addLine" />
+        </Component>
+        <Directory Id="WEBFOLDER" Name="web" />
+        <Component Id="GuiFiles">
+          <File Id="GuiExe" Source="$(var.BinaryDir)\ferrosky-gui.exe" KeyPath="yes">
+            <Shortcut Id="FerroskyStartMenu" Directory="ProgramMenuFolder" Name="Ferrosky"
+                      WorkingDirectory="INSTALLFOLDER" Icon="FerroskyIcon" Advertise="no" />
+          </File>
+        </Component>
+        <Directory Id="CATALOGFOLDER" Name="ferrosky-catalog">
+          <Component Id="CatalogDso">
+            <File Id="CatalogDsoFile" Source="$(var.RepoDir)\assets\catalog\dso.fskpack" KeyPath="yes" />
+          </Component>
+          <Component Id="CatalogDsoManifest">
+            <File Id="CatalogDsoManifestFile" Source="$(var.RepoDir)\assets\catalog\dso.manifest.json" KeyPath="yes" />
+          </Component>
+          <Component Id="CatalogHyg">
+            <File Id="CatalogHygFile" Source="$(var.RepoDir)\assets\catalog\hyg.fskpack" KeyPath="yes" />
+          </Component>
+          <Component Id="CatalogHygManifest">
+            <File Id="CatalogHygManifestFile" Source="$(var.RepoDir)\assets\catalog\hyg.manifest.json" KeyPath="yes" />
+          </Component>
+          <Component Id="CatalogLicense">
+            <File Id="CatalogLicenseFile" Source="$(var.RepoDir)\assets\catalog\LICENSE" KeyPath="yes" />
+          </Component>
+          <Component Id="CatalogNotice">
+            <File Id="CatalogNoticeFile" Source="$(var.RepoDir)\assets\catalog\NOTICE" KeyPath="yes" />
+          </Component>
+        </Directory>
+        <Directory Id="SERVICEFOLDER" Name="service">
+          <Component Id="HeadlessService">
+            <File Id="ServiceDaemonExe" Name="ferroskyd.exe"
+                  Source="$(var.BinaryDir)\ferroskyd.exe" KeyPath="yes" />
+            <ServiceInstall Id="InstallFerroskyService" Name="Ferrosky-default"
+                            DisplayName="Ferrosky (default)" Type="ownProcess" Start="auto"
+                            ErrorControl="normal" Account="NT SERVICE\Ferrosky-default"
+                            Description="Ferrosky astrophotography daemon, instance default"
+                            Arguments="--windows-service --service --instance default" />
+            <ServiceControl Id="ControlFerroskyService" Name="Ferrosky-default"
+                            Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+          </Component>
+          <Component Id="ServiceDevhost">
+            <File Id="ServiceDevhostExe" Name="ferrosky-devhost.exe"
+                  Source="$(var.BinaryDir)\ferrosky-devhost.exe" KeyPath="yes" />
+          </Component>
+        </Directory>
+        <!-- For the daemon that the desktop app starts; the service has its own rule. -->
+        <Component Id="WebNetworkRule">
+          <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                         Name="WebNetworkRule" Type="integer" Value="1" KeyPath="yes" />
+          <firewall:FirewallException Name="Ferrosky web interface (private LAN)"
+                                      Program="[#DaemonExe]" Port="7420" Protocol="tcp"
+                                      Profile="private" Scope="localSubnet" />
+        </Component>
+        <Component Id="PrivateNetworkRule">
+          <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                         Name="PrivateNetworkRule" Type="integer" Value="1" KeyPath="yes" />
+          <firewall:FirewallException Name="Ferrosky API (private LAN)"
+                                      Program="[#ServiceDaemonExe]" Port="7420" Protocol="tcp"
+                                      Profile="private" Scope="localSubnet" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="SERVICE_DATA" Name="Ferrosky">
+        <Component Id="ServiceDataDirectory">
+          <!-- The final ACE is the virtual account SID from sc.exe showsid Ferrosky-default.
+               Service data and credentials remain outside the file payload. -->
+          <CreateFolder>
+            <PermissionEx Condition="NOT WIX_UPGRADE_DETECTED"
+                          Sddl="D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;S-1-5-80-3528792892-4032212987-2745800292-4238420374-1223842950)" />
+          </CreateFolder>
+          <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                         Name="ServiceDataDirectory" Type="string" Value="[SERVICE_DATA]" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut">
+        <Shortcut Id="FerroskyDesktop" Name="Ferrosky" Target="[INSTALLFOLDER]ferrosky-gui.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="FerroskyIcon" Advertise="no" />
+        <RegistryValue Root="HKLM" Key="Software\Ferrosky\Installer"
+                       Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- Levels above INSTALLLEVEL (1) stay available but are not installed by default. -->
+    <Feature Id="Core" Title="Ferrosky daemon and command line" Level="1"
+             AllowAbsent="no" Display="hidden">
+      <ComponentRef Id="CatalogDso" />
+      <ComponentRef Id="CatalogDsoManifest" />
+      <ComponentRef Id="CatalogHyg" />
+      <ComponentRef Id="CatalogHygManifest" />
+      <ComponentRef Id="CatalogLicense" />
+      <ComponentRef Id="CatalogNotice" />
+      <ComponentRef Id="Daemon" />
+      <ComponentRef Id="Devhost" />
+      <ComponentRef Id="Cli" />
+      <ComponentRef Id="License" />
+      <ComponentRef Id="Notices" />
+      <ComponentRef Id="Licences" />
+      <ComponentRef Id="InstallerState" />
+      <ComponentRef Id="Answers" />
+      <Files Directory="WEBFOLDER" Include="$(var.RepoDir)\web\dist\**" />
+    </Feature>
+    <Feature Id="Gui" Title="Ferrosky desktop application" Level="1">
+      <Level Value="200" Condition='SETUPTYPE="Headless"' />
+      <ComponentRef Id="GuiFiles" />
+      <!-- The per-machine desktop shortcut keeps an HKLM key path. ICE38, ICE43 and ICE57
+           report that as per-user data, which does not apply to this ALLUSERS=1 package. -->
+      <Feature Id="DesktopLink" Title="Desktop shortcut" Level="200">
+        <Level Value="1" Condition='DESKTOPSHORTCUT="1" AND SETUPTYPE&lt;&gt;"Headless"' />
+        <ComponentRef Id="DesktopShortcut" />
+      </Feature>
+    </Feature>
+    <Feature Id="Service" Title="Ferrosky Windows service" Level="200">
+      <Level Value="1" Condition='SETUPTYPE&lt;&gt;"Desktop"' />
+      <ComponentRef Id="HeadlessService" />
+      <ComponentRef Id="ServiceDevhost" />
+      <ComponentRef Id="ServiceDataDirectory" />
+    </Feature>
+    <Feature Id="RemoteAccess" Title="Ferrosky API on the private LAN" Level="200">
+      <Level Value="1" Condition='(REMOTEACCESS="1" OR WEBINTERFACE="1") AND SETUPTYPE&lt;&gt;"Desktop"' />
+      <ComponentRef Id="HeadlessService" />
+      <ComponentRef Id="ServiceDevhost" />
+      <ComponentRef Id="PrivateNetworkRule" />
+    </Feature>
+    <Feature Id="WebAccess" Title="Web interface on the private LAN" Level="200">
+      <Level Value="1" Condition='WEBINTERFACE="1" AND SETUPTYPE&lt;&gt;"Headless"' />
+      <ComponentRef Id="WebNetworkRule" />
+    </Feature>
+
+    <UI Id="FerroskyUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="Minimal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+
+      <Dialog Id="FerroskySetupTypeDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44"
+                 TabSkip="no" Text="!(loc.CustomizeDlgBannerBitmap)" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="210" Height="15" Transparent="yes"
+                 NoPrefix="yes" Text="{\WixUI_Font_Title}How will you use Ferrosky?" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15"
+                 Transparent="yes" NoPrefix="yes"
+                 Text="Choose a setup type. You can change it later from Apps &amp; Features." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="SetupType" Type="RadioButtonGroup" X="20" Y="55" Width="330" Height="120"
+                 Property="SETUPTYPE">
+          <RadioButtonGroup Property="SETUPTYPE">
+            <RadioButton Value="Desktop" X="0" Y="0" Width="330" Height="40"
+                         Text="&amp;Desktop: the Ferrosky app starts its daemon while you use it" />
+            <RadioButton Value="DesktopService" X="0" Y="40" Width="330" Height="40"
+                         Text="Desktop + &amp;background service: the daemon also runs at boot as a Windows service" />
+            <RadioButton Value="Headless" X="0" Y="80" Width="330" Height="40"
+                         Text="&amp;Headless service only: the daemon runs as a service, operated from another computer" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="DesktopShortcutBox" Type="CheckBox" X="20" Y="180" Width="330" Height="17"
+                 Property="DESKTOPSHORTCUT" CheckBoxValue="1"
+                 Text="Create a desktop &amp;shortcut"
+                 DisableCondition='SETUPTYPE="Headless"' EnableCondition='SETUPTYPE&lt;&gt;"Headless"' />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17"
+                 Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17"
+                 Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17"
+                 Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="FerroskyAccessDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44"
+                 TabSkip="no" Text="!(loc.CustomizeDlgBannerBitmap)" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="210" Height="15" Transparent="yes"
+                 NoPrefix="yes" Text="{\WixUI_Font_Title}Who may connect to Ferrosky?" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15"
+                 Transparent="yes" NoPrefix="yes"
+                 Text="You can change each answer later in the app under Settings." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="WebBox" Type="CheckBox" X="20" Y="58" Width="330" Height="17"
+                 Property="WEBINTERFACE" CheckBoxValue="1"
+                 Text="Operate Ferrosky from a &amp;browser or phone in my network" />
+        <Control Id="WebText" Type="Text" X="32" Y="76" Width="318" Height="26" NoPrefix="yes"
+                 Text="Each device signs in once with a code. Setup opens port 7420 for your private network. Recommended for a computer without a screen." />
+        <Control Id="McpBox" Type="CheckBox" X="20" Y="112" Width="330" Height="17"
+                 Property="MCP" CheckBoxValue="1" Text="Let &amp;AI programs connect (MCP)" />
+        <Control Id="McpText" Type="Text" X="32" Y="130" Width="318" Height="26" NoPrefix="yes"
+                 Text="Programs such as Claude Desktop can then read the state of your equipment and control it for you." />
+        <Control Id="RemoteAccessBox" Type="CheckBox" X="20" Y="166" Width="330" Height="17"
+                 Property="REMOTEACCESS" CheckBoxValue="1"
+                 Text="Allow the desktop app on &amp;other computers in my network"
+                 HideCondition='SETUPTYPE="Desktop"' ShowCondition='SETUPTYPE&lt;&gt;"Desktop"' />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17"
+                 Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17"
+                 Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17"
+                 Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <!-- Apply the setup type to the feature states (also in maintenance "Change"). -->
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="AddLocal" Value="Core" Order="1" />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="AddLocal" Value="Gui" Order="2"
+               Condition='SETUPTYPE&lt;&gt;"Headless"' />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="Remove" Value="Gui" Order="2"
+               Condition='SETUPTYPE="Headless"' />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="AddLocal" Value="DesktopLink" Order="3"
+               Condition='DESKTOPSHORTCUT="1" AND SETUPTYPE&lt;&gt;"Headless"' />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="Remove" Value="DesktopLink" Order="3"
+               Condition='DESKTOPSHORTCUT&lt;&gt;"1" OR SETUPTYPE="Headless"' />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="AddLocal" Value="Service" Order="4"
+               Condition='SETUPTYPE&lt;&gt;"Desktop"' />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="Remove" Value="Service" Order="4"
+               Condition='SETUPTYPE="Desktop"' />
+      <!-- Nobody operates a computer without a screen except from another device. -->
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Property="WEBINTERFACE" Value="1" Order="5"
+               Condition='NOT Installed AND SETUPTYPE="Headless"' />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Next" Event="NewDialog" Value="FerroskyAccessDlg" Order="6" />
+      <Publish Dialog="FerroskyAccessDlg" Control="Next" Event="AddLocal" Value="RemoteAccess" Order="1"
+               Condition='(REMOTEACCESS="1" OR WEBINTERFACE="1") AND SETUPTYPE&lt;&gt;"Desktop"' />
+      <Publish Dialog="FerroskyAccessDlg" Control="Next" Event="Remove" Value="RemoteAccess" Order="1"
+               Condition='(REMOTEACCESS&lt;&gt;"1" AND WEBINTERFACE&lt;&gt;"1") OR SETUPTYPE="Desktop"' />
+      <Publish Dialog="FerroskyAccessDlg" Control="Next" Event="AddLocal" Value="WebAccess" Order="2"
+               Condition='WEBINTERFACE="1" AND SETUPTYPE&lt;&gt;"Headless"' />
+      <Publish Dialog="FerroskyAccessDlg" Control="Next" Event="Remove" Value="WebAccess" Order="2"
+               Condition='WEBINTERFACE&lt;&gt;"1" OR SETUPTYPE="Headless"' />
+      <Publish Dialog="FerroskyAccessDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="3" />
+      <Publish Dialog="FerroskyAccessDlg" Control="Back" Event="NewDialog" Value="FerroskySetupTypeDlg" />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg"
+               Condition="NOT Installed" />
+      <Publish Dialog="FerroskySetupTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg"
+               Condition="Installed" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="FerroskySetupTypeDlg"
+               Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg"
+               Condition="Installed AND PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="FerroskyAccessDlg"
+               Order="1" Condition='NOT Installed OR WixUI_InstallMode="Change"' />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg"
+               Order="2" Condition='Installed AND WixUI_InstallMode&lt;&gt;"Change" AND NOT PATCH' />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg"
+               Order="3" Condition="Installed AND PATCH" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog"
+               Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="ChangeButton" Event="NewDialog"
+               Value="FerroskySetupTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog"
+               Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog"
+               Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog"
+               Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return"
+               Order="999" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Package>
+</Wix>

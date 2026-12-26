@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
+<!-- LaunchDaemon template rendered for a named headless instance. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.ferrosky.daemon.default</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/ferroskyd</string>
+    <string>--instance</string>
+    <string>default</string>
+    <string>--service</string>
+  </array>
+  <key>UserName</key>
+  <string>_ferrosky</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ExitTimeOut</key>
+  <integer>30</integer>
+</dict>
+</plist>

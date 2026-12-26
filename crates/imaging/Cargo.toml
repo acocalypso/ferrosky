@@ -1,0 +1,29 @@
+[package]
+name = "ferrosky-imaging"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-core = { workspace = true }
+ferrosky-image = { workspace = true }
+ferrosky-imageio = { workspace = true }
+ferrosky-equipment = { workspace = true }
+ferrosky-profile = { workspace = true }
+ferrosky-astrometry = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+parking_lot = { workspace = true }
+jiff = { workspace = true }
+uuid = { workspace = true }
+thiserror = { workspace = true }
+bytes = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

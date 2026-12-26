@@ -1,0 +1,37 @@
+[package]
+name = "ferrosky-guide-engine"
+description = "Native guider engine: port of the PI.N.S. NINA.GuideEngine (PHD2 lineage)"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# No ferrosky-* dependency and no `rand`: the engine mirrors the source's zero-dependency rule
+# (ARCHITECTURE §10.1). Random sequences are ported bit-exact (`simulation::sim_random`).
+[dependencies]
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
+tokio-util = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+jiff = { workspace = true }
+# Incident archives (deflate only; ARCHITECTURE §10.1).
+zip = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "test-util"] }
+# Golden values must parse to the exact doubles C# reads (correctly rounded).
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+# Timing of the guide cycle on a full frame (benches/guide_cycle.rs).
+criterion = { workspace = true }
+# Reads the gzipped UMi guide logs (tests/data/umi).
+flate2 = { workspace = true }
+
+[[bench]]
+name = "guide_cycle"
+harness = false

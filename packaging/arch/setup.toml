@@ -1,0 +1,4 @@
+# First answers for new instances. Change them with: sudo ferrosky setup
+[setup]
+web = false
+mcp = false

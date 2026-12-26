@@ -1,0 +1,209 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  scrollbar-color: var(--color-line) var(--color-ground);
+}
+
+html {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The bottom inset is left to the shell, so a bottom bar can fill it. */
+body {
+  min-height: 100dvh;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: var(--weight-body);
+  line-height: var(--line-height);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+input,
+textarea {
+  caret-color: var(--color-ink);
+  accent-color: var(--color-accent);
+}
+
+::placeholder {
+  color: var(--color-ink-muted);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-on-selection);
+}
+
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink);
+  box-shadow: 0 0 0 100px var(--color-raised) inset;
+}
+
+input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 3px;
+}
+
+/* a link on a line of its own, easy to hit with a finger */
+a.fs-link-row {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-min);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: var(--weight-strong);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: var(--text-display);
+}
+
+h2 {
+  font-size: var(--text-title);
+}
+
+h3 {
+  font-size: var(--text-section);
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-focus);
+  outline-offset: var(--focus-gap);
+}
+
+/* The page title takes the focus after a navigation, for screen readers; it is not a control. */
+h1:focus-visible {
+  outline: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 var(--space-2);
+  min-height: var(--hit-min);
+  cursor: pointer;
+  font-weight: var(--weight-strong);
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 var(--stroke-emphasis) var(--stroke-emphasis) 0;
+  transform: rotate(-45deg);
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Night safety net: whatever a browser or an image paints, only its red channel reaches the eye.
+ * Components still use red tokens; this catches images and browser-drawn parts.
+ */
+[data-theme="night"]::after,
+[data-theme="night"] dialog::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  background: var(--color-night-filter);
+  mix-blend-mode: multiply;
+}
+
+/* A dialog is its own blend group: covering more than its box would paint solid red. */
+[data-theme="night"] dialog::after {
+  position: absolute;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+
+  [data-theme="night"]::after,
+  [data-theme="night"] dialog::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

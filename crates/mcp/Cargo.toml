@@ -1,0 +1,44 @@
+[package]
+name = "ferrosky-mcp"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-proto = { workspace = true }
+rmcp = { workspace = true, features = ["server", "elicitation", "transport-io", "transport-streamable-http-server"] }
+base64 = { workspace = true }
+bytes = { workspace = true }
+futures = { workspace = true }
+http = "1"
+http-body = "1"
+http-body-util = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tower = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+ferrosky-api = { workspace = true, features = ["mcp"] }
+ferrosky-app = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-sequencer = { workspace = true }
+anyhow = { workspace = true }
+# Client side of the protocol, to act as an agent in the tests.
+rmcp = { workspace = true, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
+reqwest = { workspace = true, features = ["json"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+jsonschema = { version = "0.67", default-features = false }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+uuid = { workspace = true }
+jiff = { workspace = true }
+axum = { workspace = true }
+http-body-util = { workspace = true }

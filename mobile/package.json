@@ -1,0 +1,23 @@
+{
+  "name": "ferrosky-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "web": "npm --prefix ../web run build -- --mode app --outDir ../mobile/www --emptyOutDir",
+    "sync": "npm run web && cap sync"
+  },
+  "dependencies": {
+    "@acovanconis/capacitor-mdns": "github:acocalypso/capacitor-mdns#92025ec92439109d0d87d39fd79b0ada43a5c40f",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

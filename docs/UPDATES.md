@@ -1,0 +1,117 @@
+# Updates
+
+Ferrosky looks for a new version once a day and shows a quiet note on Tonight. Nothing is downloaded or
+installed before a person confirms it. The page is under **Settings > Updates** in the desktop app and
+under **System > Updates** in the web interface; on the command line it is `ferrosky update`.
+
+The look reads one file from the release page. It sends nothing about the user or the equipment. The
+switch on the same page turns it off.
+
+**Until the first public release** no Ferrosky has a release key, so updates are off everywhere and
+the page says so. See [Publishing a release](#publishing-a-release).
+
+## Who installs it
+
+| Installation | The update is installed by | What happens |
+|---|---|---|
+| Debian, Ubuntu, Raspberry Pi OS, Arch, CachyOS, with the service | the daemon, from any app | `ferrosky-update.service` downloads, checks and installs the packages and restarts the daemon |
+| The same packages without the service | the desktop app | The system asks for the password, then `ferrosky update` runs |
+| Windows | the desktop app on that computer | Ferrosky closes, Windows asks for permission, Ferrosky opens again |
+| AppImage | the desktop app | The file is replaced; the old one stays beside it as `.previous` |
+| macOS | the desktop app | The disk image opens; drag Ferrosky into the Applications folder |
+| Unpacked by hand or built from source | nobody | The page links to the download |
+
+`ferrosky update` works in every installation but AppImage; on Linux it needs `sudo`. `--check` only
+says whether there is a new version, `--yes` does not ask.
+
+An update waits while an exposure, guiding, a sequence or another job runs. The page says why.
+
+## If something goes wrong
+
+- A download that stops can be started again. Nothing was changed.
+- A file that does not match the signed release is deleted. Nothing is installed.
+- Linux service: before the installation the settings and profiles are saved, and the packages of the
+  installed version are kept. If the new daemon does not start and keep running for ten seconds, the
+  old packages and settings come back by themselves. The page says so afterwards.
+- Images, sky surveys, star catalogues, solver data, plugins and logs are not part of the saved
+  settings, because an update never changes them.
+
+## Rights on Linux
+
+The daemon has no right to install anything. After the confirmation it writes the wanted version to
+`/run/ferrosky/update-request`. `ferrosky-update.path` notices that file and starts
+`ferrosky-update.service`, which runs as root. It does not trust the daemon: it reads the release
+itself, checks the signature with the key inside the program, accepts only a newer version, and
+installs only files whose SHA-256 the signed release names.
+
+To forbid updates from the apps on a computer:
+
+```sh
+sudo systemctl mask --now ferrosky-update.path
+```
+
+`sudo ferrosky update` still works then.
+
+## The release feed
+
+A release on GitHub contains the packages, `ferrosky-release.json` and its signature
+`ferrosky-release.json.minisig`. Ferrosky reads
+`<releases>/latest/download/ferrosky-release.json`, and `<releases>/download/v<version>/...` for a
+certain version.
+
+```json
+{
+  "schemaVersion": 1,
+  "version": "0.3.0",
+  "published": "2027-01-02T03:04:05Z",
+  "changes": [{ "version": "0.3.0", "notes": "### Added\n\n- ..." }],
+  "packages": [
+    {
+      "component": "ferrosky",
+      "os": "linux",
+      "arch": "x86_64",
+      "format": "deb",
+      "name": "ferrosky_0.3.0_amd64.deb",
+      "url": "https://github.com/acocalypso/ferrosky/releases/download/v0.3.0/ferrosky_0.3.0_amd64.deb",
+      "size": 31457280,
+      "sha256": "..."
+    }
+  ]
+}
+```
+
+`component` is `ferrosky-gui` for the separate desktop package on Linux; both are always updated
+together. `format` is `deb`, `pacman`, `appimage`, `msi` or `dmg`. A stable version never moves to a
+preview such as `0.4.0-beta.1`.
+
+## Publishing a release
+
+1. Give the changes under **Unreleased** in `CHANGELOG.md` the heading `## [<version>] - <date>`, with the
+   version from `Cargo.toml`.
+2. Start the workflow **Release** on GitHub by hand. It builds all packages, writes the feed with
+   `cargo xtask release-feed`, signs it and creates a draft.
+3. Read the draft, try the packages and publish it. From then on every Ferrosky finds it.
+
+What the maintainer has to do once:
+
+- Create the key: `FERROSKY_PLUGIN_KEY_PASSWORD=... ferrosky plugin keygen ferrosky-release.key`. Keep it
+  and a copy offline. Whoever has it can install programs on every computer with Ferrosky.
+- Write the public key into `OFFICIAL_KEY` in `crates/app/src/updates/feed.rs`. A program without it
+  never updates itself, so this comes before the first public release.
+- Put the key and its password into the secrets `FERROSKY_RELEASE_KEY` and
+  `FERROSKY_RELEASE_KEY_PASSWORD` of the environment `release`, allow that environment only for the
+  owner, and set the variable `FERROSKY_PACKAGE_EMAIL` to the address for the Debian packages.
+
+## Another source, for tests
+
+A release server on the same computer may use plain HTTP; every other one needs HTTPS. The key is
+always needed.
+
+| Program | Setting |
+|---|---|
+| Daemon | `[updates]` in `ferroskyd.toml` with `url` and `key` |
+| Desktop app and `ferrosky update` | `FERROSKY_RELEASES` and `FERROSKY_RELEASES_KEY` in the environment |
+| `ferrosky-update.service` | the same two variables in a drop-in (`systemctl edit ferrosky-update.service`) |
+
+`packaging/test/run.sh` uses this to update real containers from one version to the next, with a
+changed file, an interrupted download, a running exposure and a version that does not start.

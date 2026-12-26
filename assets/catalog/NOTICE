@@ -1,0 +1,12 @@
+Ferrosky offline object catalogue
+
+OpenNGC by Mattia Verga and contributors
+https://github.com/mattiaverga/OpenNGC
+Includes the Messier completion from Celestia Atlas, with Messier 40 from SIMBAD, CDS Strasbourg.
+
+HYG Database by David Nash (Astronomy Nexus)
+https://github.com/astronexus/HYG-Database
+
+Celestia Atlas normalized and selected the data. Ferrosky indexes these records
+as separate binary data packs. See the accompanying manifests for input hashes,
+versions and changes. Both packs retain CC BY-SA 4.0.

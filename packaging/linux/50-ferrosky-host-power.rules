@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+polkit.addRule(function (action, subject) {
+    if (subject.user === "ferrosky" &&
+        (action.id === "org.freedesktop.login1.power-off" ||
+         action.id === "org.freedesktop.login1.reboot")) {
+        return polkit.Result.YES;
+    }
+});

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.fits binary
+*.fit binary
+assets/vendor/scalar/standalone.js -text -diff
+*.ttf binary
+*.fskpack binary

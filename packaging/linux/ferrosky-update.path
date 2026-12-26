@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# The daemon has no rights to install packages. After the user has confirmed an update it writes
+# this file, and the service below does the work. To forbid updates from the apps:
+#   systemctl mask --now ferrosky-update.path
+[Unit]
+Description=Request for a Ferrosky update
+
+[Path]
+PathExists=/run/ferrosky/update-request
+
+[Install]
+WantedBy=paths.target

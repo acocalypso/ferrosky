@@ -1,0 +1,24 @@
+[package]
+name = "ferrosky-proto"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = true
+repository = "https://github.com/acocalypso/ferrosky"
+description = "Types of the Ferrosky REST and WebSocket API"
+readme = "README.md"
+keywords = ["astronomy", "astrophotography", "ferrosky"]
+categories = ["science", "api-bindings"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+hex = { workspace = true }
+sha2 = "0.11"
+jiff = { workspace = true }

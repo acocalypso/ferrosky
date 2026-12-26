@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# Downloads the release itself, checks its signature with the key in the program and installs it.
+# The request only names the version that the user confirmed.
+[Unit]
+Description=Ferrosky update
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ferrosky update service
+StateDirectory=ferrosky-update
+CacheDirectory=ferrosky-update
+TimeoutStartSec=2h

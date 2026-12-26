@@ -1,0 +1,17 @@
+{
+  "appId": "io.github.acocalypso.ferrosky",
+  "appName": "Ferrosky",
+  "webDir": "www",
+  "server": {
+    "hostname": "ferrosky-app.localhost",
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "backgroundColor": "#0b1119",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

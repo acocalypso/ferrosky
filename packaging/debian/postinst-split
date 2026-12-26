@@ -1,0 +1,55 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+set -e
+
+if [ "$1" = configure ]; then
+    if ! getent group ferrosky >/dev/null; then
+        addgroup --quiet --system ferrosky
+    fi
+    if ! getent passwd ferrosky >/dev/null; then
+        adduser --quiet --system --ingroup ferrosky --home /var/lib/ferrosky \
+            --no-create-home --shell /usr/sbin/nologin ferrosky
+    fi
+    # Serial ports and cameras. Add the groups that this system has.
+    for group in dialout plugdev video; do
+        if getent group "$group" >/dev/null; then
+            adduser --quiet ferrosky "$group"
+        fi
+    done
+
+    # The answers from the installation are the first values of the daemon. A later choice in an
+    # app or with `ferrosky setup` counts from then on, so an update never asks again.
+    . /usr/share/debconf/confmodule
+    db_get ferrosky/web
+    web=$RET
+    db_get ferrosky/mcp
+    mcp=$RET
+    db_stop
+    mkdir -p /etc/ferrosky
+    printf '# Written by the ferrosky package: dpkg-reconfigure ferrosky\n[setup]\nweb = %s\nmcp = %s\n' \
+        "$web" "$mcp" > /etc/ferrosky/setup.toml
+
+    # The GUI depends on this package. Preserve the administrator's existing enablement and
+    # restart every active instance when replacing its executable, including upgrades from M3.
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+        # The link in /usr/lib enables this unit. deb-systemd-invoke takes it for disabled and
+        # would not start it before the next boot. A masked unit stays off.
+        systemctl --system start ferrosky-update.path >/dev/null 2>&1 || true
+        for unit in $(systemctl --system list-units --state=active --plain --no-legend \
+            --no-pager 'ferroskyd@*.service' 2>/dev/null | awk '{ print $1 }'); do
+            deb-systemd-invoke restart "$unit" >/dev/null || true
+        done
+    fi
+
+    # `dpkg-reconfigure` changes a running daemon as well.
+    if [ -n "${DEBCONF_RECONFIGURE-}" ] && [ -x /usr/bin/ferrosky ]; then
+        switch() { if [ "$1" = true ]; then echo on; else echo off; fi; }
+        /usr/bin/ferrosky setup --web "$(switch "$web")" --mcp "$(switch "$mcp")" || true
+    elif [ -z "${2-}" ]; then
+        echo 'Ferrosky is installed. Next step, which also shows how to sign in a phone:'
+        echo '  sudo ferrosky setup'
+    fi
+fi

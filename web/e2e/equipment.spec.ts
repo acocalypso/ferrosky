@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { startDaemon, type Daemon } from "./daemon";
+import { settled } from "./settled";
+
+const SIZES = [
+  { width: 360, height: 640 },
+  { width: 640, height: 360 },
+  { width: 1280, height: 800 },
+];
+const SHOTS = process.env.SHOTS;
+
+async function shot(page: Page, name: string, fullPage = true) {
+  const size = page.viewportSize();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${size?.width}x${size?.height}.png`, fullPage });
+}
+
+async function seriousViolations(page: Page) {
+  await settled(page);
+  const result = await new AxeBuilder({ page }).analyze();
+  return result.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+}
+
+const overflow = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("html, main, .card, .slot")]
+      .filter((e) => e.scrollWidth > e.clientWidth + 1)
+      .map((e) => `${e.tagName}.${e.className}`),
+  );
+
+const slot = (page: Page, kind: string) => page.locator(`li[data-kind="${kind}"]`);
+const card = (page: Page, kind: string) => page.locator(`#equipment-card-${kind}`);
+
+/** The `mount.jog` rates the page sends. */
+function jogFrames(page: Page): number[] {
+  const rates: number[] = [];
+  page.on("websocket", (socket) =>
+    socket.on("framesent", ({ payload }) => {
+      const frame = JSON.parse(String(payload)) as { op: string; rateDegS?: number };
+      if (frame.op === "mount.jog") rates.push(frame.rateDegS ?? -1);
+    }),
+  );
+  return rates;
+}
+
+test.describe("equipment", () => {
+  test.describe.configure({ mode: "serial" });
+  let daemon: Daemon;
+  test.beforeAll(async () => (daemon = await startDaemon()));
+  test.afterAll(async () => daemon?.stop());
+
+  async function open(page: Page) {
+    await page.goto(`${daemon.url}/#/equipment`);
+    await expect(slot(page, "mount")).toBeVisible();
+  }
+
+  test("connect all reports the failed device and connects the rest", async ({ page }) => {
+    const { id } = await daemon.api<{ id: string }>("GET", "/profiles/active");
+    const set = (deviceId: string) =>
+      fetch(`${daemon.url}/api/v1/profiles/${id}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/merge-patch+json" },
+        body: JSON.stringify({ devices: { focuser: { deviceId } } }),
+      });
+    await set("sim:nothing");
+    await page.setViewportSize(SIZES[0]!);
+    await open(page);
+    await shot(page, "start");
+    await page.getByRole("button", { name: "Connect all", exact: true }).click();
+    await expect(page.getByText("10 of 11 devices connected.")).toBeVisible({ timeout: 30_000 });
+    await expect(slot(page, "focuser").getByRole("alert")).toBeVisible();
+    await expect(slot(page, "weather")).toContainText("Simulator Weather");
+    await expect(card(page, "mount")).toBeVisible();
+    await shot(page, "failed");
+
+    // Choose the right focuser: the list is searched and the choice saved in the profile.
+    await slot(page, "focuser").getByRole("button", { name: "Choose device: Focuser" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Simulator Focuser/ }).click();
+    await expect(card(page, "focuser")).toBeVisible();
+    const profile = await daemon.api<{ settings: { devices: { focuser: { deviceId: string } } } }>("GET", "/profiles/active");
+    expect(profile.settings.devices.focuser.deviceId).toBe("sim:focuser");
+    await expect(slot(page, "focuser").getByRole("button", { name: "Choose device: Focuser" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Equipment profile" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("a slot without a device waits behind a button", async ({ page }) => {
+    await open(page);
+    await expect(slot(page, "guider")).toHaveCount(0);
+    const more = page.getByRole("button", { name: "Add another device (1 free)" });
+    await more.click();
+    await expect(slot(page, "guider")).toContainText("No device");
+    await page.getByRole("button", { name: "Hide unused devices" }).click();
+    await expect(slot(page, "guider")).toHaveCount(0);
+    // Nothing connected as guider: the status bar does not mention one, the safety monitor it does.
+    await expect(page.locator("header.bar")).toContainText("Safe");
+    await expect(page.locator("header.bar")).not.toContainText(/guider/i);
+  });
+
+  test("focuser moves, camera cooling survives a reload", async ({ page }) => {
+    await open(page);
+    const focuser = card(page, "focuser");
+    const before = await daemon.api<{ status: { position: number } }>("GET", "/devices/focuser");
+    await focuser.getByRole("button", { name: "Move 50 steps out" }).click();
+    await expect(focuser).toContainText(String(before.status.position + 50), { timeout: 20_000 });
+
+    const camera = card(page, "camera");
+    await camera.getByRole("button", { name: "Cool to target" }).click();
+    await expect(camera.getByText(/Temperature ramp to/)).toBeVisible();
+    await page.reload();
+    await expect(camera.getByText(/Temperature ramp to/)).toBeVisible();
+    await camera.getByRole("button", { name: "Cancel ramp" }).click();
+    await expect(camera.getByText(/Temperature ramp to/)).toBeHidden();
+
+    await camera.getByText("Camera settings").click();
+    await camera.getByRole("textbox", { name: "Gain" }).fill("120");
+    await camera.getByRole("textbox", { name: "Gain" }).press("Enter");
+    await expect
+      .poll(async () => (await daemon.api<{ status: { gain: number } }>("GET", "/devices/camera")).status.gain)
+      .toBe(120);
+  });
+
+  test("holding a direction repeats and releasing sends one stop", async ({ page }) => {
+    const rates = jogFrames(page);
+    await page.setViewportSize(SIZES[0]!);
+    await open(page);
+    const north = card(page, "mount").getByRole("button", { name: "Move north while held" });
+    await north.scrollIntoViewIfNeeded();
+    await north.hover();
+    await page.mouse.down();
+    await expect.poll(() => rates.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+    await expect(north).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.up();
+    await expect.poll(() => rates.at(-1)).toBe(0);
+    const count = rates.length;
+    // Longer than the repeat interval: nothing may follow the stop.
+    await page.waitForTimeout(1200);
+    expect(rates.length).toBe(count);
+    expect(rates.filter((r) => r === 0)).toHaveLength(1);
+  });
+
+  test("park asks, a parked mount refuses to move, unpark works", async ({ page }) => {
+    await open(page);
+    const mount = card(page, "mount");
+    await mount.getByRole("button", { name: "Park", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Park", exact: true }).click();
+    await expect(mount.getByText("Parked", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(mount.getByRole("button", { name: "Move north while held" })).toHaveAttribute("aria-disabled", "true");
+    await expect(mount.getByText("The mount is parked. Unpark it first.")).toBeVisible();
+    await mount.getByRole("button", { name: "Unpark" }).click();
+    await expect(mount.getByRole("button", { name: "Park", exact: true })).toBeVisible();
+  });
+
+  for (const size of SIZES) {
+    for (const theme of ["dark", "night"]) {
+      for (const lang of ["en", "de"]) {
+        test(`${size.width}x${size.height} ${theme} ${lang}: axe and no overflow`, async ({ page }) => {
+          await page.setViewportSize(size);
+          await page.addInitScript(
+            ([t, l]) => {
+              localStorage.setItem("ferrosky.theme", t!);
+              localStorage.setItem("ferrosky.locale", l!);
+            },
+            [theme, lang],
+          );
+          await open(page);
+          await expect(card(page, "weather")).toBeVisible();
+          await expect(card(page, "filterWheel").getByRole("button").first()).toBeVisible();
+          await shot(page, `${theme}-${lang}`);
+          await shot(page, `view-${theme}-${lang}`, false);
+          expect(await overflow(page)).toEqual([]);
+          expect(await seriousViolations(page)).toEqual([]);
+          // The page scrolls inside the shell: a tall window shows every card.
+          await page.setViewportSize({ width: size.width, height: 3600 });
+          expect(await overflow(page)).toEqual([]);
+          await shot(page, `tall-${theme}-${lang}-h${size.height}`);
+        });
+      }
+    }
+  }
+
+  test("disconnect all, then the slots say so", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Disconnect all" }).click();
+    await expect(slot(page, "mount").getByRole("button", { name: "Connect Mount" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".card-slot")).toHaveCount(0);
+  });
+});

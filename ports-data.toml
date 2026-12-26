@@ -1,0 +1,142 @@
+# Copied data files (golden JSON, CSV guide logs, oracle data) and excluded source tests, listed in
+# PORTS.md by `cargo xtask ports`. Values are plain quoted strings (no escapes).
+#
+# One table per copied file:
+#
+# [[data]]
+# target = "crates/guide-engine/tests/data/phd2-golden.json"
+# source = "pins@<commit>:NINA.GuideEngine.Test/Golden/phd2-golden.json"
+# license = "MPL-2.0"
+
+[[data]]
+target = "tools/phd2-parity/build.sh"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine/tools/phd2-parity/build.sh"
+license = "MPL-2.0"
+
+[[data]]
+target = "tools/phd2-parity/README.md"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine/tools/phd2-parity/README.md"
+license = "MPL-2.0"
+
+[[data]]
+target = "tools/phd2-parity/src/main.cpp"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine/tools/phd2-parity/src/main.cpp"
+license = "MPL-2.0"
+
+[[data]]
+target = "tools/phd2-parity/stub/phd.h"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine/tools/phd2-parity/stub/phd.h"
+license = "MPL-2.0"
+#
+# One table per source test (file, folder pattern or File.TestName) that is not ported, with the
+# reason and the milestone that ports it:
+#
+# [[exclusion]]
+# source_test = "pins@<commit>:NINA.GuideEngine.Test/Coach/*"
+# reason = "Guiding Coach"
+# milestone = "M7"
+
+[[data]]
+target = "crates/guide-engine/tests/data/phd2-golden.json"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Golden/phd2-golden.json"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/dec-drift-night-2026-09-26.csv"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/dec-drift-night-2026-09-26.csv"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/dec-drift-south-2026-09-25.csv"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/dec-drift-south-2026-09-25.csv"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/night-2026-09-27.csv"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/night-2026-09-27.csv"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/periodic-error-night-2026-09-26-late.csv"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/periodic-error-night-2026-09-26-late.csv"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/periodic-error-night-2026-09-26.csv"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/periodic-error-night-2026-09-26.csv"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/README.md"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/README.md"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17R/2026-08-11.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17R/2026-08-11.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17R/2026-08-12.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17R/2026-08-12.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17R/2026-08-22.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17R/2026-08-22.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17R/2026-09-05.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17R/2026-09-05.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17R/2026-09-11.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17R/2026-09-11.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17R/2026-10-05.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17R/2026-10-05.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17S/2026-09-05.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17S/2026-09-05.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi17S/2026-09-11.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi17S/2026-09-11.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi20S-1/2026-09-05.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi20S-1/2026-09-05.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi20S-1/2026-09-11.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi20S-1/2026-09-11.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi20S-2/2026-09-05.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi20S-2/2026-09-05.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi20S-2/2026-09-11.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi20S-2/2026-09-11.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/guide-engine/tests/data/umi/UMi20S-2/2026-09-14.csv.gz"
+source = "pins@52bd641adc85d55421014d7cd41e164380dfbbe6:NINA.GuideEngine.Test/Data/umi/UMi20S-2/2026-09-14.csv.gz"
+license = "MPL-2.0"
+
+[[data]]
+target = "crates/polar/tests/data/continuous_polar_error_estimator_oracle_sweep.json"
+source = "nina.plugin.polaralignment@e5afbf54d2701f2c0d5cea597d330c911ef92c2a:NINA.Plugins.PolarAlignment.Test/OracleFixtures/continuous_polar_error_estimator_oracle_sweep.json"
+license = "MPL-2.0"

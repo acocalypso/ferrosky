@@ -1,0 +1,155 @@
+name: CI
+
+# Started by hand only (owner decision, 2026-12-20): Actions > CI > Run workflow,
+# or `gh workflow run CI --ref <branch>`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  test:
+    name: Test on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - windows-2025
+          - macos-15
+          - macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - name: Install cargo-deny
+        if: matrix.runner == 'ubuntu-24.04'
+        run: cargo install cargo-deny --locked
+      - name: Build daemon for integration tests
+        run: cargo build --locked -p ferroskyd
+      - name: Format, lint, test and check licensing
+        run: cargo xtask ci
+        env:
+          FERROSKYD_BIN: ${{ github.workspace }}/target/debug/ferroskyd${{ runner.os == 'Windows' && '.exe' || '' }}
+
+  cross:
+    name: Cross-build Linux aarch64
+    runs-on: ubuntu-24.04
+    env:
+      CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add aarch64-unknown-linux-gnu
+      - name: Install the cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+      - run: cargo build --locked -p ferroskyd --target aarch64-unknown-linux-gnu
+
+  api:
+    name: API documentation and TypeScript
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - run: cargo xtask docs
+      - name: Select the v1 compatibility baseline
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline=docs/api-snapshots/v1.json
+          mkdir -p target/api-check
+          if [ -n "$PR_BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+            if git cat-file -e "$PR_BASE_SHA:$baseline"; then
+              git show "$PR_BASE_SHA:$baseline" > target/api-check/base.json
+              exit 0
+            fi
+          fi
+          cp "$baseline" target/api-check/base.json
+      - name: Refuse breaking changes of API v1
+        run: |
+          docker run --rm -v "$PWD:/w:ro" \
+            tufin/oasdiff@sha256:3ce818ff5adf0dd4eee27260360a058f49b2815683beadb94900cfca0f40072e \
+            breaking /w/target/api-check/base.json /w/target/api-docs/openapi.json \
+            --severity-levels /w/docs/api-snapshots/severity-levels.txt --fail-on WARN
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ferrosky-api-docs
+          path: target/api-docs/
+          if-no-files-found: error
+      - name: Type-check the example against the generated contract
+        working-directory: examples/ts-client
+        run: |
+          npm ci
+          npm run generate -- ../../target/api-docs/openapi.json
+          npm run typecheck
+
+  alpaca-omnisim:
+    name: Alpaca OmniSim v0.4.0
+    runs-on: ubuntu-24.04
+    container:
+      image: ubuntu:24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build and simulator prerequisites
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y build-essential ca-certificates curl git libicu74 libssl3t64 xz-utils
+      - uses: actions/checkout@v7
+      - name: Install the pinned Rust toolchain and build the daemon
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/cargo" build --locked -p ferroskyd
+      - name: Run shared acceptance against the official Alpaca simulator
+        env:
+          FERROSKY_OMNISIM_URL: http://127.0.0.1:32323
+          FERROSKYD_BIN: ${{ github.workspace }}/target/debug/ferroskyd
+        run: |
+          work="$(mktemp -d)"
+          asset=ascom.alpaca.simulators.linux-x64.tar.xz
+          curl -fsSL --retry 3 \
+            "https://github.com/ASCOMInitiative/ASCOM.Alpaca.Simulators/releases/download/v0.4.0/$asset" \
+            -o "$work/$asset"
+          echo "c004a13c869473f4e2f110a231c2bcadbaa43ccabc324deb47bb7f2e79a5d6a6  $work/$asset" | sha256sum --check
+          tar -xJf "$work/$asset" -C "$work"
+          app="$work/ascom.alpaca.simulators.linux-x64"
+          (
+            cd "$app"
+            export XDG_DATA_HOME="$work/data"
+            exec ./ascom.alpaca.simulators --urls="$FERROSKY_OMNISIM_URL"
+          ) >"$work/omnisim.log" 2>&1 &
+          simulator=$!
+          trap 'kill "$simulator" 2>/dev/null || true; wait "$simulator" || true; cat "$work/omnisim.log"' EXIT
+          inventory="$FERROSKY_OMNISIM_URL/management/v1/configureddevices"
+          for attempt in {1..40}; do
+            if curl --fail --silent "$inventory" > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent --show-error "$inventory" > /dev/null
+          cargo test --locked -p ferrosky-dev-alpaca --test omnisim_observatory -- --ignored
+          cargo test --locked -p ferrosky-e2e --test api_e2e_ascom -- --ignored
+
+  benchmarks:
+    name: Quick benchmarks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo xtask bench-record --quick

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# systemd template unit: one service per named instance.
+#   systemctl enable --now ferroskyd@default
+#   systemctl enable --now ferroskyd@rig2
+[Unit]
+Description=Ferrosky astrophotography daemon (instance %i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+# systemd leaves the owner of a configuration directory that exists already, for example one that a
+# package made for setup.toml. The daemon keeps its settings there.
+ExecStartPre=+/bin/chown ferrosky:ferrosky /etc/ferrosky
+ExecStart=/usr/bin/ferroskyd --instance %i --service
+User=ferrosky
+Group=ferrosky
+# The package adds the user to the groups for serial ports and cameras. Their names differ between
+# distributions, and systemd does not start a unit that names a group the system lacks.
+Restart=on-failure
+RestartSec=2
+WatchdogSec=30
+TimeoutStopSec=120
+KillMode=mixed
+# Exit code 75 = instance already running; do not restart-loop on it.
+RestartPreventExitStatus=75
+RestartForceExitStatus=76
+RuntimeDirectory=ferrosky
+RuntimeDirectoryPreserve=yes
+StateDirectory=ferrosky
+LogsDirectory=ferrosky
+ConfigurationDirectory=ferrosky
+# Hardening. Devices stay reachable: USB, serial and hotplug (udev netlink) need /dev and
+# AF_NETLINK, so neither PrivateDevices= nor DevicePolicy= is set.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/ferrosky /var/lib/ferrosky /var/log/ferrosky /run/ferrosky
+# Image directories on external drives. For any other `images_dir`, add a drop-in with
+# `systemctl edit ferroskyd@<instance>` containing `[Service]` and `ReadWritePaths=<dir>`.
+ReadWritePaths=-/media -/mnt -/srv
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

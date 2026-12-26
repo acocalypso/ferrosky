@@ -1,0 +1,42 @@
+[package]
+name = "ferrosky-platesolve"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["skyshot"]
+# Native Skyshot blind solver (Apache-2.0 code). Its index data is never bundled: the daemon
+# installs it on explicit request. Disable for builds that only use external solvers.
+skyshot = ["dep:skyshot"]
+
+[dependencies]
+bytes = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-imageio = { workspace = true }
+flate2 = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+hex = { workspace = true }
+sha2 = "0.11"
+skyshot = { package = "skyshot-solver", git = "https://github.com/ashtree74/skyshot-solver", rev = "76f01812fe0fc0fcdcbeba1ab89b339b19e1bc9e", optional = true }
+tar = { version = "0.4.46", default-features = false }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["process", "io-util"] }
+tokio-util = { workspace = true, features = ["io"] }
+uuid = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
+[[test]]
+name = "process_cancel"
+harness = false

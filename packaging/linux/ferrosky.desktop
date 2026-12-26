@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+[Desktop Entry]
+Type=Application
+Name=Ferrosky
+Comment=Operate an astrophotography rig
+Exec=ferrosky-gui
+Icon=ferrosky
+Terminal=false
+Categories=Science;Astronomy;

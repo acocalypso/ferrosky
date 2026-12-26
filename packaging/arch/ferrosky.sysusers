@@ -1,0 +1,4 @@
+# The user of the ferroskyd@ services. On Arch, serial ports belong to `uucp`.
+u ferrosky - "Ferrosky daemon" /var/lib/ferrosky
+m ferrosky uucp
+m ferrosky video

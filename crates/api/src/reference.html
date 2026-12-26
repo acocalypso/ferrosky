@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ferrosky API Reference</title>
+  <link rel="icon" href="./docs-assets/favicon.ico">
+</head>
+<body>
+  <div id="app"></div>
+  <script id="openapi-document" type="application/json">$spec</script>
+  <script src="./docs-assets/scalar.js"></script>
+  <script>
+    Scalar.createApiReference('#app', {
+      content: JSON.parse(document.getElementById('openapi-document').textContent),
+      agent: { disabled: true },
+      showDeveloperTools: 'never',
+      withDefaultFonts: false,
+      telemetry: false
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+[package]
+name = "ferrosky-example-plugin-hello"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "plugin-hello"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-plugin = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+ferrosky-plugin-meta = { workspace = true }

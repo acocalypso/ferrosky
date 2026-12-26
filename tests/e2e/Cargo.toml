@@ -1,0 +1,91 @@
+[package]
+name = "ferrosky-e2e"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "api_e2e_sim_capture"
+path = "api_e2e_sim_capture.rs"
+
+[[test]]
+name = "api_e2e_ascom"
+path = "api_e2e_ascom.rs"
+
+[[test]]
+name = "api_e2e_indi"
+path = "api_e2e_indi.rs"
+
+[[test]]
+name = "client_coverage"
+path = "client_coverage.rs"
+
+[[test]]
+name = "coverage_checklist"
+path = "coverage_checklist.rs"
+
+[[test]]
+name = "client_flows"
+path = "client_flows.rs"
+
+[[test]]
+name = "m7_coach_and_incident"
+path = "m7_coach_and_incident.rs"
+
+[[test]]
+name = "m8_sequences"
+path = "m8_sequences.rs"
+
+[[test]]
+name = "m11_group"
+path = "m11_group.rs"
+
+[[test]]
+name = "m11_soak"
+path = "m11_soak.rs"
+
+[[test]]
+name = "s1_scheduler"
+path = "s1_scheduler.rs"
+
+[[test]]
+name = "m14_agent"
+path = "m14_agent.rs"
+
+[[test]]
+name = "p1_plugins"
+path = "p1_plugins.rs"
+
+[[test]]
+name = "sequence_resume"
+path = "sequence_resume.rs"
+
+[dev-dependencies]
+axum = { workspace = true }
+base64 = { workspace = true }
+rmcp = { workspace = true, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
+ferrosky-scheduler = { workspace = true }
+jiff = { workspace = true }
+ferrosky-client = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-plugin-meta = { workspace = true }
+flate2 = { workspace = true }
+minisign = { workspace = true }
+tar = { workspace = true }
+ferrosky-imageio = { workspace = true }
+ferrosky-proto = { workspace = true }
+ferrosky-sequencer = { workspace = true }
+ferrosky-testkit = { workspace = true }
+futures = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+reqwest = { workspace = true, features = ["json"] }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }

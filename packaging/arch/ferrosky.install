@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+post_install() {
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl start ferrosky-update.path
+    fi
+    echo 'Ferrosky is installed. Next step, which also shows how to sign in a phone:'
+    echo '  sudo ferrosky setup'
+}
+
+post_upgrade() {
+    # Run the new version in every instance that was running.
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl start ferrosky-update.path
+        systemctl try-restart 'ferroskyd@*.service'
+    fi
+}
+
+pre_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl stop ferrosky-update.path 'ferroskyd@*.service'
+    fi
+    local link unit
+    for link in /etc/systemd/system/*.wants/ferroskyd@*.service; do
+        if [ -L "$link" ]; then
+            unit=${link##*/}
+            systemctl disable "$unit" || true
+        fi
+    done
+}

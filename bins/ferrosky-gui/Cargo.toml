@@ -1,0 +1,59 @@
+[package]
+name = "ferrosky-gui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-core = { workspace = true }
+jiff = { workspace = true }
+ferrosky-atlas = { path = "../../crates/atlas", features = ["gpu"] }
+ferrosky-hips = { path = "../../crates/hips" }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "wayland", "x11"] }
+# charts (guide log viewer); egui_plot 0.39 matches egui 0.38
+egui_plot = "0.39"
+rfd = "0.18"
+qrcodegen = "1.8"
+zip.workspace = true
+tar = { version = "0.4.46", default-features = false }
+hex = { workspace = true }
+sha2 = "0.11"
+flate2 = "1"
+toml_edit = "0.25"
+bytemuck = { version = "1", features = ["derive"] }
+# eframe is built without default features, which also drops the wgpu backends;
+# this enables wgpu's default backends (DX12/Vulkan on Windows, Vulkan/GL on Linux, Metal on macOS).
+wgpu = "30"
+ferrosky-app = { workspace = true }
+ferrosky-autofocus = { workspace = true }
+ferrosky-client = { workspace = true }
+ferrosky-plugin-meta = { workspace = true }
+ferrosky-proto = { workspace = true }
+ferrosky-scheduler = { workspace = true }
+ferrosky-sequencer = { workspace = true }
+ferrosky-nina-import = { workspace = true }
+reqwest = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+semver = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+# localization (locales/<lang>/*.ftl, see docs/LOCALIZATION.md)
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+unic-langid = "0.9.6"
+
+[build-dependencies]
+fluent-syntax = "0.12"
+
+[dev-dependencies]
+ferrosky-profile = { workspace = true }
+ferrosky-testkit = { workspace = true }
+tempfile = { workspace = true }
+egui_kittest = { version = "0.38.1", features = ["wgpu", "snapshot"] }

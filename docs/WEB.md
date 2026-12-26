@@ -1,0 +1,137 @@
+# Ferrosky in a browser
+
+The web interface is optional. It runs in a browser on the same origin as
+the daemon. The desktop app and CLI work with web hosting disabled.
+
+## Quick start
+
+- **Installed with a desktop:** start Ferrosky, open **Settings > Phone and web**
+  and select **Turn web server on**, then **Open in browser**.
+- **Computer without a screen:** run `sudo ferrosky setup` and scan the QR code.
+- **From source:** see [Run a local build](#run-a-local-build).
+
+## Turn it on and off
+
+In the desktop app open **Settings > Phone and web** (Settings is at the bottom
+of the left rail) and select **Turn web server on**. The
+daemon remembers the choice. **Open in browser** opens the page and signs
+the browser in. **Turn web server off** stops the page at once and
+disconnects every device that came in through it.
+
+A daemon started by the desktop app listens on this computer only. Select
+**Let other devices on the network in** to open the port on the local
+network while the web server is on. Then scan the QR code with a phone:
+it opens the page and signs in one device. The code expires, and a new
+code replaces the old one. Windows can ask whether `ferroskyd` may be
+reached. Allow it for private networks only. This connection uses plain
+HTTP. Use it only in a network that you trust.
+
+A daemon whose own configuration already listens on the network keeps its
+listeners. There the switch only controls the web pages.
+
+The daemon looks for the client in `web` beside its executable, in
+`../share/ferrosky/web` and in `../Resources/web`. The installers contain
+it and ask whether to turn it on. On a computer without a screen,
+`sudo ferrosky setup` does the same and shows the QR code in the terminal.
+
+## Run a local build
+
+1. Use a matching daemon and client checkout. The client needs
+   `GET /api/v1/system/principal` to determine its permissions.
+2. With Node.js 26 (at least 22.22.2 or 24.15), run `npm ci` and `npm run build` in `web/`.
+3. A debug build of the daemon finds `web/dist` in its checkout. To try it
+   with simulated devices, start the daemon from the repository root:
+   `cargo run -p ferroskyd -- --sim --data-dir target/ferrosky-demo`.
+   In a second terminal switch the web server on, then open
+   <http://127.0.0.1:7420/>:
+   `cargo run -p ferrosky -- api call set-web-interface enabled=true --url http://127.0.0.1:7420`.
+4. For any
+   other daemon copy the contents of `web/dist/` into a dedicated `www` directory beside
+   the daemon configuration file. Keep the directory structure intact.
+5. In that case set `staticDir` in the existing API section of the daemon configuration.
+   If there is no such section, add it as shown below. Restart the daemon
+   between observing sessions.
+
+```toml
+[api]
+staticDir = "www"
+```
+
+Open [the local home page](http://127.0.0.1:7420/) when using the default
+local HTTP listener. For a remote connection use the configured daemon
+address, scheme and port. The daemon's address policy still applies.
+With `staticDir` the web server starts switched on. The switch in the
+desktop app overrides this.
+
+Only serve a trusted build. Anyone admitted by the address policy can read
+the static files. Keep tokens, configuration, logs and images outside
+that directory. See [static hosting](API.md) for the serving rules.
+
+## Pair and connect
+
+Trusted loopback can open directly. Otherwise use the desktop pairing
+dialog or run `ferrosky pair` on the daemon computer. Enter the pairing
+code in the browser and select **Pair**. The browser remembers its token
+for this daemon. Use TLS on a network and sign out on shared devices.
+Signing out attempts to revoke a paired token. If that fails, an
+administrator can revoke it under **System → Access**.
+
+The daemon grants read, control or admin access. A read-only session can
+monitor equipment. Equipment commands and STOP require control or admin.
+Use **More** on narrow screens to reach additional workspaces.
+
+## Observing console
+
+On a wide display, choose a workspace in the left rail. On a phone, use
+the bottom bar and **More**. The top strip links to the current activity,
+guiding and safety monitor. When the connection drops, dashed outlines
+identify last known values. Check the instance before sending commands.
+
+**Home** requests an automatically stretched preview of the latest frame
+at 800 pixels wide, falling back to the thumbnail if unavailable. The image
+heading opens **Capture**. The suggested action opens the relevant screen
+without starting an exposure or changing device connections. The other
+headings open the equipment, sequence and guiding controls.
+
+In **Capture**, select the exposure time directly or choose a preset.
+On a narrow screen, the shutter appears before the image. On a wide screen,
+the camera controls sit beside it. In **Sequence**, the brighter row with a
+side marker identifies the current step. Active parent containers keep
+their running indicators. In **Guiding**, compare the star with the RMS
+readout and the RA and Dec curves. The curves and the autofocus plot grow
+on larger displays.
+
+## First simulator session
+
+1. Use an isolated daemon started with `--sim`, with the web server on as in
+   [Run a local build](#run-a-local-build). Check the instance name.
+2. Connect the simulator camera in **Equipment**. Open **Capture** and
+   start a short light exposure. Review the result and image list.
+3. For live stacking, start a session in **Capture → Live stack** and
+   capture matching lights. If the stack keeps waiting, check the rejection
+   reasons. Registration needs enough visible stars. Save before stopping
+   because stopping discards the in-memory stack.
+4. Open **Sequence** to load and run a prepared sequence. Watch progress
+   and answer prompts. **System → Jobs** shows running and recent jobs.
+5. In **Sequence → Night plan**, **Load example plan** gives four well-known
+   targets for the coming night. Under **Saved plans** you can also save the
+   current projects under a name, load them again or delete them.
+
+## If a connection drops
+
+An offline screen cannot confirm what the equipment is doing. The daemon
+can continue a sequence while the browser is disconnected. Check the
+instance, current job and device states after reconnecting.
+
+**STOP** sends a stop request immediately. If no confirmation arrives
+within three seconds, another press is possible. The browser never resends
+the command automatically. A second press does not undo the first request.
+Check the result for failed steps. **System → Safety** separately offers
+the confirmed secure-observatory operation.
+
+## System
+
+Open **System** for daemon and disk information, safety, jobs, alerts,
+site and time, settings, files, notifications, access and plugins.
+Available actions depend on permissions and daemon capabilities. Under
+**System > Plugins** you find, install, update and remove plugins, like in the desktop app.

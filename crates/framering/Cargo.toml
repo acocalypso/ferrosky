@@ -1,0 +1,33 @@
+[package]
+name = "ferrosky-framering"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = true
+repository = "https://github.com/acocalypso/ferrosky"
+description = "Shared-memory ring that hands camera frames from the Ferrosky daemon to plugins"
+readme = "README.md"
+keywords = ["shared-memory", "ring-buffer", "ferrosky"]
+categories = ["memory-management", "science"]
+
+[lints]
+workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+memmap2 = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_Memory",
+] }
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "ring"
+harness = false

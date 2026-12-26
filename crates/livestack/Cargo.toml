@@ -1,0 +1,27 @@
+[package]
+name = "ferrosky-livestack"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Live stacking compute: star registration, calibration and incremental frame combination"
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-core = { workspace = true }
+ferrosky-image = { workspace = true }
+bytes = { workspace = true }
+rayon = { workspace = true }
+thiserror = { workspace = true }
+jiff = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+png = { workspace = true }
+
+[[bench]]
+name = "livestack"
+harness = false

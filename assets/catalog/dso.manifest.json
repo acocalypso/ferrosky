@@ -1,0 +1,14 @@
+{
+  "id": "dso",
+  "name": "OpenNGC deep-sky objects (with Messier completion)",
+  "license": "CC-BY-SA-4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "source": "dso-viewer-catalog",
+  "version": "v20260501",
+  "attribution": "OpenNGC by Mattia Verga and contributors (CC BY-SA 4.0); Messier 40 from SIMBAD, CDS Strasbourg",
+  "modifications": "Normalized by Celestia Atlas with Messier completion. Ferrosky added the surface brightness from the full OpenNGC records and indexed the result as a data pack.",
+  "sourceSha256": "2772e1e85499b678839adbaadf95c135040a9de35951cdc243f9b92b2aebfaf9",
+  "distribution": "bundled",
+  "localOnly": false,
+  "objectCount": 12579
+}

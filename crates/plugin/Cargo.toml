@@ -1,0 +1,34 @@
+[package]
+name = "ferrosky-plugin"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = true
+repository = "https://github.com/acocalypso/ferrosky"
+description = "Write plugins for the Ferrosky astrophotography suite"
+readme = "README.md"
+keywords = ["astronomy", "astrophotography", "plugin", "ferrosky"]
+categories = ["science", "api-bindings"]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+ferrosky-framering = { workspace = true }
+ferrosky-proto = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+tokio-util = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+axum = { workspace = true }
+axum-server = { version = "0.9", features = ["tls-rustls"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

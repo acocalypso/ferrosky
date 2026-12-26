@@ -1,0 +1,28 @@
+{
+  "name": "ferrosky-m1-example",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "openapi-typescript --default-non-nullable=false --empty-objects-unknown --output src/api.d.ts",
+    "typecheck": "tsc --noEmit",
+    "start": "tsc && node dist/m1.js",
+    "start:m2": "tsc && node dist/m2.js",
+    "start:polar": "tsc && node dist/polar.js",
+    "start:night": "tsc && node dist/night.js",
+    "start:areas": "tsc && node dist/areas.js"
+  },
+  "dependencies": {
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.0",
+    "@types/ws": "8.18.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

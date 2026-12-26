@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+//! The top bar: product name, the profile and where this window is connected, chips for what runs
+//! now, single stops while their action runs, the red light switch and STOP.
+
+use super::chips::{self, Chips};
+use super::{Action, Safety, Stop, margin, stop};
+use crate::i18n::tr;
+use crate::theme::components::{Button, Chip, Status};
+use crate::theme::{self, Theme};
+use crate::ui_preferences::Language;
+use eframe::egui::{self, RichText, TextStyle};
+
+const PANEL: &str = "ferrosky.top-bar";
+
+/// Stops with a button of their own while they run. Guiding and the sequence have theirs on their
+/// pages.
+const SINGLE: [Stop; 2] = [Stop::Mount, Stop::Exposure];
+
+/// What the top bar shows.
+pub(crate) struct TopBar<'a> {
+    /// Where this window is connected ("this computer", a host name).
+    pub(crate) place: &'a str,
+    /// Connection state in words, shown unless `status` is [`Status::Done`].
+    pub(crate) state: &'a str,
+    /// State of the connection.
+    pub(crate) status: Status,
+    /// Offer Retry.
+    pub(crate) retry: bool,
+    /// The last connection error, for the tooltip.
+    pub(crate) error: Option<&'a str>,
+    /// Current theme.
+    pub(crate) theme: Theme,
+    /// Loaded profile, omitted while reconnecting.
+    pub(crate) profile: Option<&'a str>,
+    /// Current language.
+    pub(crate) language: Language,
+    /// What runs now.
+    pub(crate) chips: &'a Chips,
+    /// What can be stopped now.
+    pub(crate) safety: &'a Safety,
+    /// A stop confirmation is open.
+    pub(crate) confirming: bool,
+    /// Load of the computer, when the user wants to see it.
+    pub(crate) load: Option<crate::host_load::Line>,
+}
+
+/// Draw the top bar panel (call first in the frame).
+pub(crate) fn show(root: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
+    let ctx = &root.ctx().clone();
+    let t = theme::tokens(ctx);
+    let frame = egui::Frame::new()
+        .fill(t.color.surface)
+        .stroke(egui::Stroke::new(t.shape.line, t.color.line_subtle))
+        .inner_margin(margin(
+            t.space.stack,
+            // A short window needs the height for the rail.
+            if super::rail::short_window(ctx, &t) {
+                t.space.inline / 2.0
+            } else {
+                t.space.inline
+            },
+        ));
+    egui::Panel::top(PANEL)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(frame)
+        .show(root, |ui| {
+            ui.horizontal(|ui| {
+                let action = left(ui, bar);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    right(ui, bar)
+                })
+                .inner
+                .or(action)
+            })
+            .inner
+        })
+        .inner
+}
+
+/// Height of the bar: dialogs stay below it, so STOP never covers them.
+pub(crate) fn inset(ctx: &egui::Context) -> f32 {
+    egui::containers::panel::PanelState::load(ctx, egui::Id::unique(PANEL)).map_or_else(
+        || theme::tokens(ctx).size.rail_row,
+        |panel| panel.outer_rect.height(),
+    )
+}
+
+fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
+    let language = bar.language;
+    let mut action = None;
+    ui.label(
+        RichText::new("Ferrosky")
+            .text_style(TextStyle::Name(theme::fonts::style::SECTION.into()))
+            .strong(),
+    );
+    let room = ui.ctx().content_rect().width() / 4.0;
+    let place = match bar.profile {
+        Some(profile) => format!("{profile}, {}", bar.place),
+        None => bar.place.to_owned(),
+    };
+    let hint = language.t("shell-click-switch-connection");
+    let connection = if bar.status == Status::Done {
+        ui.add(Button::quiet(place.as_str()).max_width(room))
+    } else {
+        let text = if bar.place.is_empty() {
+            bar.state.to_owned()
+        } else {
+            format!("{}, {}", bar.place, bar.state)
+        };
+        ui.add(
+            Chip::new(bar.status, &text)
+                .compact_label(bar.state)
+                .clickable(true)
+                .max_width(room),
+        )
+    };
+    let tooltip = match bar.error {
+        Some(error) => format!("{error}\n{hint}"),
+        None => format!("{place}\n{hint}"),
+    };
+    if connection.on_hover_text(tooltip).clicked() {
+        action = Some(Action::Connection);
+    }
+    if bar.retry
+        && ui
+            .add(Button::secondary(language.t("shell-retry")))
+            .clicked()
+    {
+        action = Some(Action::Retry);
+    }
+    action
+}
+
+/// Right to left: STOP, the red light, single stops, chips, the load of the computer.
+fn right(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
+    let language = bar.language;
+    let mut action = stop::button(ui, language, bar.confirming);
+    let night = bar.theme == Theme::Night;
+    let modifier = super::modifier(ui.ctx(), language);
+    let (label, name) = if night {
+        ("shell-leave-night", "shell-night-mode-on")
+    } else {
+        ("shell-night", "shell-night-mode-off")
+    };
+    if ui
+        .add(Button::secondary(language.t(label)).accessible_name(language.t(name)))
+        .on_hover_text(tr!(language, "shell-keys-night", modifier = modifier))
+        .clicked()
+    {
+        action = Some(Action::ToggleNight);
+    }
+    let t = theme::tokens(ui.ctx());
+    for stop in SINGLE {
+        let Some(detail) = bar.safety.active[stop.index()].as_deref() else {
+            continue;
+        };
+        // The area of the action has the same button, and STOP always fits.
+        if ui.available_width() < 2.0 * t.size.stop_width {
+            break;
+        }
+        let label = stop.label(language);
+        if ui
+            .add(Button::secondary(label).accessible_name(format!("{label}, {detail}")))
+            .on_hover_text(tr!(language, "shell-esc-asks-first", detail = detail))
+            .clicked()
+        {
+            action = Some(Action::Stop(stop));
+        }
+    }
+    let action = chips::show(ui, bar.chips, language).or(action);
+    if let Some(load) = &bar.load {
+        load.show(ui);
+    }
+    action
+}

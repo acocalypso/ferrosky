@@ -1,0 +1,36 @@
+[package]
+name = "ferrosky-guiding"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-core = { workspace = true }
+ferrosky-equipment = { workspace = true }
+ferrosky-guide-engine = { workspace = true }
+ferrosky-profile = { workspace = true }
+ferrosky-imageio = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["process", "io-util"] }
+tokio-util = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+jiff = { workspace = true }
+ferrosky-proto = { workspace = true }
+parking_lot = { workspace = true }
+# Masking the site coordinates in incident archives needs look-around (PINS IncidentArchive).
+fancy-regex = "0.22"
+
+[dev-dependencies]
+ferrosky-dev-sim = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+# Reads incident archives back in the tests.
+zip = { workspace = true }

@@ -1,0 +1,201 @@
+## shell
+
+shell-tonight = Tonight
+shell-rig = Rig
+shell-polar = Polar alignment
+shell-atlas = Atlas
+shell-focus = Focus
+shell-targets = Targets
+shell-capture = Capture
+shell-sequence = Sequence
+shell-calibration = Flats
+shell-settings = Settings
+shell-guide-log = Guide log
+shell-coach = Coach
+shell-incidents = Incidents
+shell-abort-exposure = Abort exposure
+shell-stop-mount = Stop mount
+shell-stop-sequence = Stop sequence
+shell-not-started = not started
+shell-running = running
+shell-done = done
+shell-needs-you = needs you
+shell-failed = failed
+shell-offline = offline
+shell-click-switch-connection = Click to switch the connection.
+shell-retry = Retry
+shell-help = Help
+shell-keyboard-shortcuts = Keyboard shortcuts
+shell-create-diagnostics-bundle = Create diagnostics bundle
+shell-check-updates = Check for updates
+shell-about-ferrosky = About Ferrosky
+shell-leave-night = Red light off
+shell-night = Red light
+shell-night-mode-on = Red light, on
+shell-night-mode-off = Red light, off
+shell-appearance = Appearance
+shell-day = Day
+shell-dark = Dark
+shell-red-night = Red night
+shell-control-size = Control size
+shell-automatic-large-at-night = Automatic (large at night)
+shell-standard = Standard
+shell-large = Large
+shell-mode = Mode
+shell-compact-rail = Show navigation icons only
+shell-simple = Simple
+shell-language = Language
+shell-run-setup-again = Run setup again
+shell-stop-all = Stop everything
+shell-esc-asks-first = { $detail }. Esc asks first.
+shell-stop = STOP
+shell-stop-hint = Stops the exposure, the mount, guiding and the sequence at once
+shell-stop-sent = Stop sent.
+shell-stop-nothing-ran = Stop sent. Nothing was running.
+shell-stop-not-connected = Not connected. Nothing can be stopped from here at the moment.
+shell-guiding-rms = Guiding { $rms }"
+shell-device-fault = { $device } has a fault
+shell-colours = Colours
+shell-abort-exposure-2 = Abort the exposure?
+shell-frame-in-progress-lost = The frame in progress is lost.
+shell-stop-mount-2 = Stop the mount?
+shell-mount-stops-where-it-now-slew-does-not = The mount stops where it is now. A slew does not reach its target.
+shell-stop-guiding = Stop guiding?
+shell-guiding-stops-exposures-that-running-may = Guiding stops. Exposures that are running may trail.
+shell-stop-sequence-2 = Stop the sequence?
+shell-sequence-stops-its-end-area-does-not-run = The sequence stops. Its end area does not run.
+shell-stop-everything = Stop everything?
+shell-keep-running = Keep running
+shell-this-runs = This runs: { $items }.
+shell-queued = Queued
+shell-running-2 = Running
+shell-succeeded = Succeeded
+shell-failed-2 = Failed
+shell-cancelled = Cancelled
+shell-jobs = Jobs
+shell-close = Close
+shell-not-connected = Not connected.
+shell-no-jobs = No jobs
+shell-open-phase-night = Open an area
+shell-open-settings = Open Settings
+shell-next-previous-tab = Next or previous tab
+shell-up-down-enter = Up, Down, Enter
+shell-move-in-rail-open-area = Move in the rail and open an area
+shell-close-top-layer-otherwise-ask-stop = Close the top layer, otherwise ask to stop the latest action
+shell-ask-stop-everything = Ask to stop everything
+shell-night-on-off = Red light on or off
+shell-brighter-dimmer-at-night = Brighter or dimmer at night
+shell-larger-smaller-interface = Larger or smaller interface
+shell-this-sheet = This sheet
+shell-guiding-info = Guiding info
+shell-guiding-alert = Guiding alert
+shell-critical-guiding-alert = Critical guiding alert
+shell-open-incidents =
+    { $alert }
+    Open incidents
+shell-dismiss = Dismiss
+
+## Daemon job kinds
+
+shell-job-camera-capture = Capturing
+shell-job-camera-cooling = Cooling camera
+shell-job-camera-warming = Warming camera
+shell-job-camera-configure = Configuring camera
+shell-job-mount-slew = Slewing
+shell-job-mount-park = Parking mount
+shell-job-mount-unpark = Unparking mount
+shell-job-mount-home = Homing mount
+shell-job-mount-jog = Moving mount
+shell-job-mount-flip = Meridian flip
+shell-job-guider-connect = Connecting guider
+shell-job-guider-guide = Starting guiding
+shell-job-guider-dither = Dithering
+shell-job-guider-settle = Settling
+shell-job-guider-stop = Stopping guiding
+shell-job-focuser-move = Moving focuser
+shell-job-rotator-move = Rotating
+shell-job-autofocus-run = Autofocus
+shell-job-platesolve-solve = Plate solving
+shell-job-device-connect = Connecting device
+shell-job-equipment-switch-profile = Switching profile
+shell-job-equipment-connect-all = Connecting equipment
+shell-job-equipment-disconnect-all = Disconnecting equipment
+shell-job-sequence-run = Running sequence
+shell-job-observatory-center = Centering target
+shell-job-camera-live-view = Live view
+shell-job-flats-run = Flat run
+shell-job-flat-device-acquire = Taking flats
+shell-job-polar-adjuster-calibrate = Polar adjuster calibrating
+shell-job-polar-adjuster-connect = Connecting polar adjuster
+shell-job-polar-adjuster-home = Polar adjuster going home
+shell-job-polar-adjuster-move = Polar adjuster moving
+shell-job-dome-shutter-open = Opening dome
+shell-job-dome-shutter-close = Closing dome
+shell-job-dome-follow = Dome following
+shell-job-dome-home = Homing dome
+shell-job-dome-synchronize = Synchronizing dome
+shell-job-indi-server = INDI server
+shell-job-device-disconnect = Disconnecting device
+shell-job-device-setup = Driver setup open
+shell-job-camera-reconnect = Reconnecting camera
+shell-job-mount-tracking = Changing tracking
+shell-job-filter-select = Changing filter
+shell-job-guider-darks = Guider dark library
+shell-job-polar-alignment = Polar alignment
+shell-job-observatory-center-rotate = Centering and rotating
+shell-job-observatory-solve-rotate = Solving and rotating
+shell-job-observatory-solve-sync = Solving and syncing
+shell-job-index-install = Installing star index
+shell-job-flat-device-light = Setting flat panel
+shell-job-switch-set = Setting switch
+shell-job-dome-slew = Turning dome
+shell-job-dome-park = Parking dome
+shell-open-area = Open { $area }
+shell-job-plugin-frames = Plugin uses the camera
+shell-job-plugin-install = Installing plugin
+shell-job-plugin-update = Updating plugin
+shell-job-plugin-rollback = Restoring earlier plugin version
+shell-job-plugin-remove = Removing plugin
+shell-job-update-install = Updating Ferrosky
+shell-job-other = Job { $kind }
+
+## Keyboard keys and shortcuts
+
+shell-key-ctrl = Ctrl
+shell-key-cmd = Cmd
+shell-keys-next-tab = { $modifier }+Tab
+shell-keys-tabs = { $modifier }+Tab, { $modifier }+Shift+Tab
+shell-keys-stop-all = Shift+Esc, { $modifier }+Shift+Esc
+shell-keys-night = { $modifier }+Shift+N
+shell-keys-brightness = { $modifier }+Shift+Up, { $modifier }+Shift+Down
+shell-keys-zoom = { $modifier }+Plus, { $modifier }+Minus
+shell-language-english = English
+shell-language-german = Deutsch
+
+shell-frames-not-finished = { $count ->
+    [one] One frame of this capture has not finished. Aborting stops the current exposure and skips the rest.
+   *[other] { $count } frames of this capture have not finished. Aborting stops the current exposure and skips the rest.
+}
+shell-prompts-waiting = { $count ->
+    [one] 1 prompt waiting
+   *[other] { $count } prompts waiting
+}
+shell-show-in-rig = Show in Rig
+
+# Load of the computer that runs Ferrosky
+shell-show-load = Show the load of the computer
+shell-load-hint = The computer that runs Ferrosky: processor, memory and free space for images.
+shell-load-cpu = CPU { $percent } %
+shell-load-memory = RAM { $used } of { $total }
+shell-load-disk = { $free } free
+shell-load-folder = Image folder: { $folder }
+shell-disk-low = { $free } left for images
+shell-disk-critical = Only { $free } left for images
+shell-room-title = Free space
+shell-room-free = { $free } of { $total } free
+shell-room-frames = Enough for about { $count } uncompressed images from the connected camera.
+shell-room-low = Space is running low. Delete old images or choose another folder.
+shell-room-critical = Space is almost used up. Delete old images or choose another folder before you take more images.
+shell-job-observatory-open = Opening the observatory
+shell-job-observatory-secure = Securing the observatory
+shell-job-observatory-stop = Stopping everything

@@ -1,0 +1,32 @@
+Template: ferrosky/web
+Type: boolean
+Default: false
+Description: Operate Ferrosky from a browser or phone in your network?
+ Ferrosky can show its controls as a web page. On a computer without a
+ screen this is the way to use it. Every other device has to be paired with
+ a code first.
+ .
+ You can change this at any time in the settings or with "ferrosky setup".
+Description-de.UTF-8: Ferrosky im Browser oder vom Handy im Netzwerk bedienen?
+ Ferrosky kann seine Bedienung als Webseite anzeigen. Auf einem Computer ohne
+ Bildschirm ist das der Weg, es zu benutzen. Jedes andere Gerät muss zuerst
+ mit einem Code angemeldet werden.
+ .
+ Das lässt sich jederzeit in den Einstellungen oder mit "ferrosky setup"
+ ändern.
+
+Template: ferrosky/mcp
+Type: boolean
+Default: false
+Description: Let AI programs connect (MCP)?
+ AI programs such as Claude can then answer questions about your equipment
+ and images. They can operate Ferrosky only with an access token from you.
+ .
+ You can change this at any time in the settings or with "ferrosky setup".
+Description-de.UTF-8: Dürfen KI-Programme sich verbinden (MCP)?
+ KI-Programme wie Claude können dann Fragen zu deiner Ausrüstung und deinen
+ Bildern beantworten. Steuern können sie Ferrosky nur mit einem
+ Zugangsschlüssel von dir.
+ .
+ Das lässt sich jederzeit in den Einstellungen oder mit "ferrosky setup"
+ ändern.

@@ -1,0 +1,2 @@
+msrv = "1.101.0"
+doc-valid-idents = ["PlaneWave", "PlateSolve2", "PlateSolve3", "..", "ASTAP", "LibRaw", "UInt16"]

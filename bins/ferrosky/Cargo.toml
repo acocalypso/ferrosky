@@ -1,0 +1,48 @@
+[package]
+name = "ferrosky"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+bytes = { workspace = true }
+clap = { workspace = true, features = ["env"] }
+clap_complete = "4"
+ferrosky-app = { workspace = true }
+ferrosky-client = { workspace = true }
+ferrosky-mcp = { workspace = true }
+ferrosky-plugin-meta = { workspace = true }
+ferrosky-proto = { workspace = true }
+fluent-bundle = "0.16"
+flate2 = { workspace = true }
+futures = { workspace = true }
+jiff = { workspace = true }
+minisign = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.11"
+sys-locale = "0.3"
+tar = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true }
+toml = { workspace = true }
+zip = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+directories = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+base64 = { workspace = true }
+
+[dev-dependencies]
+base64 = { workspace = true }
+ferrosky-api = { workspace = true }
+rmcp = { workspace = true, features = ["client", "transport-child-process"] }
+uuid = { workspace = true }

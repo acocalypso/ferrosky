@@ -1,0 +1,3632 @@
+---
+source: crates/api/tests/foundation.rs
+expression: doc
+---
+{
+  "asyncapi": "3.0.0",
+  "channels": {
+    "events": {
+      "address": "/",
+      "messages": {
+        "autofocus.fit": {
+          "$ref": "#/components/messages/autofocus.fit"
+        },
+        "autofocus.point": {
+          "$ref": "#/components/messages/autofocus.point"
+        },
+        "control.error": {
+          "$ref": "#/components/messages/control.error"
+        },
+        "control.gap": {
+          "$ref": "#/components/messages/control.gap"
+        },
+        "control.hello": {
+          "$ref": "#/components/messages/control.hello"
+        },
+        "control.mount.jog": {
+          "$ref": "#/components/messages/control.mount.jog"
+        },
+        "control.ping": {
+          "$ref": "#/components/messages/control.ping"
+        },
+        "control.pong": {
+          "$ref": "#/components/messages/control.pong"
+        },
+        "control.result": {
+          "$ref": "#/components/messages/control.result"
+        },
+        "control.subscribe": {
+          "$ref": "#/components/messages/control.subscribe"
+        },
+        "control.subscribed": {
+          "$ref": "#/components/messages/control.subscribed"
+        },
+        "control.unsubscribe": {
+          "$ref": "#/components/messages/control.unsubscribe"
+        },
+        "coord.hold": {
+          "$ref": "#/components/messages/coord.hold"
+        },
+        "coord.notification": {
+          "$ref": "#/components/messages/coord.notification"
+        },
+        "coord.peer": {
+          "$ref": "#/components/messages/coord.peer"
+        },
+        "coord.phase": {
+          "$ref": "#/components/messages/coord.phase"
+        },
+        "coord.request": {
+          "$ref": "#/components/messages/coord.request"
+        },
+        "device.availableChanged": {
+          "$ref": "#/components/messages/device.availableChanged"
+        },
+        "device.connected": {
+          "$ref": "#/components/messages/device.connected"
+        },
+        "device.disconnected": {
+          "$ref": "#/components/messages/device.disconnected"
+        },
+        "device.faulted": {
+          "$ref": "#/components/messages/device.faulted"
+        },
+        "device.state": {
+          "$ref": "#/components/messages/device.state"
+        },
+        "device.usbChanged": {
+          "$ref": "#/components/messages/device.usbChanged"
+        },
+        "dome.state": {
+          "$ref": "#/components/messages/dome.state"
+        },
+        "filterWheel.changed": {
+          "$ref": "#/components/messages/filterWheel.changed"
+        },
+        "flatDevice.state": {
+          "$ref": "#/components/messages/flatDevice.state"
+        },
+        "flats.frame": {
+          "$ref": "#/components/messages/flats.frame"
+        },
+        "focuser.moved": {
+          "$ref": "#/components/messages/focuser.moved"
+        },
+        "gnss.state": {
+          "$ref": "#/components/messages/gnss.state"
+        },
+        "guider.alert": {
+          "$ref": "#/components/messages/guider.alert"
+        },
+        "guider.coach": {
+          "$ref": "#/components/messages/guider.coach"
+        },
+        "guider.frame": {
+          "$ref": "#/components/messages/guider.frame"
+        },
+        "guider.hint": {
+          "$ref": "#/components/messages/guider.hint"
+        },
+        "guider.incident": {
+          "$ref": "#/components/messages/guider.incident"
+        },
+        "guider.note": {
+          "$ref": "#/components/messages/guider.note"
+        },
+        "guider.settle": {
+          "$ref": "#/components/messages/guider.settle"
+        },
+        "guider.starLost": {
+          "$ref": "#/components/messages/guider.starLost"
+        },
+        "guider.state": {
+          "$ref": "#/components/messages/guider.state"
+        },
+        "guider.step": {
+          "$ref": "#/components/messages/guider.step"
+        },
+        "image.captured": {
+          "$ref": "#/components/messages/image.captured"
+        },
+        "image.deleted": {
+          "$ref": "#/components/messages/image.deleted"
+        },
+        "image.saveFailed": {
+          "$ref": "#/components/messages/image.saveFailed"
+        },
+        "image.saved": {
+          "$ref": "#/components/messages/image.saved"
+        },
+        "imaging.state": {
+          "$ref": "#/components/messages/imaging.state"
+        },
+        "job.created": {
+          "$ref": "#/components/messages/job.created"
+        },
+        "job.finished": {
+          "$ref": "#/components/messages/job.finished"
+        },
+        "job.progress": {
+          "$ref": "#/components/messages/job.progress"
+        },
+        "liveView.frame": {
+          "$ref": "#/components/messages/liveView.frame"
+        },
+        "livestack.frame": {
+          "$ref": "#/components/messages/livestack.frame"
+        },
+        "livestack.stack": {
+          "$ref": "#/components/messages/livestack.stack"
+        },
+        "log": {
+          "$ref": "#/components/messages/log"
+        },
+        "mount.flipFinished": {
+          "$ref": "#/components/messages/mount.flipFinished"
+        },
+        "mount.flipStarted": {
+          "$ref": "#/components/messages/mount.flipStarted"
+        },
+        "mount.homed": {
+          "$ref": "#/components/messages/mount.homed"
+        },
+        "mount.parked": {
+          "$ref": "#/components/messages/mount.parked"
+        },
+        "mount.slewFinished": {
+          "$ref": "#/components/messages/mount.slewFinished"
+        },
+        "mount.slewStarted": {
+          "$ref": "#/components/messages/mount.slewStarted"
+        },
+        "mount.trackingChanged": {
+          "$ref": "#/components/messages/mount.trackingChanged"
+        },
+        "mount.unparked": {
+          "$ref": "#/components/messages/mount.unparked"
+        },
+        "notification.delivered": {
+          "$ref": "#/components/messages/notification.delivered"
+        },
+        "notification.failed": {
+          "$ref": "#/components/messages/notification.failed"
+        },
+        "platesolve.finished": {
+          "$ref": "#/components/messages/platesolve.finished"
+        },
+        "platesolve.solversChanged": {
+          "$ref": "#/components/messages/platesolve.solversChanged"
+        },
+        "platesolve.started": {
+          "$ref": "#/components/messages/platesolve.started"
+        },
+        "plugin.log": {
+          "$ref": "#/components/messages/plugin.log"
+        },
+        "plugin.state": {
+          "$ref": "#/components/messages/plugin.state"
+        },
+        "polar.adjuster": {
+          "$ref": "#/components/messages/polar.adjuster"
+        },
+        "polar.adjusterStep": {
+          "$ref": "#/components/messages/polar.adjusterStep"
+        },
+        "polar.controllerRequest": {
+          "$ref": "#/components/messages/polar.controllerRequest"
+        },
+        "polar.ended": {
+          "$ref": "#/components/messages/polar.ended"
+        },
+        "polar.frame": {
+          "$ref": "#/components/messages/polar.frame"
+        },
+        "polar.measurement": {
+          "$ref": "#/components/messages/polar.measurement"
+        },
+        "polar.progress": {
+          "$ref": "#/components/messages/polar.progress"
+        },
+        "polar.step": {
+          "$ref": "#/components/messages/polar.step"
+        },
+        "profile.activated": {
+          "$ref": "#/components/messages/profile.activated"
+        },
+        "profile.created": {
+          "$ref": "#/components/messages/profile.created"
+        },
+        "profile.deleted": {
+          "$ref": "#/components/messages/profile.deleted"
+        },
+        "prompt.closed": {
+          "$ref": "#/components/messages/prompt.closed"
+        },
+        "prompt.opened": {
+          "$ref": "#/components/messages/prompt.opened"
+        },
+        "report.created": {
+          "$ref": "#/components/messages/report.created"
+        },
+        "rotator.state": {
+          "$ref": "#/components/messages/rotator.state"
+        },
+        "safety.changed": {
+          "$ref": "#/components/messages/safety.changed"
+        },
+        "scheduler.decision": {
+          "$ref": "#/components/messages/scheduler.decision"
+        },
+        "scheduler.frame": {
+          "$ref": "#/components/messages/scheduler.frame"
+        },
+        "scheduler.progress": {
+          "$ref": "#/components/messages/scheduler.progress"
+        },
+        "scheduler.project": {
+          "$ref": "#/components/messages/scheduler.project"
+        },
+        "scheduler.visit": {
+          "$ref": "#/components/messages/scheduler.visit"
+        },
+        "sequence.changed": {
+          "$ref": "#/components/messages/sequence.changed"
+        },
+        "sequence.node": {
+          "$ref": "#/components/messages/sequence.node"
+        },
+        "sequence.state": {
+          "$ref": "#/components/messages/sequence.state"
+        },
+        "settings.changed": {
+          "$ref": "#/components/messages/settings.changed"
+        },
+        "switch.changed": {
+          "$ref": "#/components/messages/switch.changed"
+        },
+        "update.changed": {
+          "$ref": "#/components/messages/update.changed"
+        },
+        "weather.state": {
+          "$ref": "#/components/messages/weather.state"
+        }
+      },
+      "title": "Event stream"
+    }
+  },
+  "components": {
+    "messages": {
+      "autofocus.fit": {
+        "contentType": "application/json",
+        "name": "autofocus.fit",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/FocusFitEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "autofocus.fit"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Autofocus optimum calculated",
+        "title": "autofocus.fit",
+        "x-ferrosky-class": "discrete"
+      },
+      "autofocus.point": {
+        "contentType": "application/json",
+        "name": "autofocus.point",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/FocusPointEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "autofocus.point"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Autofocus measurement acquired",
+        "title": "autofocus.point",
+        "x-ferrosky-class": "discrete"
+      },
+      "control.error": {
+        "contentType": "application/json",
+        "name": "error",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "error"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/ErrorMsg"
+            }
+          ]
+        },
+        "summary": "Rejected client command",
+        "title": "error"
+      },
+      "control.gap": {
+        "contentType": "application/json",
+        "name": "gap",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "gap"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/GapMsg"
+            }
+          ]
+        },
+        "summary": "Events were missed; re-read snapshots",
+        "title": "gap"
+      },
+      "control.hello": {
+        "contentType": "application/json",
+        "name": "hello",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "hello"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/HelloMsg"
+            }
+          ]
+        },
+        "summary": "First frame after connect",
+        "title": "hello"
+      },
+      "control.mount.jog": {
+        "contentType": "application/json",
+        "name": "mount.jog",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "mount.jog"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/MountJogMsg"
+            }
+          ]
+        },
+        "summary": "Deadman mount jog (repeat at least every second)",
+        "title": "mount.jog"
+      },
+      "control.ping": {
+        "contentType": "application/json",
+        "name": "ping",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "ping"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/PingMsg"
+            }
+          ]
+        },
+        "summary": "Keep-alive",
+        "title": "ping"
+      },
+      "control.pong": {
+        "contentType": "application/json",
+        "name": "pong",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "pong"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/PongMsg"
+            }
+          ]
+        },
+        "summary": "Answer to ping",
+        "title": "pong"
+      },
+      "control.result": {
+        "contentType": "application/json",
+        "name": "result",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "result"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/ResultMsg"
+            }
+          ]
+        },
+        "summary": "Result of a client command",
+        "title": "result"
+      },
+      "control.subscribe": {
+        "contentType": "application/json",
+        "name": "subscribe",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "subscribe"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/SubscribeMsg"
+            }
+          ]
+        },
+        "summary": "Subscribe, optionally resuming",
+        "title": "subscribe"
+      },
+      "control.subscribed": {
+        "contentType": "application/json",
+        "name": "subscribed",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "subscribed"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/SubscribedMsg"
+            }
+          ]
+        },
+        "summary": "Subscription acknowledgement",
+        "title": "subscribed"
+      },
+      "control.unsubscribe": {
+        "contentType": "application/json",
+        "name": "unsubscribe",
+        "payload": {
+          "allOf": [
+            {
+              "properties": {
+                "op": {
+                  "const": "unsubscribe"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "openapi.json#/components/schemas/UnsubscribeMsg"
+            }
+          ]
+        },
+        "summary": "Drop topic patterns",
+        "title": "unsubscribe"
+      },
+      "coord.hold": {
+        "contentType": "application/json",
+        "name": "coord.hold",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoordHoldEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "coord.hold"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A coordination hold was created, released or expired",
+        "title": "coord.hold",
+        "x-ferrosky-class": "discrete"
+      },
+      "coord.notification": {
+        "contentType": "application/json",
+        "name": "coord.notification",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoordNotificationEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "coord.notification"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A coordination notification fanned out to the group",
+        "title": "coord.notification",
+        "x-ferrosky-class": "discrete"
+      },
+      "coord.peer": {
+        "contentType": "application/json",
+        "name": "coord.peer",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoordPeerEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "coord.peer"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "The link to a group peer came up or was lost",
+        "title": "coord.peer",
+        "x-ferrosky-class": "discrete"
+      },
+      "coord.phase": {
+        "contentType": "application/json",
+        "name": "coord.phase",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoordPhaseEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "coord.phase"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A coordination request changed phase (state key: request id)",
+        "title": "coord.phase",
+        "x-ferrosky-class": "state"
+      },
+      "coord.request": {
+        "contentType": "application/json",
+        "name": "coord.request",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoordRequestDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "coord.request"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A coordination request was created, merged into another or finished",
+        "title": "coord.request",
+        "x-ferrosky-class": "discrete"
+      },
+      "device.availableChanged": {
+        "contentType": "application/json",
+        "name": "device.availableChanged",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceAvailableChangedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.availableChanged"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Discovery result changed",
+        "title": "device.availableChanged",
+        "x-ferrosky-class": "discrete"
+      },
+      "device.connected": {
+        "contentType": "application/json",
+        "name": "device.connected",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceConnectedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.connected"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A device connected",
+        "title": "device.connected",
+        "x-ferrosky-class": "discrete"
+      },
+      "device.disconnected": {
+        "contentType": "application/json",
+        "name": "device.disconnected",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceDisconnectedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.disconnected"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A device disconnected",
+        "title": "device.disconnected",
+        "x-ferrosky-class": "discrete"
+      },
+      "device.faulted": {
+        "contentType": "application/json",
+        "name": "device.faulted",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceFaultedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.faulted"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A device faulted",
+        "title": "device.faulted",
+        "x-ferrosky-class": "discrete"
+      },
+      "device.state": {
+        "contentType": "application/json",
+        "name": "device.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Device status snapshot (key = kind)",
+        "title": "device.state",
+        "x-ferrosky-class": "state"
+      },
+      "device.usbChanged": {
+        "contentType": "application/json",
+        "name": "device.usbChanged",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.usbChanged"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Attached USB hardware or its driver candidates changed",
+        "title": "device.usbChanged",
+        "x-ferrosky-class": "state"
+      },
+      "dome.state": {
+        "contentType": "application/json",
+        "name": "dome.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateDto_DomeCapabilitiesDto_DomeStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "dome.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Dome snapshot changed",
+        "title": "dome.state",
+        "x-ferrosky-class": "state"
+      },
+      "filterWheel.changed": {
+        "contentType": "application/json",
+        "name": "filterWheel.changed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/FilterWheelChangedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "filterWheel.changed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Filter changed",
+        "title": "filterWheel.changed",
+        "x-ferrosky-class": "discrete"
+      },
+      "flatDevice.state": {
+        "contentType": "application/json",
+        "name": "flatDevice.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateDto_FlatDeviceCapabilitiesDto_FlatDeviceStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "flatDevice.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Flat device snapshot changed",
+        "title": "flatDevice.state",
+        "x-ferrosky-class": "state"
+      },
+      "flats.frame": {
+        "contentType": "application/json",
+        "name": "flats.frame",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/FlatFrameEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "flats.frame"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A flat exposure was measured (live ADU)",
+        "title": "flats.frame",
+        "x-ferrosky-class": "discrete"
+      },
+      "focuser.moved": {
+        "contentType": "application/json",
+        "name": "focuser.moved",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/FocuserMovedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "focuser.moved"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Focuser moved",
+        "title": "focuser.moved",
+        "x-ferrosky-class": "discrete"
+      },
+      "gnss.state": {
+        "contentType": "application/json",
+        "name": "gnss.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GnssStateDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "gnss.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "The GNSS service changed state (off, searching, fix or error)",
+        "title": "gnss.state",
+        "x-ferrosky-class": "state"
+      },
+      "guider.alert": {
+        "contentType": "application/json",
+        "name": "guider.alert",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuiderAlertDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.alert"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Guider alert",
+        "title": "guider.alert",
+        "x-ferrosky-class": "discrete"
+      },
+      "guider.coach": {
+        "contentType": "application/json",
+        "name": "guider.coach",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoachStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.coach"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Guiding Coach session status",
+        "title": "guider.coach",
+        "x-ferrosky-class": "state"
+      },
+      "guider.frame": {
+        "contentType": "application/json",
+        "name": "guider.frame",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuideFrameDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.frame"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A new guide frame is available (opt-in)",
+        "title": "guider.frame",
+        "x-ferrosky-class": "optIn"
+      },
+      "guider.hint": {
+        "contentType": "application/json",
+        "name": "guider.hint",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/CoachFindingDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.hint"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A live coaching hint while guiding",
+        "title": "guider.hint",
+        "x-ferrosky-class": "discrete"
+      },
+      "guider.incident": {
+        "contentType": "application/json",
+        "name": "guider.incident",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuideIncidentEventDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.incident"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "An incident started recording, was saved or deleted",
+        "title": "guider.incident",
+        "x-ferrosky-class": "discrete"
+      },
+      "guider.note": {
+        "contentType": "application/json",
+        "name": "guider.note",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuiderNoteDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.note"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Note of a learning part of the native guider",
+        "title": "guider.note",
+        "x-ferrosky-class": "discrete"
+      },
+      "guider.settle": {
+        "contentType": "application/json",
+        "name": "guider.settle",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuiderSettleEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.settle"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Settle began, progressed or finished",
+        "title": "guider.settle",
+        "x-ferrosky-class": "discrete"
+      },
+      "guider.starLost": {
+        "contentType": "application/json",
+        "name": "guider.starLost",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuideStarLostDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.starLost"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "The guide star was lost",
+        "title": "guider.starLost",
+        "x-ferrosky-class": "discrete"
+      },
+      "guider.state": {
+        "contentType": "application/json",
+        "name": "guider.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuiderStateDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Guider status snapshot",
+        "title": "guider.state",
+        "x-ferrosky-class": "state"
+      },
+      "guider.step": {
+        "contentType": "application/json",
+        "name": "guider.step",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/GuideStepDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "guider.step"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A guide step was processed",
+        "title": "guider.step",
+        "x-ferrosky-class": "discrete"
+      },
+      "image.captured": {
+        "contentType": "application/json",
+        "name": "image.captured",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/ImageSummary"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "image.captured"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "An image was captured",
+        "title": "image.captured",
+        "x-ferrosky-class": "discrete"
+      },
+      "image.deleted": {
+        "contentType": "application/json",
+        "name": "image.deleted",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/ImageDeletedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "image.deleted"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "An image was deleted",
+        "title": "image.deleted",
+        "x-ferrosky-class": "discrete"
+      },
+      "image.saveFailed": {
+        "contentType": "application/json",
+        "name": "image.saveFailed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/ImageSaveFailedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "image.saveFailed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Saving an image failed",
+        "title": "image.saveFailed",
+        "x-ferrosky-class": "discrete"
+      },
+      "image.saved": {
+        "contentType": "application/json",
+        "name": "image.saved",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/ImageSummary"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "image.saved"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "An image was saved",
+        "title": "image.saved",
+        "x-ferrosky-class": "discrete"
+      },
+      "imaging.state": {
+        "contentType": "application/json",
+        "name": "imaging.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/ImagingStateDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "imaging.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Imaging state",
+        "title": "imaging.state",
+        "x-ferrosky-class": "state"
+      },
+      "job.created": {
+        "contentType": "application/json",
+        "name": "job.created",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/Job"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "job.created"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A job was created",
+        "title": "job.created",
+        "x-ferrosky-class": "discrete"
+      },
+      "job.finished": {
+        "contentType": "application/json",
+        "name": "job.finished",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/Job"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "job.finished"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A job finished",
+        "title": "job.finished",
+        "x-ferrosky-class": "discrete"
+      },
+      "job.progress": {
+        "contentType": "application/json",
+        "name": "job.progress",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/JobProgressEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "job.progress"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Job progress (key = job id)",
+        "title": "job.progress",
+        "x-ferrosky-class": "state"
+      },
+      "liveView.frame": {
+        "contentType": "application/json",
+        "name": "liveView.frame",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/LiveViewFrameEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "liveView.frame"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A new live preview is available",
+        "title": "liveView.frame",
+        "x-ferrosky-class": "optIn"
+      },
+      "livestack.frame": {
+        "contentType": "application/json",
+        "name": "livestack.frame",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/LivestackFrameEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "livestack.frame"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A saved frame was stacked, rejected or dropped by a live-stack session",
+        "title": "livestack.frame",
+        "x-ferrosky-class": "discrete"
+      },
+      "livestack.stack": {
+        "contentType": "application/json",
+        "name": "livestack.stack",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/LivestackStackEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "livestack.stack"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A live-stack session changed (state key: session id)",
+        "title": "livestack.stack",
+        "x-ferrosky-class": "state"
+      },
+      "log": {
+        "contentType": "application/json",
+        "name": "log",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/LogEntryDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "log"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Log record (opt-in)",
+        "title": "log",
+        "x-ferrosky-class": "optIn"
+      },
+      "mount.flipFinished": {
+        "contentType": "application/json",
+        "name": "mount.flipFinished",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.flipFinished"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Meridian flip finished",
+        "title": "mount.flipFinished",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.flipStarted": {
+        "contentType": "application/json",
+        "name": "mount.flipStarted",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.flipStarted"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Meridian flip started",
+        "title": "mount.flipStarted",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.homed": {
+        "contentType": "application/json",
+        "name": "mount.homed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.homed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Mount homed",
+        "title": "mount.homed",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.parked": {
+        "contentType": "application/json",
+        "name": "mount.parked",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.parked"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Mount parked",
+        "title": "mount.parked",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.slewFinished": {
+        "contentType": "application/json",
+        "name": "mount.slewFinished",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/MountSlewFinishedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.slewFinished"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Slew finished",
+        "title": "mount.slewFinished",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.slewStarted": {
+        "contentType": "application/json",
+        "name": "mount.slewStarted",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/MountSlewStartedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.slewStarted"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Slew started",
+        "title": "mount.slewStarted",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.trackingChanged": {
+        "contentType": "application/json",
+        "name": "mount.trackingChanged",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/MountTrackingChangedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.trackingChanged"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Tracking changed",
+        "title": "mount.trackingChanged",
+        "x-ferrosky-class": "discrete"
+      },
+      "mount.unparked": {
+        "contentType": "application/json",
+        "name": "mount.unparked",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "mount.unparked"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Mount unparked",
+        "title": "mount.unparked",
+        "x-ferrosky-class": "discrete"
+      },
+      "notification.delivered": {
+        "contentType": "application/json",
+        "name": "notification.delivered",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/NotificationDelivery"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "notification.delivered"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A notification reached its channel",
+        "title": "notification.delivered",
+        "x-ferrosky-class": "discrete"
+      },
+      "notification.failed": {
+        "contentType": "application/json",
+        "name": "notification.failed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/NotificationDelivery"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "notification.failed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A notification could not be delivered after the last retry",
+        "title": "notification.failed",
+        "x-ferrosky-class": "discrete"
+      },
+      "platesolve.finished": {
+        "contentType": "application/json",
+        "name": "platesolve.finished",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PlateSolveEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "platesolve.finished"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A solve attempt finished",
+        "title": "platesolve.finished",
+        "x-ferrosky-class": "discrete"
+      },
+      "platesolve.solversChanged": {
+        "contentType": "application/json",
+        "name": "platesolve.solversChanged",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PlateSolverStatus"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "platesolve.solversChanged"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Solver availability or index installation state changed",
+        "title": "platesolve.solversChanged",
+        "x-ferrosky-class": "state"
+      },
+      "platesolve.started": {
+        "contentType": "application/json",
+        "name": "platesolve.started",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PlateSolveEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "platesolve.started"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A solve attempt started",
+        "title": "platesolve.started",
+        "x-ferrosky-class": "discrete"
+      },
+      "plugin.log": {
+        "contentType": "application/json",
+        "name": "plugin.log",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PluginLogEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "plugin.log"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A line of plugin output (rate-limited)",
+        "title": "plugin.log",
+        "x-ferrosky-class": "optIn"
+      },
+      "plugin.state": {
+        "contentType": "application/json",
+        "name": "plugin.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PluginStateEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "plugin.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A plugin process changed state (state key: plugin id)",
+        "title": "plugin.state",
+        "x-ferrosky-class": "state"
+      },
+      "polar.adjuster": {
+        "contentType": "application/json",
+        "name": "polar.adjuster",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarAdjusterDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.adjuster"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "The motorized polar alignment adjuster changed state",
+        "title": "polar.adjuster",
+        "x-ferrosky-class": "state"
+      },
+      "polar.adjusterStep": {
+        "contentType": "application/json",
+        "name": "polar.adjusterStep",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarAdjusterStepEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.adjusterStep"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "What the motorized adjuster did with a measurement",
+        "title": "polar.adjusterStep",
+        "x-ferrosky-class": "discrete"
+      },
+      "polar.controllerRequest": {
+        "contentType": "application/json",
+        "name": "polar.controllerRequest",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarControllerOrders"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.controllerRequest"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A program that moves the polar axis has something to do",
+        "title": "polar.controllerRequest",
+        "x-ferrosky-class": "state"
+      },
+      "polar.ended": {
+        "contentType": "application/json",
+        "name": "polar.ended",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarEndedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.ended"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "The polar alignment session ended",
+        "title": "polar.ended",
+        "x-ferrosky-class": "discrete"
+      },
+      "polar.frame": {
+        "contentType": "application/json",
+        "name": "polar.frame",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarFrameEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.frame"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "New polar alignment image and correction overlay",
+        "title": "polar.frame",
+        "x-ferrosky-class": "state"
+      },
+      "polar.measurement": {
+        "contentType": "application/json",
+        "name": "polar.measurement",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarMeasurementEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.measurement"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A polar alignment measurement was taken",
+        "title": "polar.measurement",
+        "x-ferrosky-class": "discrete"
+      },
+      "polar.progress": {
+        "contentType": "application/json",
+        "name": "polar.progress",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarProgressEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.progress"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Current polar alignment operation",
+        "title": "polar.progress",
+        "x-ferrosky-class": "state"
+      },
+      "polar.step": {
+        "contentType": "application/json",
+        "name": "polar.step",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PolarStepEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "polar.step"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Polar alignment step changed",
+        "title": "polar.step",
+        "x-ferrosky-class": "discrete"
+      },
+      "profile.activated": {
+        "contentType": "application/json",
+        "name": "profile.activated",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/IdEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "profile.activated"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Profile activated",
+        "title": "profile.activated",
+        "x-ferrosky-class": "discrete"
+      },
+      "profile.created": {
+        "contentType": "application/json",
+        "name": "profile.created",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/IdEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "profile.created"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Profile created",
+        "title": "profile.created",
+        "x-ferrosky-class": "discrete"
+      },
+      "profile.deleted": {
+        "contentType": "application/json",
+        "name": "profile.deleted",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/IdEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "profile.deleted"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Profile deleted",
+        "title": "profile.deleted",
+        "x-ferrosky-class": "discrete"
+      },
+      "prompt.closed": {
+        "contentType": "application/json",
+        "name": "prompt.closed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PromptDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "prompt.closed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A prompt closed",
+        "title": "prompt.closed",
+        "x-ferrosky-class": "discrete"
+      },
+      "prompt.opened": {
+        "contentType": "application/json",
+        "name": "prompt.opened",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/PromptDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "prompt.opened"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A prompt opened",
+        "title": "prompt.opened",
+        "x-ferrosky-class": "discrete"
+      },
+      "report.created": {
+        "contentType": "application/json",
+        "name": "report.created",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/ReportSummary"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "report.created"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A session report was closed and stored",
+        "title": "report.created",
+        "x-ferrosky-class": "discrete"
+      },
+      "rotator.state": {
+        "contentType": "application/json",
+        "name": "rotator.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateDto_RotatorCapabilitiesDto_RotatorStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "rotator.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Rotator snapshot changed",
+        "title": "rotator.state",
+        "x-ferrosky-class": "state"
+      },
+      "safety.changed": {
+        "contentType": "application/json",
+        "name": "safety.changed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateDto_SafetyMonitorCapabilitiesDto_SafetyMonitorStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "safety.changed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Safety reading changed",
+        "title": "safety.changed",
+        "x-ferrosky-class": "state"
+      },
+      "scheduler.decision": {
+        "contentType": "application/json",
+        "name": "scheduler.decision",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SchedulerDecisionEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "scheduler.decision"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "The night scheduler's last decision with its top rejections and scores",
+        "title": "scheduler.decision",
+        "x-ferrosky-class": "state"
+      },
+      "scheduler.frame": {
+        "contentType": "application/json",
+        "name": "scheduler.frame",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SchedulerFrameEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "scheduler.frame"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A frame was booked to a scheduler project or its grade changed",
+        "title": "scheduler.frame",
+        "x-ferrosky-class": "discrete"
+      },
+      "scheduler.progress": {
+        "contentType": "application/json",
+        "name": "scheduler.progress",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SchedulerProgressEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "scheduler.progress"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Progress of a scheduler project changed (state key: project id)",
+        "title": "scheduler.progress",
+        "x-ferrosky-class": "state"
+      },
+      "scheduler.project": {
+        "contentType": "application/json",
+        "name": "scheduler.project",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SchedulerProjectEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "scheduler.project"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A scheduler project was created, changed, reordered or deleted",
+        "title": "scheduler.project",
+        "x-ferrosky-class": "discrete"
+      },
+      "scheduler.visit": {
+        "contentType": "application/json",
+        "name": "scheduler.visit",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SchedulerVisitEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "scheduler.visit"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A scheduler visit to a target started or ended",
+        "title": "scheduler.visit",
+        "x-ferrosky-class": "discrete"
+      },
+      "sequence.changed": {
+        "contentType": "application/json",
+        "name": "sequence.changed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SequenceChangedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "sequence.changed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Another sequence was loaded or the loaded one was edited",
+        "title": "sequence.changed",
+        "x-ferrosky-class": "state"
+      },
+      "sequence.node": {
+        "contentType": "application/json",
+        "name": "sequence.node",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SequenceNodeEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "sequence.node"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Sequence node execution status changed",
+        "title": "sequence.node",
+        "x-ferrosky-class": "discrete"
+      },
+      "sequence.state": {
+        "contentType": "application/json",
+        "name": "sequence.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SequenceRunEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "sequence.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Sequence run status changed",
+        "title": "sequence.state",
+        "x-ferrosky-class": "discrete"
+      },
+      "settings.changed": {
+        "contentType": "application/json",
+        "name": "settings.changed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SettingsChangedEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "settings.changed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Settings changed",
+        "title": "settings.changed",
+        "x-ferrosky-class": "discrete"
+      },
+      "switch.changed": {
+        "contentType": "application/json",
+        "name": "switch.changed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateDto_SwitchCapabilitiesDto_SwitchStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "switch.changed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Switch channel snapshot changed",
+        "title": "switch.changed",
+        "x-ferrosky-class": "state"
+      },
+      "update.changed": {
+        "contentType": "application/json",
+        "name": "update.changed",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "update.changed"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "What is known about a new version changed (reload it from `GET /system/update`)",
+        "title": "update.changed",
+        "x-ferrosky-class": "state"
+      },
+      "weather.state": {
+        "contentType": "application/json",
+        "name": "weather.state",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/DeviceStateDto_WeatherCapabilitiesDto_WeatherStatusDto"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "weather.state"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "Weather readings changed",
+        "title": "weather.state",
+        "x-ferrosky-class": "state"
+      }
+    }
+  },
+  "defaultContentType": "application/json",
+  "info": {
+    "description": "JSON text frames over `/api/v1/ws` (subprotocol `ferrosky.v1`). Event frames carry `seq`; control frames carry `op`.",
+    "license": {
+      "name": "MPL-2.0"
+    },
+    "title": "Ferrosky events",
+    "version": "1.0.0"
+  },
+  "operations": {
+    "receiveEvents": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/events"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/events/messages/device.connected"
+        },
+        {
+          "$ref": "#/channels/events/messages/device.disconnected"
+        },
+        {
+          "$ref": "#/channels/events/messages/device.faulted"
+        },
+        {
+          "$ref": "#/channels/events/messages/device.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/device.availableChanged"
+        },
+        {
+          "$ref": "#/channels/events/messages/job.created"
+        },
+        {
+          "$ref": "#/channels/events/messages/device.usbChanged"
+        },
+        {
+          "$ref": "#/channels/events/messages/job.progress"
+        },
+        {
+          "$ref": "#/channels/events/messages/job.finished"
+        },
+        {
+          "$ref": "#/channels/events/messages/image.captured"
+        },
+        {
+          "$ref": "#/channels/events/messages/image.saved"
+        },
+        {
+          "$ref": "#/channels/events/messages/image.saveFailed"
+        },
+        {
+          "$ref": "#/channels/events/messages/image.deleted"
+        },
+        {
+          "$ref": "#/channels/events/messages/imaging.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/platesolve.started"
+        },
+        {
+          "$ref": "#/channels/events/messages/platesolve.finished"
+        },
+        {
+          "$ref": "#/channels/events/messages/platesolve.solversChanged"
+        },
+        {
+          "$ref": "#/channels/events/messages/liveView.frame"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.slewStarted"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.slewFinished"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.parked"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.unparked"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.homed"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.trackingChanged"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.flipStarted"
+        },
+        {
+          "$ref": "#/channels/events/messages/mount.flipFinished"
+        },
+        {
+          "$ref": "#/channels/events/messages/filterWheel.changed"
+        },
+        {
+          "$ref": "#/channels/events/messages/focuser.moved"
+        },
+        {
+          "$ref": "#/channels/events/messages/rotator.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/dome.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/flatDevice.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/switch.changed"
+        },
+        {
+          "$ref": "#/channels/events/messages/weather.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/safety.changed"
+        },
+        {
+          "$ref": "#/channels/events/messages/profile.created"
+        },
+        {
+          "$ref": "#/channels/events/messages/profile.deleted"
+        },
+        {
+          "$ref": "#/channels/events/messages/profile.activated"
+        },
+        {
+          "$ref": "#/channels/events/messages/settings.changed"
+        },
+        {
+          "$ref": "#/channels/events/messages/prompt.opened"
+        },
+        {
+          "$ref": "#/channels/events/messages/prompt.closed"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.step"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.settle"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.alert"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.starLost"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.coach"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.hint"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.incident"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.note"
+        },
+        {
+          "$ref": "#/channels/events/messages/guider.frame"
+        },
+        {
+          "$ref": "#/channels/events/messages/log"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.step"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.progress"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.measurement"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.frame"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.adjuster"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.adjusterStep"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.controllerRequest"
+        },
+        {
+          "$ref": "#/channels/events/messages/polar.ended"
+        },
+        {
+          "$ref": "#/channels/events/messages/sequence.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/sequence.changed"
+        },
+        {
+          "$ref": "#/channels/events/messages/sequence.node"
+        },
+        {
+          "$ref": "#/channels/events/messages/autofocus.point"
+        },
+        {
+          "$ref": "#/channels/events/messages/autofocus.fit"
+        },
+        {
+          "$ref": "#/channels/events/messages/flats.frame"
+        },
+        {
+          "$ref": "#/channels/events/messages/coord.request"
+        },
+        {
+          "$ref": "#/channels/events/messages/coord.phase"
+        },
+        {
+          "$ref": "#/channels/events/messages/coord.notification"
+        },
+        {
+          "$ref": "#/channels/events/messages/coord.hold"
+        },
+        {
+          "$ref": "#/channels/events/messages/coord.peer"
+        },
+        {
+          "$ref": "#/channels/events/messages/scheduler.decision"
+        },
+        {
+          "$ref": "#/channels/events/messages/scheduler.visit"
+        },
+        {
+          "$ref": "#/channels/events/messages/scheduler.progress"
+        },
+        {
+          "$ref": "#/channels/events/messages/scheduler.frame"
+        },
+        {
+          "$ref": "#/channels/events/messages/scheduler.project"
+        },
+        {
+          "$ref": "#/channels/events/messages/notification.delivered"
+        },
+        {
+          "$ref": "#/channels/events/messages/notification.failed"
+        },
+        {
+          "$ref": "#/channels/events/messages/report.created"
+        },
+        {
+          "$ref": "#/channels/events/messages/gnss.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/livestack.frame"
+        },
+        {
+          "$ref": "#/channels/events/messages/livestack.stack"
+        },
+        {
+          "$ref": "#/channels/events/messages/plugin.state"
+        },
+        {
+          "$ref": "#/channels/events/messages/plugin.log"
+        },
+        {
+          "$ref": "#/channels/events/messages/update.changed"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.hello"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.subscribed"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.gap"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.pong"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.error"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.result"
+        }
+      ],
+      "summary": "Events and control frames sent by the server"
+    },
+    "sendCommands": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/events"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/events/messages/control.subscribe"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.unsubscribe"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.ping"
+        },
+        {
+          "$ref": "#/channels/events/messages/control.mount.jog"
+        }
+      ],
+      "summary": "Subscriptions and commands sent by the client"
+    }
+  },
+  "servers": {
+    "daemon": {
+      "description": "Token via `Authorization: Bearer` or `?access_token=`",
+      "host": "localhost:7420",
+      "pathname": "/api/v1/ws",
+      "protocol": "ws"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+Licence notices of the Rust crates in Ferrosky
+
+Ferrosky itself is under the Mozilla Public License 2.0. The programs contain the crates below.
+Notices for ported code, fonts and data are in THIRD_PARTY_NOTICES.md.
+
+{{#each licenses}}
+================================================================================
+{{{name}}} ({{id}})
+
+{{#each used_by}}
+- {{crate.name}} {{crate.version}}{{#if crate.repository}}  {{{crate.repository}}}{{/if}}
+{{/each}}
+--------------------------------------------------------------------------------
+
+{{{text}}}
+
+{{/each}}

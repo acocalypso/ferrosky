@@ -1,0 +1,26 @@
+[package]
+name = "ferrosky-polar-adjust"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-astrometry = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-equipment = { workspace = true }
+futures = { workspace = true }
+jiff = { workspace = true }
+parking_lot = { workspace = true }
+serde_json = { workspace = true }
+serialport = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

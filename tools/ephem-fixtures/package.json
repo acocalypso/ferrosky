@@ -1,0 +1,9 @@
+{
+  "name": "ferrosky-ephem-fixtures",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generates ephemeris parity fixtures from the Celestia Atlas JavaScript (MIT) for crates/astrometry.",
+  "scripts": { "generate": "node gen_ephem.mjs" },
+  "license": "MPL-2.0"
+}

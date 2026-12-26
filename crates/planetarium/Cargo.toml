@@ -1,0 +1,23 @@
+[package]
+name = "ferrosky-planetarium"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Planetarium clients (Stellarium, Cartes du Ciel, TheSkyX, HNSKY, C2A) that read the selected target and the site"
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-core = { workspace = true }
+ferrosky-astrometry = { workspace = true }
+reqwest = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "net", "time"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "net", "time", "rt-multi-thread", "macros"] }

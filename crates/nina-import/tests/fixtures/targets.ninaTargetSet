@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfCaptureSequenceList xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <CaptureSequenceList TargetName="M 31" Mode="STANDARD" RAHours="0" RAMinutes="42" RASeconds="44" DecDegrees="41" DecMinutes="16" DecSeconds="9" PositionAngle="35" SlewToTarget="true" CenterTarget="true" RotateTarget="true" StartGuiding="true" AutoFocusOnStart="true" AutoFocusAfterSetExposures="true" AutoFocusSetExposures="20" Delay="5">
+    <CaptureSequence><Enabled>true</Enabled><ExposureTime>180</ExposureTime><ImageType>LIGHT</ImageType><FilterType><_name>L</_name><_position>0</_position></FilterType><Binning><X>1</X><Y>1</Y></Binning><Gain>-1</Gain><Offset>30</Offset><TotalExposureCount>40</TotalExposureCount><Dither>true</Dither><DitherAmount>2</DitherAmount></CaptureSequence>
+    <CaptureSequence><Enabled>true</Enabled><ExposureTime>1</ExposureTime><ImageType>FLAT</ImageType><TotalExposureCount>10</TotalExposureCount></CaptureSequence>
+    <Coordinates><RA>0.712222222</RA><Dec>41.269166667</Dec><Epoch>J2000</Epoch></Coordinates>
+  </CaptureSequenceList>
+  <CaptureSequenceList TargetName="Sculptor" RAHours="0" RAMinutes="47" RASeconds="33" NegativeDec="true" DecDegrees="-25" DecMinutes="17" DecSeconds="0">
+    <CaptureSequence><ExposureTime>60</ExposureTime><ImageType>LIGHT</ImageType><TotalExposureCount>5</TotalExposureCount></CaptureSequence>
+  </CaptureSequenceList>
+</ArrayOfCaptureSequenceList>

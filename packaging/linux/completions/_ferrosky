@@ -1,0 +1,2139 @@
+#compdef ferrosky
+
+autoload -U is-at-least
+
+_ferrosky() {
+    typeset -A opt_args
+    typeset -a _arguments_options
+    local ret=1
+
+    if is-at-least 5.2; then
+        _arguments_options=(-s -S -C)
+    else
+        _arguments_options=(-s -C)
+    fi
+
+    local context curcontext="$curcontext" state line
+    _arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'-V[Print version]' \
+'--version[Print version]' \
+":: :_ferrosky_commands" \
+"*::: :->ferrosky" \
+&& ret=0
+    case $state in
+    (ferrosky)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-command-$line[1]:"
+        case $line[1] in
+            (setup)
+_arguments "${_arguments_options[@]}" : \
+'--web=[Operate Ferrosky from a browser on this computer and in the network]:WEB:(on off)' \
+'--mcp=[Let AI programs connect (MCP)]:MCP:(on off)' \
+'--instance=[Running local instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon root URL, overriding the local instance]:URL:_default' \
+'--token=[API token with the admin scope]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'--start[Start the daemon now and with the computer, without asking (Linux)]' \
+'--firewall[Open the port in the firewall of this computer, without asking (ufw or firewalld)]' \
+'(--web --mcp --start --firewall)--status[Only show the current state]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+'(-y --yes)--check[Only say whether there is a new version]' \
+'-y[Install without asking]' \
+'--yes[Install without asking]' \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__update_commands" \
+"*::: :->update" \
+&& ret=0
+
+    case $state in
+    (update)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-update-command-$line[1]:"
+        case $line[1] in
+            (service)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__update__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-update-help-command-$line[1]:"
+        case $line[1] in
+            (service)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(service)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__service_commands" \
+"*::: :->service" \
+&& ret=0
+
+    case $state in
+    (service)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-service-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Instance name (lowercase letters, digits and hyphens, up to 32 characters)]:INSTANCE:_default' \
+'--user[Use the current user'\''s login session instead of a machine-wide service]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Instance name (lowercase letters, digits and hyphens, up to 32 characters)]:INSTANCE:_default' \
+'--user[Use the current user'\''s login session instead of a machine-wide service]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__service__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-service-help-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(diagnostics)
+_arguments "${_arguments_options[@]}" : \
+'-o+[Output file or directory (default\: the daemon'\''s file name in the current directory)]:OUT:_files' \
+'--out=[Output file or directory (default\: the daemon'\''s file name in the current directory)]:OUT:_files' \
+'--days=[Days of logs to include (1-14)]:DAYS:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token with the admin scope (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--include-incidents[Include the archives of the three newest guiding incidents]' \
+'--include-location[Keep the site latitude and longitude unmasked]' \
+'--no-guide-logs[Leave out the guide logs]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(api)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__api_commands" \
+"*::: :->api" \
+&& ret=0
+
+    case $state in
+    (api)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-api-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::filter -- Show only operations whose name, path or summary contains this text:_default' \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':operation -- Operation name from `ferrosky api list`:_default' \
+&& ret=0
+;;
+(call)
+_arguments "${_arguments_options[@]}" : \
+'--data=[Request body\: JSON text, \`@file\`, or \`-\` for standard input]:DATA:_default' \
+'-o+[Write the answer to this file. Needed for images and archives on a terminal]:OUT:_files' \
+'--out=[Write the answer to this file. Needed for images and archives on a terminal]:OUT:_files' \
+'--timeout=[Stop following a job after this many seconds; the job itself goes on]:SECONDS:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'--no-wait[Return the started job at once instead of following it to its end]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':operation -- Operation name from `ferrosky api list`:_default' \
+'*::values -- Parameters and fields of the request body. `a.b=1` sets a nested field; a value that is valid JSON is sent as such, unless the field is a text:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__api__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-api-help-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(call)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(events)
+_arguments "${_arguments_options[@]}" : \
+'--after=[First replay the events after this sequence number]:SEQ:_default' \
+'--count=[Stop after this many events]:COUNT:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::topics -- Topics such as `job.*` or `guider.state` (default\: all of them):_default' \
+&& ret=0
+;;
+(mcp)
+_arguments "${_arguments_options[@]}" : \
+'*--toolsets=[Toolsets to offer, comma-separated\: \`core\` (always), \`operations\`, \`sequencer\`. Without it the setting of the daemon counts]:TOOLSETS:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__mcp_commands" \
+"*::: :->mcp" \
+&& ret=0
+
+    case $state in
+    (mcp)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-mcp-command-$line[1]:"
+        case $line[1] in
+            (config)
+_arguments "${_arguments_options[@]}" : \
+'--client=[The client the snippet is for]:CLIENT:((generic\:"A plain \`command\`, \`args\` and \`env\` object"
+claude\:"\`claude_desktop_config.json\` of Claude Desktop"
+claude-code\:"The command that adds the server to Claude Code"
+vscode\:"\`.vscode/mcp.json\` of VS Code"))' \
+'*--toolsets=[Toolsets to offer, comma-separated. Without it the setting of the daemon counts]:TOOLSETS:_default' \
+'--new-token=[Create a token with these rights for the client and put it into the configuration]:SCOPE:((read\:"Read state, events, previews and files"
+control\:"Also operate devices, captures, jobs and sequences"
+admin\:"Also change settings, profiles and tokens"))' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__mcp__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-mcp-help-command-$line[1]:"
+        case $line[1] in
+            (config)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(token)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__token_commands" \
+"*::: :->token" \
+&& ret=0
+
+    case $state in
+    (token)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-token-command-$line[1]:"
+        case $line[1] in
+            (create)
+_arguments "${_arguments_options[@]}" : \
+'--scope=[What the token may do]:SCOPE:((read\:"Read state, events, previews and files"
+control\:"Also operate devices, captures, jobs and sequences"
+admin\:"Also change settings, profiles and tokens"))' \
+'--expires-days=[Days until the token expires (1 to 3650). Unlimited when left out]:EXPIRES_DAYS:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':name -- Unique name, for example the device that will use the token:_default' \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(revoke)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':name -- Name of the token:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__token__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-token-help-command-$line[1]:"
+        case $line[1] in
+            (create)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(revoke)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(pair)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Running local instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon root URL, overriding the local instance]:URL:_default' \
+'--token=[API token with the admin scope]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'--code-only[Print just the code, without the terminal QR]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(plugin)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__plugin_commands" \
+"*::: :->plugin" \
+&& ret=0
+
+    case $state in
+    (plugin)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-plugin-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(info)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(catalog)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(install)
+_arguments "${_arguments_options[@]}" : \
+'(--archive)--id=[Catalogue id]:ID:_default' \
+'--version=[Catalogue version (default\: the newest compatible release)]:VERSION:_default' \
+'--archive=[Archive to upload (\`.tar.gz\` or \`.zip\`)]:FILE:_files' \
+'(--id)--signature=[The archive'\''s minisign signature (default\: \`<archive>.minisig\`)]:FILE:_files' \
+'(--id)--public-key=[The author'\''s minisign public key, the line or the file with it (for a plugin that is not in the catalogue)]:PUBLIC_KEY:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'--no-enable[Do not enable and start the plugin after installing]' \
+'--accept-permissions[Grant every requested permission at once. Without it, the daemon asks with a prompt that a client (GUI or \`POST /prompts/{id}/answer\`) must answer]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+'(--archive)--version=[Catalogue version (default\: the newest compatible release)]:VERSION:_default' \
+'--archive=[Archive to upload instead of a catalogue release]:FILE:_files' \
+'(--version)--signature=[The archive'\''s minisign signature (default\: \`<archive>.minisig\`)]:FILE:_files' \
+'(--version)--public-key=[The author'\''s minisign public key, the line or the file with it (for a plugin that is not in the catalogue)]:PUBLIC_KEY:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'--accept-permissions[Grant every requested permission at once. Without it, the daemon asks with a prompt that a client (GUI or \`POST /prompts/{id}/answer\`) must answer]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(rollback)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(remove)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(enable)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(disable)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(logs)
+_arguments "${_arguments_options[@]}" : \
+'--tail=[Number of lines]:TAIL:_default' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Plugin id:_default' \
+&& ret=0
+;;
+(new)
+_arguments "${_arguments_options[@]}" : \
+'--name=[Name for users (default\: from the id)]:NAME:_default' \
+'--dir=[Folder to create (default\: the id)]:DIR:_files' \
+'--template=[Folder with a template, for example a clone of \`ferrosky-plugin-template\`, to work without the internet (default\: download it from GitHub)]:DIR:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Id of the plugin\: 3 to 40 lower-case letters, digits and `-`:_default' \
+&& ret=0
+;;
+(pack)
+_arguments "${_arguments_options[@]}" : \
+'--dir=[Folder with \`plugin.toml\` and \`LICENSE\`]:DIR:_files' \
+'--target=[System the program is built for (default\: this one)]:TRIPLE:_default' \
+'--binary=[The program (default\: from Cargo'\''s release folder)]:FILE:_files' \
+'*--include=[Another file or folder of the plugin folder to put into the package. Repeatable]:PATH:_files' \
+'--out=[Folder for the package (default\: \`dist\` in the plugin folder)]:DIR:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(keygen)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':file -- File for the private key. The public key goes to `<FILE>.pub`:_files' \
+&& ret=0
+;;
+(sign)
+_arguments "${_arguments_options[@]}" : \
+'--key=[File with the private key (default\: its content in \`FERROSKY_PLUGIN_KEY\`)]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::archives -- The packages:_files' \
+&& ret=0
+;;
+(verify)
+_arguments "${_arguments_options[@]}" : \
+'--public-key=[The author'\''s public key\: the line, or the file with it]:PUBLIC_KEY:_default' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::archives -- The packages, each with its `.minisig` file beside it:_files' \
+&& ret=0
+;;
+(catalog-entry)
+_arguments "${_arguments_options[@]}" : \
+'--public-key=[The author'\''s public key\: the line, or the file with it]:PUBLIC_KEY:_default' \
+'--url=[Address of the release files (default\: the GitHub release \`v<version>\` of the repository)]:URL:_default' \
+'--file=[The entry to update, \`plugins/<id>.toml\` of the catalogue. It is created if missing. Without it, the entry is printed]:FILE:_files' \
+'--description=[One line about the plugin (for a new entry)]:DESCRIPTION:_default' \
+'*--category=[Category, for example \`capture\`. Repeatable (for a new entry)]:CATEGORY:_default' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::archives -- The signed packages of one release:_files' \
+&& ret=0
+;;
+(catalog-check)
+_arguments "${_arguments_options[@]}" : \
+'--base=[Checkout before the change. Only new releases are downloaded then, and a known plugin has to keep its repository, its key and its published releases]:DIR:_files' \
+'--offline[Check the files only and download nothing]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':dir -- Checkout of the catalogue with the folder `plugins`:_files' \
+&& ret=0
+;;
+(catalog-index)
+_arguments "${_arguments_options[@]}" : \
+'--out=[The index to write; its signature goes to \`<FILE>.minisig\`]:FILE:_files' \
+'--key=[File with the private key of the catalogue (default\: its content in \`FERROSKY_PLUGIN_KEY\`)]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+':dir -- Checkout of the catalogue with the folder `plugins`:_files' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__plugin__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-plugin-help-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(info)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(rollback)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(remove)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(enable)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(disable)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(logs)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(new)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(pack)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(keygen)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sign)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(verify)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog-entry)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog-check)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog-index)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(sdk)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__sdk_commands" \
+"*::: :->sdk" \
+&& ret=0
+
+    case $state in
+    (sdk)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-sdk-command-$line[1]:"
+        case $line[1] in
+            (fetch)
+_arguments "${_arguments_options[@]}" : \
+'--url=[HTTPS release archive published by the SDK vendor]:URL:_default' \
+'--sha256=[Expected SHA-256 digest from a trusted release record]:SHA256:_default' \
+'--output=[New archive file to create after verification]:OUTPUT:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__sdk__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-sdk-help-command-$line[1]:"
+        case $line[1] in
+            (fetch)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(solvers)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_ferrosky__subcmd__solvers_commands" \
+"*::: :->solvers" \
+&& ret=0
+
+    case $state in
+    (solvers)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-solvers-command-$line[1]:"
+        case $line[1] in
+            (status)
+_arguments "${_arguments_options[@]}" : \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(install)
+_arguments "${_arguments_options[@]}" : \
+'--package=[Index package]:PACKAGE:((full\:"Learned full-sky index, 838 MB download (fields of about 0.24 to 12.5 degrees)"
+wide\:"Small wide-field index, 17 MB download (about 5.3 to 12.5 degrees)"
+deep\:"Narrow-field companion of full, 4.1 GB download (about 0.17 to 0.5 degrees)"))' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':solver -- Solver whose data to install:((skyshot\:"Skyshot blind solver index (non-commercial data from skyshot.app)"))' \
+&& ret=0
+;;
+(remove)
+_arguments "${_arguments_options[@]}" : \
+'--package=[Index package]:PACKAGE:((full\:"Learned full-sky index, 838 MB download (fields of about 0.24 to 12.5 degrees)"
+wide\:"Small wide-field index, 17 MB download (about 5.3 to 12.5 degrees)"
+deep\:"Narrow-field companion of full, 4.1 GB download (about 0.17 to 0.5 degrees)"))' \
+'--instance=[Daemon instance whose registered port is used]:INSTANCE:_default' \
+'--url=[Daemon URL (overrides --instance), e.g. \`http\://astropi\:7420\`]:URL:_default' \
+'--token=[API token (not needed on the daemon'\''s own host)]:TOKEN:_default' \
+'--ca=[Additional PEM-encoded CA certificates for HTTPS]:FILE:_files' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':solver -- Solver whose data to remove:((skyshot\:"Skyshot blind solver index (non-commercial data from skyshot.app)"))' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__solvers__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-solvers-help-command-$line[1]:"
+        case $line[1] in
+            (status)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(remove)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':shell -- The shell:(bash elvish fish powershell zsh)' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-command-$line[1]:"
+        case $line[1] in
+            (setup)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__update_commands" \
+"*::: :->update" \
+&& ret=0
+
+    case $state in
+    (update)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-update-command-$line[1]:"
+        case $line[1] in
+            (service)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(service)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__service_commands" \
+"*::: :->service" \
+&& ret=0
+
+    case $state in
+    (service)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-service-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(diagnostics)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(api)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__api_commands" \
+"*::: :->api" \
+&& ret=0
+
+    case $state in
+    (api)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-api-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(call)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(events)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(mcp)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__mcp_commands" \
+"*::: :->mcp" \
+&& ret=0
+
+    case $state in
+    (mcp)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-mcp-command-$line[1]:"
+        case $line[1] in
+            (config)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(token)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__token_commands" \
+"*::: :->token" \
+&& ret=0
+
+    case $state in
+    (token)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-token-command-$line[1]:"
+        case $line[1] in
+            (create)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(revoke)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(pair)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(plugin)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__plugin_commands" \
+"*::: :->plugin" \
+&& ret=0
+
+    case $state in
+    (plugin)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-plugin-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(info)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(rollback)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(remove)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(enable)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(disable)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(logs)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(new)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(pack)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(keygen)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sign)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(verify)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog-entry)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog-check)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(catalog-index)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(sdk)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__sdk_commands" \
+"*::: :->sdk" \
+&& ret=0
+
+    case $state in
+    (sdk)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-sdk-command-$line[1]:"
+        case $line[1] in
+            (fetch)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(solvers)
+_arguments "${_arguments_options[@]}" : \
+":: :_ferrosky__subcmd__help__subcmd__solvers_commands" \
+"*::: :->solvers" \
+&& ret=0
+
+    case $state in
+    (solvers)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:ferrosky-help-solvers-command-$line[1]:"
+        case $line[1] in
+            (status)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(remove)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+}
+
+(( $+functions[_ferrosky_commands] )) ||
+_ferrosky_commands() {
+    local commands; commands=(
+'setup:Set up this computer\: start the daemon, and choose whether browsers and AI programs may connect. Run it again at any time to change the answers' \
+'update:Look for a new version of Ferrosky on this computer and install it' \
+'service:Configure daemon startup' \
+'diagnostics:Download a diagnostics bundle (logs, state, configuration) from a running daemon' \
+'api:List, explain and run any operation of the daemon'\''s API' \
+'events:Print live events, one JSON object per line' \
+'mcp:Serve MCP over standard input and output for an agent client, or print its configuration' \
+'token:Manage the access tokens of apps and scripts' \
+'pair:Create a short-lived code for pairing a remote client' \
+'plugin:Manage plugins\: list, catalogue, install, update, rollback, remove, enable, disable, start, stop and logs' \
+'sdk:Obtain a verified vendor SDK archive' \
+'solvers:Plate-solver status and solver data on a running daemon. Nothing is downloaded unless you run \`install\`' \
+'completions:Print the completions of this command for a shell' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api_commands] )) ||
+_ferrosky__subcmd__api_commands() {
+    local commands; commands=(
+'list:List the operations of the daemon, with the scope each one needs' \
+'show:Show the parameters and the request body of an operation' \
+'call:Run an operation and print its answer' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky api commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__call_commands] )) ||
+_ferrosky__subcmd__api__subcmd__call_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api call commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__help_commands] )) ||
+_ferrosky__subcmd__api__subcmd__help_commands() {
+    local commands; commands=(
+'list:List the operations of the daemon, with the scope each one needs' \
+'show:Show the parameters and the request body of an operation' \
+'call:Run an operation and print its answer' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky api help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__help__subcmd__call_commands] )) ||
+_ferrosky__subcmd__api__subcmd__help__subcmd__call_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api help call commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__api__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__help__subcmd__list_commands] )) ||
+_ferrosky__subcmd__api__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api help list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__help__subcmd__show_commands] )) ||
+_ferrosky__subcmd__api__subcmd__help__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api help show commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__list_commands] )) ||
+_ferrosky__subcmd__api__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__api__subcmd__show_commands] )) ||
+_ferrosky__subcmd__api__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky api show commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__completions_commands] )) ||
+_ferrosky__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky completions commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__diagnostics_commands] )) ||
+_ferrosky__subcmd__diagnostics_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky diagnostics commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__events_commands] )) ||
+_ferrosky__subcmd__events_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky events commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help_commands] )) ||
+_ferrosky__subcmd__help_commands() {
+    local commands; commands=(
+'setup:Set up this computer\: start the daemon, and choose whether browsers and AI programs may connect. Run it again at any time to change the answers' \
+'update:Look for a new version of Ferrosky on this computer and install it' \
+'service:Configure daemon startup' \
+'diagnostics:Download a diagnostics bundle (logs, state, configuration) from a running daemon' \
+'api:List, explain and run any operation of the daemon'\''s API' \
+'events:Print live events, one JSON object per line' \
+'mcp:Serve MCP over standard input and output for an agent client, or print its configuration' \
+'token:Manage the access tokens of apps and scripts' \
+'pair:Create a short-lived code for pairing a remote client' \
+'plugin:Manage plugins\: list, catalogue, install, update, rollback, remove, enable, disable, start, stop and logs' \
+'sdk:Obtain a verified vendor SDK archive' \
+'solvers:Plate-solver status and solver data on a running daemon. Nothing is downloaded unless you run \`install\`' \
+'completions:Print the completions of this command for a shell' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__api_commands] )) ||
+_ferrosky__subcmd__help__subcmd__api_commands() {
+    local commands; commands=(
+'list:List the operations of the daemon, with the scope each one needs' \
+'show:Show the parameters and the request body of an operation' \
+'call:Run an operation and print its answer' \
+    )
+    _describe -t commands 'ferrosky help api commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__api__subcmd__call_commands] )) ||
+_ferrosky__subcmd__help__subcmd__api__subcmd__call_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help api call commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__api__subcmd__list_commands] )) ||
+_ferrosky__subcmd__help__subcmd__api__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help api list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__api__subcmd__show_commands] )) ||
+_ferrosky__subcmd__help__subcmd__api__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help api show commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__completions_commands] )) ||
+_ferrosky__subcmd__help__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help completions commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__diagnostics_commands] )) ||
+_ferrosky__subcmd__help__subcmd__diagnostics_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help diagnostics commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__events_commands] )) ||
+_ferrosky__subcmd__help__subcmd__events_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help events commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__mcp_commands] )) ||
+_ferrosky__subcmd__help__subcmd__mcp_commands() {
+    local commands; commands=(
+'config:Print the configuration an MCP client needs to start this server' \
+    )
+    _describe -t commands 'ferrosky help mcp commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__mcp__subcmd__config_commands] )) ||
+_ferrosky__subcmd__help__subcmd__mcp__subcmd__config_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help mcp config commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__pair_commands] )) ||
+_ferrosky__subcmd__help__subcmd__pair_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help pair commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin_commands() {
+    local commands; commands=(
+'list:List the installed plugins' \
+'info:Show one installed plugin\: state, version, trust, permissions and extensions' \
+'catalog:Show the cached plugin catalogue' \
+'install:Install a plugin from the catalogue or from a signed archive (admin token)' \
+'update:Update a plugin from the catalogue or from a signed archive; the previous version is kept for \`rollback\` (admin token)' \
+'rollback:Switch back to the kept previous version (admin token)' \
+'remove:Remove a plugin; its data and logs stay (admin token)' \
+'enable:Enable a plugin (it starts with the daemon) and start it (admin token)' \
+'disable:Disable a plugin and stop it (admin token)' \
+'start:Start a plugin without enabling it' \
+'stop:Stop a plugin without disabling it' \
+'logs:Print the last lines of a plugin'\''s log' \
+'new:For authors\: create a new plugin project in Rust' \
+'pack:For authors\: put the built program, \`plugin.toml\` and the licence into a package' \
+'keygen:For authors\: make the key pair that signs the packages' \
+'sign:For authors\: sign packages. The password of the key comes from \`FERROSKY_PLUGIN_KEY_PASSWORD\`' \
+'verify:Check the signature and the content of packages' \
+'catalog-entry:For authors\: write the catalogue entry of a release' \
+'catalog-check:For catalogues\: check the entries, and the packages that are new since \`--base\`' \
+'catalog-index:For catalogues\: build and sign the index that Ferrosky downloads' \
+    )
+    _describe -t commands 'ferrosky help plugin commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin catalog commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog-check_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog-check_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin catalog-check commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog-entry_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog-entry_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin catalog-entry commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog-index_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__catalog-index_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin catalog-index commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__disable_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__disable_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin disable commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__enable_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__enable_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin enable commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__info_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__info_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin info commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__install_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__keygen_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__keygen_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin keygen commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__list_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__logs_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__logs_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin logs commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__new_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__new_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin new commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__pack_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__pack_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin pack commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__remove_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__remove_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin remove commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__rollback_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__rollback_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin rollback commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__sign_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__sign_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin sign commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__start_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin start commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__stop_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin stop commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__update_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__update_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin update commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__plugin__subcmd__verify_commands] )) ||
+_ferrosky__subcmd__help__subcmd__plugin__subcmd__verify_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help plugin verify commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__sdk_commands] )) ||
+_ferrosky__subcmd__help__subcmd__sdk_commands() {
+    local commands; commands=(
+'fetch:Download a published HTTPS archive and verify its SHA-256 digest' \
+    )
+    _describe -t commands 'ferrosky help sdk commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__sdk__subcmd__fetch_commands] )) ||
+_ferrosky__subcmd__help__subcmd__sdk__subcmd__fetch_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help sdk fetch commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__service_commands] )) ||
+_ferrosky__subcmd__help__subcmd__service_commands() {
+    local commands; commands=(
+'install:Configure startup for a named daemon instance' \
+'uninstall:Stop a named daemon and remove its autostart registration' \
+    )
+    _describe -t commands 'ferrosky help service commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__service__subcmd__install_commands] )) ||
+_ferrosky__subcmd__help__subcmd__service__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help service install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__service__subcmd__uninstall_commands] )) ||
+_ferrosky__subcmd__help__subcmd__service__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help service uninstall commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__setup_commands] )) ||
+_ferrosky__subcmd__help__subcmd__setup_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help setup commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__solvers_commands] )) ||
+_ferrosky__subcmd__help__subcmd__solvers_commands() {
+    local commands; commands=(
+'status:Show which plate solvers can run and the state of the Skyshot index' \
+'install:Download and install solver data on the daemon host (admin token)' \
+'remove:Remove installed solver data from the daemon host (admin token)' \
+    )
+    _describe -t commands 'ferrosky help solvers commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__solvers__subcmd__install_commands] )) ||
+_ferrosky__subcmd__help__subcmd__solvers__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help solvers install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__solvers__subcmd__remove_commands] )) ||
+_ferrosky__subcmd__help__subcmd__solvers__subcmd__remove_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help solvers remove commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__solvers__subcmd__status_commands] )) ||
+_ferrosky__subcmd__help__subcmd__solvers__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help solvers status commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__token_commands] )) ||
+_ferrosky__subcmd__help__subcmd__token_commands() {
+    local commands; commands=(
+'create:Create a token and print it once (admin token)' \
+'list:List all tokens without their secrets (admin token)' \
+'revoke:Revoke a token, including the one of a paired phone or computer (admin token)' \
+    )
+    _describe -t commands 'ferrosky help token commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__token__subcmd__create_commands] )) ||
+_ferrosky__subcmd__help__subcmd__token__subcmd__create_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help token create commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__token__subcmd__list_commands] )) ||
+_ferrosky__subcmd__help__subcmd__token__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help token list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__token__subcmd__revoke_commands] )) ||
+_ferrosky__subcmd__help__subcmd__token__subcmd__revoke_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help token revoke commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__update_commands] )) ||
+_ferrosky__subcmd__help__subcmd__update_commands() {
+    local commands; commands=(
+'service:Work on the request of the daemon. Started by systemd' \
+    )
+    _describe -t commands 'ferrosky help update commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__help__subcmd__update__subcmd__service_commands] )) ||
+_ferrosky__subcmd__help__subcmd__update__subcmd__service_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky help update service commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__mcp_commands] )) ||
+_ferrosky__subcmd__mcp_commands() {
+    local commands; commands=(
+'config:Print the configuration an MCP client needs to start this server' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky mcp commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__mcp__subcmd__config_commands] )) ||
+_ferrosky__subcmd__mcp__subcmd__config_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky mcp config commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__mcp__subcmd__help_commands] )) ||
+_ferrosky__subcmd__mcp__subcmd__help_commands() {
+    local commands; commands=(
+'config:Print the configuration an MCP client needs to start this server' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky mcp help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__mcp__subcmd__help__subcmd__config_commands] )) ||
+_ferrosky__subcmd__mcp__subcmd__help__subcmd__config_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky mcp help config commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__mcp__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__mcp__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky mcp help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__pair_commands] )) ||
+_ferrosky__subcmd__pair_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky pair commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin_commands] )) ||
+_ferrosky__subcmd__plugin_commands() {
+    local commands; commands=(
+'list:List the installed plugins' \
+'info:Show one installed plugin\: state, version, trust, permissions and extensions' \
+'catalog:Show the cached plugin catalogue' \
+'install:Install a plugin from the catalogue or from a signed archive (admin token)' \
+'update:Update a plugin from the catalogue or from a signed archive; the previous version is kept for \`rollback\` (admin token)' \
+'rollback:Switch back to the kept previous version (admin token)' \
+'remove:Remove a plugin; its data and logs stay (admin token)' \
+'enable:Enable a plugin (it starts with the daemon) and start it (admin token)' \
+'disable:Disable a plugin and stop it (admin token)' \
+'start:Start a plugin without enabling it' \
+'stop:Stop a plugin without disabling it' \
+'logs:Print the last lines of a plugin'\''s log' \
+'new:For authors\: create a new plugin project in Rust' \
+'pack:For authors\: put the built program, \`plugin.toml\` and the licence into a package' \
+'keygen:For authors\: make the key pair that signs the packages' \
+'sign:For authors\: sign packages. The password of the key comes from \`FERROSKY_PLUGIN_KEY_PASSWORD\`' \
+'verify:Check the signature and the content of packages' \
+'catalog-entry:For authors\: write the catalogue entry of a release' \
+'catalog-check:For catalogues\: check the entries, and the packages that are new since \`--base\`' \
+'catalog-index:For catalogues\: build and sign the index that Ferrosky downloads' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky plugin commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__catalog_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__catalog_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin catalog commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__catalog-check_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__catalog-check_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin catalog-check commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__catalog-entry_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__catalog-entry_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin catalog-entry commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__catalog-index_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__catalog-index_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin catalog-index commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__disable_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__disable_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin disable commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__enable_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__enable_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin enable commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help_commands() {
+    local commands; commands=(
+'list:List the installed plugins' \
+'info:Show one installed plugin\: state, version, trust, permissions and extensions' \
+'catalog:Show the cached plugin catalogue' \
+'install:Install a plugin from the catalogue or from a signed archive (admin token)' \
+'update:Update a plugin from the catalogue or from a signed archive; the previous version is kept for \`rollback\` (admin token)' \
+'rollback:Switch back to the kept previous version (admin token)' \
+'remove:Remove a plugin; its data and logs stay (admin token)' \
+'enable:Enable a plugin (it starts with the daemon) and start it (admin token)' \
+'disable:Disable a plugin and stop it (admin token)' \
+'start:Start a plugin without enabling it' \
+'stop:Stop a plugin without disabling it' \
+'logs:Print the last lines of a plugin'\''s log' \
+'new:For authors\: create a new plugin project in Rust' \
+'pack:For authors\: put the built program, \`plugin.toml\` and the licence into a package' \
+'keygen:For authors\: make the key pair that signs the packages' \
+'sign:For authors\: sign packages. The password of the key comes from \`FERROSKY_PLUGIN_KEY_PASSWORD\`' \
+'verify:Check the signature and the content of packages' \
+'catalog-entry:For authors\: write the catalogue entry of a release' \
+'catalog-check:For catalogues\: check the entries, and the packages that are new since \`--base\`' \
+'catalog-index:For catalogues\: build and sign the index that Ferrosky downloads' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky plugin help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help catalog commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog-check_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog-check_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help catalog-check commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog-entry_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog-entry_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help catalog-entry commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog-index_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__catalog-index_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help catalog-index commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__disable_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__disable_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help disable commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__enable_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__enable_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help enable commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__info_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__info_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help info commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__install_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__keygen_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__keygen_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help keygen commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__list_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__logs_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__logs_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help logs commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__new_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__new_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help new commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__pack_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__pack_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help pack commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__remove_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__remove_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help remove commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__rollback_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__rollback_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help rollback commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__sign_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__sign_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help sign commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__start_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help start commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__stop_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help stop commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__update_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__update_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help update commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__help__subcmd__verify_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__help__subcmd__verify_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin help verify commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__info_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__info_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin info commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__install_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__keygen_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__keygen_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin keygen commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__list_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__logs_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__logs_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin logs commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__new_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__new_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin new commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__pack_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__pack_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin pack commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__remove_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__remove_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin remove commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__rollback_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__rollback_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin rollback commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__sign_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__sign_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin sign commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__start_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin start commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__stop_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin stop commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__update_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__update_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin update commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__plugin__subcmd__verify_commands] )) ||
+_ferrosky__subcmd__plugin__subcmd__verify_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky plugin verify commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__sdk_commands] )) ||
+_ferrosky__subcmd__sdk_commands() {
+    local commands; commands=(
+'fetch:Download a published HTTPS archive and verify its SHA-256 digest' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky sdk commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__sdk__subcmd__fetch_commands] )) ||
+_ferrosky__subcmd__sdk__subcmd__fetch_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky sdk fetch commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__sdk__subcmd__help_commands] )) ||
+_ferrosky__subcmd__sdk__subcmd__help_commands() {
+    local commands; commands=(
+'fetch:Download a published HTTPS archive and verify its SHA-256 digest' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky sdk help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__sdk__subcmd__help__subcmd__fetch_commands] )) ||
+_ferrosky__subcmd__sdk__subcmd__help__subcmd__fetch_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky sdk help fetch commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__sdk__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__sdk__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky sdk help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service_commands] )) ||
+_ferrosky__subcmd__service_commands() {
+    local commands; commands=(
+'install:Configure startup for a named daemon instance' \
+'uninstall:Stop a named daemon and remove its autostart registration' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky service commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service__subcmd__help_commands] )) ||
+_ferrosky__subcmd__service__subcmd__help_commands() {
+    local commands; commands=(
+'install:Configure startup for a named daemon instance' \
+'uninstall:Stop a named daemon and remove its autostart registration' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky service help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__service__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky service help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service__subcmd__help__subcmd__install_commands] )) ||
+_ferrosky__subcmd__service__subcmd__help__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky service help install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service__subcmd__help__subcmd__uninstall_commands] )) ||
+_ferrosky__subcmd__service__subcmd__help__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky service help uninstall commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service__subcmd__install_commands] )) ||
+_ferrosky__subcmd__service__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky service install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__service__subcmd__uninstall_commands] )) ||
+_ferrosky__subcmd__service__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky service uninstall commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__setup_commands] )) ||
+_ferrosky__subcmd__setup_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky setup commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers_commands] )) ||
+_ferrosky__subcmd__solvers_commands() {
+    local commands; commands=(
+'status:Show which plate solvers can run and the state of the Skyshot index' \
+'install:Download and install solver data on the daemon host (admin token)' \
+'remove:Remove installed solver data from the daemon host (admin token)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky solvers commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__help_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__help_commands() {
+    local commands; commands=(
+'status:Show which plate solvers can run and the state of the Skyshot index' \
+'install:Download and install solver data on the daemon host (admin token)' \
+'remove:Remove installed solver data from the daemon host (admin token)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky solvers help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__help__subcmd__install_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__help__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers help install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__help__subcmd__remove_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__help__subcmd__remove_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers help remove commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__help__subcmd__status_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__help__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers help status commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__install_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers install commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__remove_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__remove_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers remove commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__solvers__subcmd__status_commands] )) ||
+_ferrosky__subcmd__solvers__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky solvers status commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token_commands] )) ||
+_ferrosky__subcmd__token_commands() {
+    local commands; commands=(
+'create:Create a token and print it once (admin token)' \
+'list:List all tokens without their secrets (admin token)' \
+'revoke:Revoke a token, including the one of a paired phone or computer (admin token)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky token commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__create_commands] )) ||
+_ferrosky__subcmd__token__subcmd__create_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token create commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__help_commands] )) ||
+_ferrosky__subcmd__token__subcmd__help_commands() {
+    local commands; commands=(
+'create:Create a token and print it once (admin token)' \
+'list:List all tokens without their secrets (admin token)' \
+'revoke:Revoke a token, including the one of a paired phone or computer (admin token)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky token help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__help__subcmd__create_commands] )) ||
+_ferrosky__subcmd__token__subcmd__help__subcmd__create_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token help create commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__token__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__help__subcmd__list_commands] )) ||
+_ferrosky__subcmd__token__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token help list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__help__subcmd__revoke_commands] )) ||
+_ferrosky__subcmd__token__subcmd__help__subcmd__revoke_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token help revoke commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__list_commands] )) ||
+_ferrosky__subcmd__token__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token list commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__token__subcmd__revoke_commands] )) ||
+_ferrosky__subcmd__token__subcmd__revoke_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky token revoke commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__update_commands] )) ||
+_ferrosky__subcmd__update_commands() {
+    local commands; commands=(
+'service:Work on the request of the daemon. Started by systemd' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky update commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__update__subcmd__help_commands] )) ||
+_ferrosky__subcmd__update__subcmd__help_commands() {
+    local commands; commands=(
+'service:Work on the request of the daemon. Started by systemd' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'ferrosky update help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__update__subcmd__help__subcmd__help_commands] )) ||
+_ferrosky__subcmd__update__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky update help help commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__update__subcmd__help__subcmd__service_commands] )) ||
+_ferrosky__subcmd__update__subcmd__help__subcmd__service_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky update help service commands' commands "$@"
+}
+(( $+functions[_ferrosky__subcmd__update__subcmd__service_commands] )) ||
+_ferrosky__subcmd__update__subcmd__service_commands() {
+    local commands; commands=()
+    _describe -t commands 'ferrosky update service commands' commands "$@"
+}
+
+if [ "$funcstack[1]" = "_ferrosky" ]; then
+    _ferrosky "$@"
+else
+    compdef _ferrosky ferrosky
+fi

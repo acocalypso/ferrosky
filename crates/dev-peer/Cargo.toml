@@ -1,0 +1,28 @@
+[package]
+name = "ferrosky-dev-peer"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-client = { workspace = true }
+ferrosky-coord = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-equipment = { workspace = true }
+ferrosky-guiding = { workspace = true }
+ferrosky-proto = { workspace = true }
+futures = { workspace = true }
+jiff = { workspace = true }
+parking_lot = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

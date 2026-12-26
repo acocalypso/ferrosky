@@ -1,0 +1,23 @@
+# Licence notices of the Rust crates in the released programs (cargo xtask licences).
+# The accepted licences are the ones of deny.toml.
+accepted = [
+  "MPL-2.0", "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "Unicode-3.0", "Zlib", "CC0-1.0", "0BSD", "BSL-1.0", "CDLA-Permissive-2.0", "IJG",
+]
+targets = [
+  "x86_64-pc-windows-msvc",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Our own crates are under the LICENSE file of this repository.
+private = { ignore = true }
+
+[epaint_default_fonts]
+accepted = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+[borrow-or-share]
+accepted = ["MIT-0"]

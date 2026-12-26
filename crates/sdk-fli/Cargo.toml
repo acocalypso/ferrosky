@@ -1,0 +1,22 @@
+[package]
+name = "ferrosky-sdk-fli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-core = { workspace = true }
+ferrosky-equipment = { workspace = true }
+ferrosky-sdk-zwo = { path = "../sdk-zwo" }
+futures = { workspace = true }
+jiff = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

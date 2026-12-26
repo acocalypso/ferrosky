@@ -1,0 +1,115 @@
+[package]
+name = "ferrosky-app"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["skyshot"]
+# Link the Skyshot engine (see ferrosky-platesolve). Without it Skyshot needs an executable.
+skyshot = ["ferrosky-platesolve/skyshot"]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+ferrosky-hips = { path = "../hips" }
+reqwest = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-coord = { workspace = true }
+ferrosky-astrometry = { workspace = true }
+ferrosky-files = { path = "../files" }
+ferrosky-raw = { path = "../raw" }
+ferrosky-catalog = { path = "../catalog" }
+ferrosky-equipment = { workspace = true }
+ferrosky-imageio = { workspace = true }
+ferrosky-imaging = { workspace = true }
+ferrosky-sequencer = { workspace = true }
+ferrosky-scheduler = { workspace = true }
+ferrosky-notify = { workspace = true }
+ferrosky-gnss = { workspace = true }
+ferrosky-planetarium = { workspace = true }
+ferrosky-autofocus = { workspace = true }
+bytes = { workspace = true }
+ferrosky-profile = { workspace = true }
+ferrosky-guiding = { workspace = true }
+ferrosky-guide-engine = { workspace = true }
+ferrosky-dev-sim = { workspace = true }
+ferrosky-dev-alpaca = { workspace = true }
+ferrosky-dev-peer = { workspace = true }
+ferrosky-dev-gphoto = { workspace = true }
+ferrosky-dev-mgen = { workspace = true }
+ferrosky-dev-onstep = { workspace = true }
+ferrosky-dev-hub = { path = "../dev-hub" }
+ferrosky-dev-serial = { path = "../dev-serial" }
+ferrosky-dev-weather = { path = "../dev-weather" }
+ferrosky-indi = { workspace = true }
+ferrosky-platesolve = { path = "../platesolve", default-features = false }
+ferrosky-polar = { path = "../polar" }
+ferrosky-polar-adjust = { path = "../polar-adjust" }
+ferrosky-usb = { path = "../usb" }
+ferrosky-image = { workspace = true }
+ferrosky-livestack = { workspace = true }
+ferrosky-sdk-asi = { workspace = true }
+ferrosky-sdk-atik = { workspace = true }
+ferrosky-sdk-canon = { workspace = true }
+ferrosky-sdk-fli = { workspace = true }
+ferrosky-sdk-host = { workspace = true }
+ferrosky-sdk-moravian = { workspace = true }
+ferrosky-sdk-oasis = { workspace = true }
+ferrosky-sdk-player-one = { workspace = true }
+ferrosky-sdk-qhy = { workspace = true }
+ferrosky-sdk-sbig = { workspace = true }
+ferrosky-sdk-svbony = { workspace = true }
+ferrosky-sdk-touptek = { workspace = true }
+ferrosky-sdk-zwo = { workspace = true }
+mdns-sd = { workspace = true }
+serialport = { workspace = true }
+sysinfo = { workspace = true }
+tokio = { workspace = true, features = ["process", "io-util"] }
+tokio-util = { workspace = true }
+jiff = { workspace = true }
+uuid = { workspace = true }
+parking_lot = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+ferrosky-proto = { workspace = true }
+anyhow = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+ipnet = { workspace = true }
+directories = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tracing-appender = { workspace = true }
+argon2 = { workspace = true }
+rand = { workspace = true }
+roxmltree = "0.21"
+hex = { workspace = true }
+sha2 = "0.11"
+zip = { workspace = true }
+tempfile = { workspace = true }
+ferrosky-plugin-meta = { workspace = true }
+ferrosky-framering = { workspace = true }
+process-wrap = { workspace = true }
+base64 = { workspace = true }
+semver = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+minisign = { workspace = true }
+flate2 = { workspace = true }
+tar = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tokio = { workspace = true, features = ["process"] }
+tracing-journald = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+ferrosky-ascom = { workspace = true }
+

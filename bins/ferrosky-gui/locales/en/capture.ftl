@@ -1,0 +1,119 @@
+## capture
+
+capture-capture-settings-unavailable = Capture settings unavailable. { $error }
+capture-live-view = Live view
+capture-image-unavailable = Image unavailable. { $error }
+capture-retry-image = Retry image
+capture-capture = Capture
+capture-stop-live-view = Stop live view
+capture-images-will-stay-in-memory = Images will stay in memory.
+capture-clear-target = Clear target
+capture-frames = Frames
+capture-camera-default = Camera default
+capture-capture-settings = Capture settings
+capture-gain = Gain
+capture-frame-type = Frame type
+capture-save-images = Save images
+capture-automatic = Automatic
+capture-no-solver-configured-open-settings-set = No solver configured. Open Settings to set up plate solving.
+capture-plate-solver = Plate solver
+capture-solver-list-unavailable-using-automatic = Solver list unavailable. Using automatic selection.
+capture-back-latest = Back to latest
+capture-solve-latest = Solve latest
+capture-solver-setup = Solver setup
+capture-latest-frame = Latest frame
+capture-earlier-frame = Earlier frame
+capture-solved = { $source } solved, { $solver }, RA { $ra }°, Dec { $dec }°, { $scale }″/px, PA { $angle }°
+capture-plate-solve-failed = { $source }, Plate solve failed.
+capture-check-focal-length-pixel-size-then-take = Check focal length and pixel size, then take a new exposure with visible stars.
+capture-check-profile = Check profile
+capture-error-details = Error details
+capture-exposure = Exposure
+capture-histogram-stretch = Histogram and stretch
+capture-auto-stretch = Auto stretch
+capture-fit = Fit
+capture-recent-exposures-unavailable = Recent exposures unavailable. { $error }
+capture-retry-history = Retry history
+capture-loading-recent-exposures = Loading recent exposures...
+capture-no-recent-exposures = No recent exposures.
+capture-recent-exposures = Recent exposures
+capture-starting-live-view = Starting live view...
+capture-waiting-live-frame = Waiting for a live frame...
+capture-stopping-live-view = Stopping live view...
+capture-loading-sensor-samples = Loading sensor samples...
+capture-no-image-display = No image to display.
+capture-waiting-first-image = Waiting for the first image...
+capture-capture-exposure-see-it-here = Capture an exposure to see it here.
+capture-connect-camera-capture-exposure = Connect a camera to capture an exposure.
+capture-light = Light
+capture-dark = Dark
+capture-snapshot = Snapshot
+capture-abort-exposure = Abort exposure
+capture-image-only = Image only
+capture-back-controls = Back to capture
+capture-show-tools = Show image tools
+capture-hide-tools = Hide image tools
+capture-title = Capture
+capture-live-view-error = Live view: { $error }
+capture-abort-shortcut = Esc
+capture-target = Target: { $target }
+capture-binning = Binning
+capture-linear = Linear
+capture-exposure-details = Exposure { $index }, { $name }, { $time }, { $exposure } s
+capture-offset = Offset
+capture-frame-details = Frame details
+capture-mean = Mean
+capture-stdev = Std. deviation
+capture-median = Median
+
+## Judging pictures
+
+capture-tab-night = Course of the night
+capture-tab-tilt = Tilt
+capture-mark-stars = Mark stars
+capture-mark-searching = Searching for stars...
+capture-mark-count = { $count ->
+    [one] 1 star
+   *[other] { $count } stars
+}
+capture-mark-some = { $count } stars, the { $drawn } brightest are marked
+capture-mark-failed = No stars. { $error }
+capture-night-hfr = HFR
+capture-night-background = Background
+capture-night-guiding = Guiding RMS
+capture-night-no-filter = No filter
+capture-night-loading = Loading the pictures of the night...
+capture-night-empty = No light frames yet. Every light frame adds a point here.
+capture-night-unavailable = Pictures unavailable. { $error }
+capture-night-choose = Choose at least one value.
+capture-night-no-values = The first pictures are being measured.
+capture-night-previous = Previous picture
+capture-night-next = Next picture
+capture-night-open = Open picture
+capture-night-summary = { $count } pictures, from { $low } to { $high }, newest { $last }
+capture-tilt-measuring = Measuring the stars...
+capture-tilt-unavailable = Tilt unavailable. { $error }
+capture-tilt-none = No noticeable tilt
+capture-tilt-slight = Slight tilt
+capture-tilt-clear = Clear tilt
+capture-tilt-strong = Strong tilt
+capture-tilt-unknown = Too few stars
+capture-tilt-even = The corners differ by { $percent } %. Less than 5 % is normal scatter.
+capture-tilt-worse = The stars { $worse } are { $percent } % worse than { $better }.
+capture-tilt-few-stars = Every corner needs at least 5 stars. Expose longer or choose a field with more stars.
+capture-tilt-corners = All corners together are { $percent } % worse than the centre. That comes from the optics or the distance of the flattener, not from tilt.
+capture-tilt-hint = Top is the top of the picture as the camera delivers it. Focus first and compare several pictures before you adjust anything: wind and clouds change the stars, too.
+capture-tilt-rotated = The viewer shows this picture turned by half a turn. Here it is not turned.
+capture-tilt-zone = { $place }: HFR { $hfr } px, { $count ->
+    [one] 1 star
+   *[other] { $count } stars
+}
+capture-tilt-centre = centre
+capture-tilt-top-left = at the top left
+capture-tilt-top = at the top
+capture-tilt-top-right = at the top right
+capture-tilt-right = on the right
+capture-tilt-bottom-right = at the bottom right
+capture-tilt-bottom = at the bottom
+capture-tilt-bottom-left = at the bottom left
+capture-tilt-left = on the left

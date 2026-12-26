@@ -1,0 +1,51 @@
+PHD2 version 2.6.14 [Windows], Log version 2.5. Log enabled at 2026-11-24 06:29:10
+INFO: Guiding parameter change, MultiStar = false
+
+Guiding Begins at 2026-11-24 06:29:20
+Equipment Profile = AI Simulator Test
+Dither = both axes, Dither scale = 1.000, Image noise reduction = none, Guide-frame time lapse = 0, Server enabled
+Pixel scale = 1.55 arc-sec/px, Binning = 1, Focal length = 500 mm
+Search region = 15 px, Star mass tolerance = 50.0%, Single-star mode
+Camera = Simulator, gain = 95, full size = 752 x 580, no dark, no defect map, pixel size = 3.8 µm
+Exposure = 1000 ms
+Mount = On Camera, connected, guiding enabled, xAngle = 180.0, xRate = 4.848, yAngle = 90.0, yRate = 4.848, parity = ?/?
+Norm rates RA = 4.8"/s @ dec 0, Dec = 4.8"/s; ortho.err. = unknown
+X guide algorithm = Hysteresis, Hysteresis = 0.100, Aggression = 0.700, Minimum move = 0.200
+Y guide algorithm = Resist Switch, Minimum move = 0.200 Aggression = 100% FastSwitch = enabled
+Backlash comp = disabled, pulse = 0 ms
+Max RA duration = 2500, Max DEC duration = 2500, DEC guide mode = Auto
+RA Guide Speed = Unknown, Dec Guide Speed = Unknown, Cal Dec = 0.0, Last Cal Issue = None, Timestamp = Unknown
+RA/Dec = Unknown, Hour angle = Unknown, Pier side = Unknown, Rotator pos = N/A, Alt = Unknown, Az = Unknown
+Lock position = 142.601, 525.997, Star position = 142.601, 525.997, HFD = 1.83 px
+Frame,Time,mount,dx,dy,RARawDistance,DECRawDistance,RAGuideDistance,DECGuideDistance,RADuration,RADirection,DECDuration,DECDirection,XStep,YStep,StarMass,SNR,ErrorCode
+INFO: SETTLING STATE CHANGE, Settling started
+1,1.187,"Mount",-0.460,0.004,0.460,0.004,0.290,0.000,60,W,0,,,,102259,208.88,0
+2,2.368,"Mount",-0.605,0.004,0.605,0.004,0.401,0.000,83,W,0,,,,101172,206.66,0
+3,3.555,"Mount",-0.578,0.010,0.578,0.010,0.392,0.000,81,W,0,,,,100303,204.73,0
+4,4.724,"Mount",-0.474,0.004,0.474,0.004,0.326,0.000,67,W,0,,,,101169,207.09,0
+5,5.865,"Mount",-0.306,0.005,0.306,0.005,0.215,0.000,44,W,0,,,,102162,204.46,0
+6,6.950,"Mount",-0.116,-0.004,0.116,-0.004,0.000,0.000,0,,0,,,,102759,208.73,0
+7,8.057,"Mount",-0.023,0.001,0.023,0.001,0.000,0.000,0,,0,,,,103609,208.65,0
+8,9.154,"Mount",0.171,0.004,-0.171,0.004,0.000,0.000,0,,0,,,,101822,209.31,0
+9,10.324,"Mount",0.459,0.006,-0.459,0.006,-0.289,0.000,60,E,0,,,,101693,207.41,0
+INFO: SETTLING STATE CHANGE, Settling complete
+INFO: SET LOCK POSITION, new lock pos = 142.601, 525.997
+INFO: DITHER by -1.203, 2.913, new lock pos = 143.805, 528.909
+INFO: SETTLING STATE CHANGE, Settling started
+10,11.509,"Mount",0.585,-0.004,-0.585,-0.004,-0.389,0.000,80,E,0,,,,101460,207.19,0
+11,13.474,"Mount",-1.203,-2.913,1.203,-2.913,1.203,-2.913,248,W,601,N,,,100230,206.44,0
+12,14.754,"Mount",1.372,-0.001,-1.372,-0.001,-0.864,0.000,178,E,0,,,,102384,207.34,0
+13,16.006,"Mount",1.104,0.005,-1.104,0.005,-0.756,0.000,156,E,0,,,,99622,203.39,0
+14,17.235,"Mount",0.884,0.009,-0.884,0.009,-0.610,0.000,126,E,0,,,,102821,207.49,0
+15,18.434,"Mount",0.688,0.003,-0.688,0.003,-0.476,0.000,98,E,0,,,,102615,206.03,0
+16,19.610,"Mount",0.515,0.005,-0.515,0.005,-0.358,0.000,74,E,0,,,,100158,202.66,0
+17,20.751,"Mount",0.334,-0.001,-0.334,-0.001,-0.235,0.000,49,E,0,,,,99627,205.10,0
+18,21.892,"Mount",0.143,0.012,-0.143,0.012,0.000,0.000,0,,0,,,,101546,205.41,0
+19,23.361,"Mount",0.029,0.007,-0.029,0.007,0.000,0.000,0,,0,,,,102335,208.12,0
+20,24.573,"Mount",-0.250,0.002,0.250,0.002,0.158,0.000,33,W,0,,,,103679,207.55,0
+INFO: SETTLING STATE CHANGE, Settling complete
+21,25.732,"Mount",-0.411,0.003,0.411,0.003,0.270,0.000,56,W,0,,,,103040,208.23,0
+Guiding Ends at 2026-11-24 06:29:46
+
+Log Summary: calcnt:0 gcnt:1 gdur:26 gacnt:0
+Log closed at 2026-11-24 06:29:47

@@ -1,0 +1,18 @@
+[package]
+name = "ferrosky-hips"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "HiPS survey geometry and tile addressing for the Ferrosky sky atlas"
+
+[lints]
+workspace = true
+
+[dependencies]
+ferrosky-astrometry = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

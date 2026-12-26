@@ -1,0 +1,316 @@
+{
+  "app": {
+    "logLevel": "info",
+    "pollingIntervalS": 1.0
+  },
+  "autofocus": {
+    "backlash": {
+      "mode": "disabled"
+    },
+    "fit": "trendHyperbolic",
+    "framesPerPoint": 1,
+    "metric": "hfr",
+    "minRSquared": 0.8,
+    "samples": 9,
+    "settleMs": 0,
+    "starDetection": "hocusFocus",
+    "stepPreviews": true,
+    "stepSize": 100
+  },
+  "camera": {
+    "bayerOverride": null,
+    "binning": 1,
+    "coolingDurationS": 300.0,
+    "coolingTargetC": -10.0,
+    "downloadTimeoutS": 60.0,
+    "gain": null,
+    "offset": null,
+    "readoutMode": null,
+    "warmingDurationS": 300.0
+  },
+  "devices": {
+    "camera": {
+      "autoConnect": false,
+      "deviceId": "sim:camera"
+    },
+    "dome": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "filterWheel": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "flatDevice": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "focuser": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "guideCamera": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "guider": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "mount": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "rotator": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "safetyMonitor": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "switch": {
+      "autoConnect": false,
+      "deviceId": null
+    },
+    "weather": {
+      "autoConnect": false,
+      "deviceId": null
+    }
+  },
+  "domeSafety": {
+    "closeOnUnsafe": false,
+    "homeBeforeParking": false,
+    "parkDomeBeforeShutter": false,
+    "parkMountBeforeClosing": false,
+    "requireOpenToUnpark": false,
+    "requireParkedMount": false,
+    "requireSafetyMonitor": false
+  },
+  "filters": [],
+  "gnss": {
+    "baud": 0,
+    "gpsdHost": "localhost",
+    "gpsdPort": 2947,
+    "serialPort": "",
+    "source": "none"
+  },
+  "guideCamera": {
+    "bayerOverride": null,
+    "binning": 1,
+    "coolingDurationS": 300.0,
+    "coolingTargetC": -10.0,
+    "downloadTimeoutS": 60.0,
+    "gain": null,
+    "offset": null,
+    "readoutMode": null,
+    "warmingDurationS": 300.0
+  },
+  "guiding": {
+    "dither": {
+      "everyNExposures": 1,
+      "pixels": 5.0,
+      "raOnly": false,
+      "settle": {
+        "pixels": 1.5,
+        "timeS": 10.0,
+        "timeoutS": 40.0
+      }
+    },
+    "internal": {
+      "assumeOrthogonal": false,
+      "backlashCompensation": false,
+      "backlashModel": "fixed",
+      "backlashPulseMs": 20,
+      "backlashRemeasureAfterSlewDeg": 5.0,
+      "binning": 1,
+      "calibrationStepMs": 0,
+      "dec": {
+        "aggression": 1.0,
+        "algorithm": "predictive",
+        "correctionPace": 0.5,
+        "fastSwitch": true,
+        "hysteresis": 0.1,
+        "lowpass2AggressivenessPct": 80.0,
+        "minMovePx": 0.0
+      },
+      "decCompensation": true,
+      "decFlipRequired": false,
+      "decGuideMode": "auto",
+      "ditherMode": "random",
+      "ditherScale": 1.0,
+      "exposureS": 1.0,
+      "fastRecenter": true,
+      "focalLengthMm": 0.0,
+      "gain": null,
+      "incidentBudgetMb": 1000,
+      "incidentRecorder": true,
+      "liveHints": true,
+      "massChangeEnabled": true,
+      "massChangeThreshold": 0.5,
+      "maxDecDurationMs": 2500,
+      "maxHfdPx": 20.0,
+      "maxPulseDutyPercent": 50,
+      "maxRaDurationMs": 2500,
+      "maxStars": 9,
+      "minHfdPx": 1.5,
+      "minPulseMs": 20,
+      "minSnr": 6.0,
+      "multiStar": true,
+      "noiseReduction": "none",
+      "offset": null,
+      "pauseWhenSlewing": true,
+      "pauseWhenTrackingOff": true,
+      "periodicErrorPrediction": true,
+      "pixelSizeUm": 0.0,
+      "primaryDropoutFallback": true,
+      "pulseModel": true,
+      "pulseOutput": "mount",
+      "ra": {
+        "aggression": 0.7,
+        "algorithm": "predictive",
+        "correctionPace": 0.5,
+        "hysteresis": 0.1,
+        "lowpass2AggressivenessPct": 80.0,
+        "minMovePx": 0.0
+      },
+      "reacquireTimeoutS": 60,
+      "reuseCalibration": true,
+      "rotatorTurnsGuideCamera": "no",
+      "saturationAdu": 0,
+      "saveGuideLog": true,
+      "searchRegionPx": 15,
+      "simulatorScenario": "GoodMount",
+      "simultaneousPulses": false,
+      "useDarkLibrary": true,
+      "verifyDecAfterFlip": true,
+      "wormPeriodS": 0.0,
+      "wormPeriodUnit": "teeth",
+      "wormTeeth": 0
+    },
+    "mgen": {
+      "focalLengthMm": 0.0,
+      "pixelMargin": 10,
+      "port": null
+    },
+    "phd2": {
+      "autoLaunch": true,
+      "exePath": null,
+      "host": "localhost",
+      "instance": 1,
+      "port": 4400,
+      "profile": null
+    },
+    "source": "internal"
+  },
+  "imaging": {
+    "directory": null,
+    "fileFormat": "fits",
+    "fits": {
+      "compression": "none"
+    },
+    "nameTemplates": {
+      "bias": "{date12}/{type}/{datetime}_{sensorTempC}_{frame:04}",
+      "dark": "{date12}/{type}/{datetime}_{exposureS}s_{sensorTempC}_{frame:04}",
+      "flat": "{date12}/{type}/{datetime}_{filter}_{exposureS}s_{frame:04}",
+      "light": "{date12}/{type}/{datetime}_{filter}_{sensorTempC}_{exposureS}s_{frame:04}",
+      "snapshot": "snapshots/{datetime}_{exposureS}s"
+    },
+    "saveQueueLength": 2,
+    "xisf": {
+      "checksum": "none",
+      "compression": "none",
+      "shuffle": false
+    }
+  },
+  "planetarium": {
+    "c2a": {
+      "host": "localhost",
+      "port": 5876
+    },
+    "cartesDuCiel": {
+      "host": "localhost",
+      "port": 3292
+    },
+    "hnsky": {
+      "host": "localhost",
+      "port": 7700
+    },
+    "preferred": null,
+    "stellarium": {
+      "host": "localhost",
+      "port": 8090
+    },
+    "theSkyX": {
+      "host": "localhost",
+      "port": 3040
+    },
+    "theSkyXUseSelectedObject": false
+  },
+  "polarAdjuster": {
+    "address": "",
+    "automatic": true,
+    "kind": "none",
+    "settings": null
+  },
+  "preview": {
+    "debayer": true,
+    "stretch": {
+      "linked": true,
+      "shadowClipMad": -2.8,
+      "targetMedian": 0.2
+    }
+  },
+  "rotator": {
+    "range": "full",
+    "rangeStartDeg": 0.0
+  },
+  "scheduler": {
+    "exposureThrottlePercent": 125,
+    "idleWaitMaxS": 1800,
+    "overheads": {
+      "autofocusS": 180.0,
+      "ditherS": 10.0,
+      "filterChangeS": 10.0,
+      "flipS": 300.0,
+      "targetChangeS": 180.0
+    },
+    "parkOnWait": false,
+    "retainChildren": 50,
+    "weights": {
+      "meridianWindow": 75,
+      "moonTolerance": 0,
+      "percentComplete": 50,
+      "priority": 50,
+      "settingSoonest": 50,
+      "stickiness": 67
+    }
+  },
+  "schemaVersion": 3,
+  "site": {
+    "elevationM": 520.0,
+    "horizon": [],
+    "latitudeDeg": 48.137,
+    "longitudeDeg": 11.575,
+    "name": "Backyard",
+    "observatory": "",
+    "observer": ""
+  },
+  "targetFavorites": [],
+  "telescope": {
+    "altitudeKnobClockwise": "up",
+    "apertureMm": 51.0,
+    "azimuthKnobClockwise": "left",
+    "flipAutofocus": false,
+    "flipPauseMinutes": 0.0,
+    "flipRotateImage": false,
+    "focalLengthMm": 250.0,
+    "focalRatio": null,
+    "mountSiteSync": "ask",
+    "mountTimeSync": "whenMissing",
+    "name": "RedCat 51",
+    "pierSideReversed": false,
+    "reverseDec": false,
+    "reverseRa": false
+  }
+}

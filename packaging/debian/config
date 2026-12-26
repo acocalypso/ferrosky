@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+set -e
+
+. /usr/share/debconf/confmodule
+db_input high ferrosky/web || true
+db_input high ferrosky/mcp || true
+db_go || true

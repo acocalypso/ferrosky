@@ -1,0 +1,31 @@
+[package]
+name = "ferrosky-imageio"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+ferrosky-core = { workspace = true }
+flate2 = "1"
+jiff = { workspace = true }
+lz4 = "1.28"
+roxmltree = "0.21"
+sha1 = "0.11"
+sha2 = "0.11"
+sha3 = "0.12"
+tempfile = { workspace = true }
+tiff = { version = "0.11.3", default-features = false, features = ["deflate", "lzw"] }
+zstd = { version = "0.14", default-features = false }
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "fits"
+harness = false

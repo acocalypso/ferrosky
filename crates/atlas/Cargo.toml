@@ -1,0 +1,34 @@
+[package]
+name = "ferrosky-atlas"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Native sky atlas projection, layers and observing overlays"
+
+[lints]
+workspace = true
+
+[features]
+gpu = ["dep:egui-wgpu"]
+atlas-render = ["dep:egui_kittest","gpu","dep:wgpu","image/jpeg"]
+
+[dependencies]
+egui = { version = "0.38.1", default-features = false, features = ["default_fonts"] }
+egui_kittest = {version = "0.38.1",features=["wgpu","snapshot"],optional=true}
+egui-wgpu = {version="0.38.1",optional=true}
+wgpu = {version="30",optional=true}
+image = { version = "0.25",default-features=false,features=["png"]}
+ferrosky-astrometry = { workspace = true }
+ferrosky-core = { workspace = true }
+ferrosky-hips = { path = "../hips" }
+jiff = { workspace = true }
+
+[dev-dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[example]]
+name = "atlas_perf"
+required-features = ["atlas-render"]

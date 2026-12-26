@@ -1,0 +1,75 @@
+# The manifest of the example plugin. `ferrosky plugin pack` puts it into the package.
+id = "hello"
+name = "Hello"
+version = "0.1.0"
+license = "MPL-2.0"
+authors = ["Christian Wöhrle"]
+repository = "https://github.com/acocalypso/ferrosky"
+ferrosky = ">=0.2.5"
+protocol = 1
+scope = "control"
+
+# The program for each system the package supports.
+[entry]
+x86_64-pc-windows-msvc = "plugin-hello.exe"
+x86_64-unknown-linux-gnu = "plugin-hello"
+aarch64-unknown-linux-gnu = "plugin-hello"
+x86_64-apple-darwin = "plugin-hello"
+aarch64-apple-darwin = "plugin-hello"
+
+[permissions]
+devices = ["camera"]
+frameStream = true
+routes = [
+  { path = "/state", scope = "read" },
+  { path = "/speed", scope = "control" },
+]
+
+[extensions.settings]
+title = "Hello"
+
+[extensions.settings.schema]
+type = "object"
+
+[extensions.settings.schema.properties.exposureS]
+type = "number"
+title = "Exposure"
+description = "Exposure time of the test frames in seconds"
+minimum = 0.001
+maximum = 60
+default = 2.0
+
+[[extensions.instructions]]
+kind = "wait-for-stars"
+name = "Wait for stars"
+description = "Takes test frames until enough stars are visible"
+
+[extensions.instructions.settings]
+type = "object"
+
+[extensions.instructions.settings.properties.stars]
+type = "integer"
+title = "Stars"
+minimum = 1
+maximum = 1000
+default = 10
+
+[extensions.instructions.settings.properties.timeoutMin]
+type = "number"
+title = "Give up after (minutes)"
+minimum = 0.1
+maximum = 600
+default = 30
+
+[[extensions.panels]]
+id = "main"
+title = "Hello"
+placement = "toolsPage"
+items = [
+  { type = "text", text = "Measures how many frames per second reach a plugin." },
+  { type = "value", label = "Stars in the last test frame", source = { route = "/state", pointer = "/stars" } },
+  { type = "value", label = "Frames per second", decimals = 1, source = { event = "speed", pointer = "/fps" } },
+  { type = "value", label = "Lost frames", source = { event = "speed", pointer = "/dropped" } },
+  { type = "chart", title = "Speed", unit = "fps", series = [{ label = "Frames per second", source = { event = "speed", pointer = "/fps" } }] },
+  { type = "button", label = "Measure for 10 seconds", route = "/speed" },
+]

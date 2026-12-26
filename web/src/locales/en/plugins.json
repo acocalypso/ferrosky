@@ -1,0 +1,21 @@
+{
+  "plugins.fromPlugins": "From plugins",
+  "plugins.panelOf": "From the plugin {plugin}",
+  "plugins.unknownItem": "{plugin} shows something here that this version of Ferrosky does not know ({kind}). Updating Ferrosky helps.",
+  "plugins.noValues": "No values yet.",
+  "plugins.pictureLoading": "Loading {picture} ...",
+  "plugins.moreRows": "{shown} of {all} rows.",
+  "plugins.cancel": "Cancel",
+  "plugins.working": "Working ...",
+  "plugins.done": "Done.",
+  "plugins.yes": "Yes",
+  "plugins.no": "No",
+  "plugins.number": "Enter a finite number.",
+  "plugins.wholeNumber": "Enter a whole number.",
+  "plugins.json": "Enter valid JSON.",
+  "plugins.atLeast": "Enter a value of at least {min}.",
+  "plugins.atMost": "Enter a value of at most {max}.",
+  "plugins.above": "Enter a value above {min}.",
+  "plugins.below": "Enter a value below {max}.",
+  "plugins.range": "Enter a value from {min} to {max}."
+}

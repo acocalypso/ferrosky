@@ -1,0 +1,144 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "bins/*", "examples/rust-client", "examples/plugin-hello", "tests/e2e", "xtask"]
+
+[workspace.package]
+authors = ["Christian Wöhrle"]
+version = "0.2.32"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[workspace.dependencies]
+# internal
+ferrosky-core = { path = "crates/core" }
+ferrosky-ascom = { path = "crates/ascom" }
+ferrosky-ascom-model = { path = "crates/ascom-model" }
+ferrosky-astrometry = { path = "crates/astrometry" }
+ferrosky-autofocus = { path = "crates/autofocus" }
+ferrosky-image = { path = "crates/image" }
+ferrosky-imageio = { path = "crates/imageio" }
+ferrosky-equipment = { path = "crates/equipment" }
+ferrosky-dev-sim = { path = "crates/dev-sim" }
+ferrosky-dev-alpaca = { path = "crates/dev-alpaca" }
+ferrosky-dev-peer = { path = "crates/dev-peer" }
+ferrosky-dev-gphoto = { path = "crates/dev-gphoto" }
+ferrosky-dev-mgen = { path = "crates/dev-mgen" }
+ferrosky-dev-onstep = { path = "crates/dev-onstep" }
+ferrosky-indi = { path = "crates/indi" }
+ferrosky-sdk-asi = { path = "crates/sdk-asi" }
+ferrosky-sdk-atik = { path = "crates/sdk-atik" }
+ferrosky-sdk-canon = { path = "crates/sdk-canon" }
+ferrosky-sdk-fli = { path = "crates/sdk-fli" }
+ferrosky-sdk-host = { path = "crates/sdk-host" }
+ferrosky-sdk-moravian = { path = "crates/sdk-moravian" }
+ferrosky-sdk-oasis = { path = "crates/sdk-oasis" }
+ferrosky-sdk-player-one = { path = "crates/sdk-player-one" }
+ferrosky-sdk-qhy = { path = "crates/sdk-qhy" }
+ferrosky-sdk-sbig = { path = "crates/sdk-sbig" }
+ferrosky-sdk-svbony = { path = "crates/sdk-svbony" }
+ferrosky-sdk-touptek = { path = "crates/sdk-touptek" }
+ferrosky-sdk-zwo = { path = "crates/sdk-zwo" }
+ferrosky-profile = { path = "crates/profile" }
+ferrosky-imaging = { path = "crates/imaging" }
+# The native Skyshot solver is opt-in per binary; ferroskyd enables it by default.
+ferrosky-app = { path = "crates/app", default-features = false }
+# The MCP endpoint is the `mcp` feature (on by default in ferroskyd).
+ferrosky-api = { path = "crates/api", default-features = false }
+ferrosky-testkit = { path = "crates/testkit" }
+ferrosky-proto = { path = "crates/proto", version = "0.2.32" }
+ferrosky-coord = { path = "crates/coord" }
+ferrosky-client = { path = "crates/client" }
+ferrosky-guide-engine = { path = "crates/guide-engine" }
+ferrosky-guiding = { path = "crates/guiding" }
+ferrosky-sequencer = { path = "crates/sequencer" }
+ferrosky-nina-import = { path = "crates/nina-import" }
+ferrosky-expr = { path = "crates/expr" }
+ferrosky-scheduler = { path = "crates/scheduler" }
+ferrosky-notify = { path = "crates/notify" }
+ferrosky-gnss = { path = "crates/gnss" }
+ferrosky-planetarium = { path = "crates/planetarium" }
+ferrosky-mcp = { path = "crates/mcp" }
+ferrosky-livestack = { path = "crates/livestack" }
+ferrosky-plugin-meta = { path = "crates/plugin-meta", version = "0.2.32" }
+ferrosky-framering = { path = "crates/framering", version = "0.2.32" }
+ferrosky-plugin = { path = "crates/plugin", version = "0.2.32" }
+
+# external
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "fs"] }
+tokio-util = "0.7"
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+# The bundled time zones serve systems without a zoneinfo folder, such as slim Linux images.
+jiff = { version = "1", features = ["serde", "tzdb-bundle-always"] }
+mdns-sd = { version = "0.23", default-features = false }
+serialport = { version = "4.10", default-features = false }
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "component"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+parking_lot = "0.13"
+rayon = "1"
+bytes = "1"
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.7", features = ["cors", "compression-gzip", "compression-br", "request-id", "trace"] }
+tower = "0.5"
+http-body-util = "0.1"
+utoipa = { version = "6", features = ["uuid", "jiff_0_2"] }
+argon2 = "0.6"
+rand = "0.10"
+ipnet = { version = "2", features = ["serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-appender = "0.2"
+tracing-journald = "0.3"
+directories = "6"
+toml = "1"
+png = "0.18"
+jpeg-encoder = "0.7"
+base64 = "0.23"
+hex = "0.4"
+criterion = "0.8"
+insta = { version = "1", features = ["json"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "query", "form"] }
+tokio-tungstenite = "0.30"
+tempfile = "3"
+proptest = "1"
+multiversion = "0.9"
+clap = { version = "4", features = ["derive"] }
+flate2 = "1"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+semver = { version = "1", features = ["serde"] }
+tar = { version = "0.4", default-features = false }
+minisign-verify = "0.3"
+minisign = "0.11"
+# Plugin child processes in a job object / process group (ARCHITECTURE section 16 audit).
+process-wrap = { version = "11.1", default-features = false, features = ["tokio1", "job-object", "process-group", "kill-on-drop"] }
+# Official MCP SDK. Exact pin; only ferrosky-mcp imports it (docs/ARCHITECTURE.md, MCP SDK decision).
+rmcp = { version = "=3.17.0", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+similar_names = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+
+# Disk budget: full debug info made each target directory 30-70 GB. Line tables keep
+# backtraces and debugger stepping usable; dependencies carry no debug info.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

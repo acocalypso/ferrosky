@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# Packages for Arch Linux and its relatives such as CachyOS, from the files of a release:
+# `ferrosky` (daemon, command line, web interface) and `ferrosky-gui` (desktop app).
+# See packaging/README.md.
+
+pkgbase=ferrosky
+pkgname=(ferrosky ferrosky-gui)
+pkgver=0.0.0
+pkgrel=1
+arch=(x86_64 aarch64)
+url='https://github.com/acocalypso/ferrosky'
+license=(MPL-2.0)
+options=(!strip !debug)
+source_x86_64=("$url/releases/download/v$pkgver/ferrosky-$pkgver-linux-x86_64.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/ferrosky-$pkgver-linux-aarch64.tar.gz")
+sha256sums_x86_64=(SKIP)
+sha256sums_aarch64=(SKIP)
+
+_gui=(
+    bin/ferrosky-gui
+    share/applications
+    share/icons
+)
+
+package_ferrosky() {
+    pkgdesc='Astrophotography suite: daemon for the equipment, command line and web interface'
+    depends=(ca-certificates glibc gcc-libs systemd)
+    optdepends=('ferrosky-gui: desktop app')
+    install=ferrosky.install
+    backup=(etc/ferrosky/setup.toml)
+
+    mkdir -p "$pkgdir/usr"
+    cp -a "$srcdir/ferrosky-$pkgver-linux-$CARCH/." "$pkgdir/usr/"
+    local path
+    for path in "${_gui[@]}"; do
+        rm -r "${pkgdir:?}/usr/$path"
+    done
+    install -Dm644 "$startdir/ferrosky.sysusers" "$pkgdir/usr/lib/sysusers.d/ferrosky.conf"
+    install -Dm644 "$startdir/setup.toml" "$pkgdir/etc/ferrosky/setup.toml"
+}
+
+package_ferrosky-gui() {
+    pkgdesc='Astrophotography suite: desktop app'
+    depends=("ferrosky=$pkgver" glibc gcc-libs hicolor-icon-theme libxkbcommon libglvnd vulkan-icd-loader
+        wayland libx11 libxcursor libxi libxrandr)
+    optdepends=('vulkan-driver: graphics driver of your card')
+
+    local path
+    for path in "${_gui[@]}"; do
+        mkdir -p "$pkgdir/usr/$(dirname "$path")"
+        cp -a "$srcdir/ferrosky-$pkgver-linux-$CARCH/$path" "$pkgdir/usr/$path"
+    done
+    install -Dm644 "$srcdir/ferrosky-$pkgver-linux-$CARCH/share/licenses/ferrosky/LICENSE" \
+        "$pkgdir/usr/share/licenses/ferrosky-gui/LICENSE"
+}

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestoreConfigFile>$(MSBuildProjectDirectory)/NuGet.Config</RestoreConfigFile>
+    <NinaCheckout Condition="'$(NinaCheckout)' == ''">$(MSBuildProjectDirectory)/../../reference/nina</NinaCheckout>
+    <OracleCache Condition="'$(OracleCache)' == '' And '$(USERPROFILE)' != ''">$(USERPROFILE)/.nuget/packages</OracleCache>
+    <OracleCache Condition="'$(OracleCache)' == ''">$(HOME)/.nuget/packages</OracleCache>
+    <NCalcVersion>7.0.0</NCalcVersion>
+    <ImmutableVersion Condition="'$(ImmutableVersion)' == ''">10.0.1</ImmutableVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="NCalc.Sync" HintPath="$(OracleCache)/ncalcsync/$(NCalcVersion)/lib/net8.0/NCalc.Sync.dll" />
+    <Reference Include="NCalc.Core" HintPath="$(OracleCache)/ncalc.core/$(NCalcVersion)/lib/net8.0/NCalc.Core.dll" />
+    <Reference Include="NCalc.Parser" HintPath="$(OracleCache)/ncalc.parser/$(NCalcVersion)/lib/net8.0/NCalc.Parser.dll" />
+    <Reference Include="NCalc.Domain" HintPath="$(OracleCache)/ncalc.domain/$(NCalcVersion)/lib/net8.0/NCalc.Domain.dll" />
+    <Reference Include="Parlot" HintPath="$(OracleCache)/parlot/1.5.8/lib/net8.0/Parlot.dll" />
+    <Reference Include="ExtendedNumerics.BigDecimal" HintPath="$(OracleCache)/extendednumerics.bigdecimal/3003.2.0.161/lib/net8.0/ExtendedNumerics.BigDecimal.dll" />
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions" HintPath="$(OracleCache)/microsoft.extensions.logging.abstractions/10.0.10/lib/net8.0/Microsoft.Extensions.Logging.Abstractions.dll" />
+    <Reference Include="Microsoft.Extensions.DependencyInjection.Abstractions" HintPath="$(OracleCache)/microsoft.extensions.dependencyinjection.abstractions/10.0.10/lib/net8.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll" />
+    <Reference Include="System.Collections.Immutable" HintPath="$(OracleCache)/system.collections.immutable/$(ImmutableVersion)/lib/net8.0/System.Collections.Immutable.dll" />
+    <Compile Include="$(NinaCheckout)/NINA.Sequencer/Logic/NCalcExpressionAdapter.cs" />
+    <Compile Include="$(NinaCheckout)/NINA.Sequencer/Logic/NCalcSymbolFunctionArguments.cs" />
+    <Compile Include="$(NinaCheckout)/NINA.Sequencer/Logic/ISymbolFunctionArguments.cs" />
+    <Compile Include="$(NinaCheckout)/NINA.Sequencer/Logic/SymbolFunction.cs" />
+    <Compile Include="$(NinaCheckout)/NINA.Sequencer/Logic/SymbolFunctions/*.cs" />
+  </ItemGroup>
+</Project>

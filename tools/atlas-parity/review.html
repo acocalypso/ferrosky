@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><style>body{background:#181818;margin:0;color:white}section{display:flex}div{position:relative;overflow:hidden}canvas{position:absolute;inset:0}</style>
+<body><script type=module>
+import {createCelestiaAtlasViewer} from '../../reference/celestia_atlas/src/public-api.js';
+import {rasterizeMilkyWayPanorama} from '../../reference/celestia_atlas/src/core/landscape.js';
+import {projectEquatorial} from '../../reference/celestia_atlas/src/core/projection.js';
+const source=new Image();
+source.src='../../reference/celestia_atlas/assets/milky-way.webp';
+await new Promise((ok,fail)=>{source.onload=ok;source.onerror=fail;});
+const buffer=new OffscreenCanvas(source.width,source.height).getContext('2d');
+buffer.drawImage(source,0,0);
+const panorama=buffer.getImageData(0,0,source.width,source.height);
+const scenes=await (await fetch('scenes.json')).json();
+const offset=Number(location.search.slice(1))||0;
+for(const s of scenes.slice(offset,offset+5)){
+const pair=document.createElement('section'),container=document.createElement('div'),image=new Image();
+image.src='goldens/scene-'+String(s.id).padStart(2,'0')+'.png';
+container.style.width=s.width+'px';container.style.height=s.height+'px';
+pair.append(container,image);document.body.append(pair);
+try{
+const observer={latitudeDeg:s.latitudeDeg,longitudeDeg:s.longitudeDeg,elevationM:100};
+const view={center:{raDeg:s.raDeg,decDeg:s.decDeg,frame:'J2000'},fovDeg:s.fovDeg,rotationDeg:s.rotation,mirrorX:s.mirror};
+// The standalone viewer clamps FOV to 130 degrees and sets its own orientation.
+// Default to the JS core so every rotated and wide fixture uses the exact input.
+if(location.hash!=='#viewer'){
+ const canvas=document.createElement('canvas');
+ canvas.width=s.width;canvas.height=s.height;container.append(canvas);
+ const ctx=canvas.getContext('2d');
+ const raster=rasterizeMilkyWayPanorama({panorama,view,observer,timestampUtcMs:s.at,canvasWidth:s.width,canvasHeight:s.height,outputWidth:s.width,hideBelowHorizon:false});
+ ctx.putImageData(new ImageData(raster.data,s.width,s.height),0,0);
+ for(const [name,raDeg,decDeg] of s.objects){
+   const {x,y}=projectEquatorial({raDeg,decDeg,frame:'J2000'},view,s.width,s.height);
+   ctx.fillStyle='white';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();ctx.fillText(name,x+8,y);
+ }
+ continue;
+}
+const viewer=createCelestiaAtlasViewer({container,skySurveySource:null,devicePixelRatioCap:1,
+stars:s.objects.map(([id,raDeg,decDeg])=>({id,name:id,raDeg,decDeg,mag:3,frame:'J2000'}))});
+viewer.setObserver({latitudeDeg:s.latitudeDeg,longitudeDeg:s.longitudeDeg,elevationM:100});
+viewer.setDisplayOptions({hideBelowHorizon:false,atmosphere:false,solarSystem:false,comets:false,ecliptic:true});
+viewer.setTime(s.at);viewer.setTimeRate(0);
+viewer.setCoordinateMode('equatorial');
+viewer.setView({center:{raDeg:s.raDeg,decDeg:s.decDeg,frame:'J2000'},fovDeg:s.fovDeg,rotationDeg:s.rotation,mirrorX:s.mirror});
+viewer.resume();
+}catch(e){container.textContent=e.message}
+}
+</script>

@@ -1,0 +1,3108 @@
+{
+  "oracle": {
+    "ncalc": "7.0.0.0",
+    "immutable": "10.0.1+fad253f51b461736dfd3cd9c15977bb7493becef",
+    "timeZone": "W. Europe Standard Time"
+  },
+  "cases": [
+    {
+      "id": "int",
+      "expression": "42",
+      "expected": {
+        "kind": "int",
+        "value": 42
+      }
+    },
+    {
+      "id": "wide",
+      "expression": "2147483648",
+      "expected": {
+        "kind": "long",
+        "value": 2147483648
+      }
+    },
+    {
+      "id": "negative-wide",
+      "expression": "-2147483648",
+      "expected": {
+        "kind": "long",
+        "value": -2147483648
+      }
+    },
+    {
+      "id": "int-overflow",
+      "expression": "2147483647 + 1",
+      "expected": {
+        "kind": "int",
+        "value": -2147483648
+      }
+    },
+    {
+      "id": "long-overflow",
+      "expression": "9223372036854775807 + 1",
+      "expected": {
+        "kind": "long",
+        "value": -9223372036854775808
+      }
+    },
+    {
+      "id": "wide-literal",
+      "expression": "9223372036854775808",
+      "expected": {
+        "kind": "float",
+        "value": 9.223372036854776e+18
+      }
+    },
+    {
+      "id": "hex",
+      "expression": "0xff",
+      "expected": {
+        "kind": "int",
+        "value": 255
+      }
+    },
+    {
+      "id": "hex-long",
+      "expression": "0xFFFFFFFF",
+      "expected": {
+        "kind": "long",
+        "value": 4294967295
+      }
+    },
+    {
+      "id": "hex-signed",
+      "expression": "0xFFFFFFFFFFFFFFFF",
+      "expected": {
+        "kind": "int",
+        "value": -1
+      }
+    },
+    {
+      "id": "binary",
+      "expression": "0b1101",
+      "expected": {
+        "kind": "int",
+        "value": 13
+      }
+    },
+    {
+      "id": "octal",
+      "expression": "0o17",
+      "expected": {
+        "kind": "int",
+        "value": 15
+      }
+    },
+    {
+      "id": "scientific",
+      "expression": "2e-2",
+      "expected": {
+        "kind": "float",
+        "value": 0.02
+      }
+    },
+    {
+      "id": "fraction",
+      "expression": ".5",
+      "expected": {
+        "kind": "float",
+        "value": 0.5
+      }
+    },
+    {
+      "id": "trailing-period",
+      "expression": "1.",
+      "expected": {
+        "kind": "float",
+        "value": 1
+      }
+    },
+    {
+      "id": "floating-overflow",
+      "expression": "1e309",
+      "expected": {
+        "kind": "float",
+        "value": "Infinity"
+      }
+    },
+    {
+      "id": "bool-case",
+      "expression": "TRUE",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "single-escape",
+      "expression": "'it\\'s clear'",
+      "expected": {
+        "kind": "text",
+        "value": "it's clear"
+      }
+    },
+    {
+      "id": "double-escape",
+      "expression": "\"A\\nB\\tC\"",
+      "expected": {
+        "kind": "text",
+        "value": "A\nB\tC"
+      }
+    },
+    {
+      "id": "unicode-escape",
+      "expression": "'\\u0041'",
+      "expected": {
+        "kind": "text",
+        "value": "A"
+      }
+    },
+    {
+      "id": "date",
+      "expression": " #2025/11/12# ",
+      "expected": {
+        "kind": "date_time",
+        "value": "2025-11-12T00:00:00.0000000"
+      }
+    },
+    {
+      "id": "us-date",
+      "expression": "#11/12/2025#",
+      "expected": {
+        "kind": "date_time",
+        "value": "2025-11-12T00:00:00.0000000"
+      }
+    },
+    {
+      "id": "time-literal",
+      "expression": "#01:02:03#",
+      "expected": {
+        "kind": "duration",
+        "value": 37230000000
+      }
+    },
+    {
+      "id": "group",
+      "expression": "(2)",
+      "expected": {
+        "kind": "int",
+        "value": 2
+      }
+    },
+    {
+      "id": "list",
+      "expression": "(1,'two',false,(3,4))",
+      "expected": {
+        "kind": "list",
+        "value": [
+          {
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "kind": "text",
+            "value": "two"
+          },
+          {
+            "kind": "bool",
+            "value": false
+          },
+          {
+            "kind": "list",
+            "value": [
+              {
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "kind": "int",
+                "value": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-list",
+      "expression": "()",
+      "expected": {
+        "kind": "list",
+        "value": []
+      }
+    },
+    {
+      "id": "precedence",
+      "expression": "2 + 3 * 4",
+      "expected": {
+        "kind": "int",
+        "value": 14
+      }
+    },
+    {
+      "id": "group-precedence",
+      "expression": "(2+3)*4",
+      "expected": {
+        "kind": "int",
+        "value": 20
+      }
+    },
+    {
+      "id": "subtract",
+      "expression": "7-4",
+      "expected": {
+        "kind": "int",
+        "value": 3
+      }
+    },
+    {
+      "id": "positive",
+      "expression": "+2",
+      "expected": {
+        "kind": "int",
+        "value": 2
+      }
+    },
+    {
+      "id": "power",
+      "expression": "2**3**2",
+      "expected": {
+        "kind": "float",
+        "value": 512
+      }
+    },
+    {
+      "id": "power-unary",
+      "expression": "-2**2",
+      "expected": {
+        "kind": "float",
+        "value": -4
+      }
+    },
+    {
+      "id": "power-negative",
+      "expression": "2**-3",
+      "expected": {
+        "kind": "float",
+        "value": 0.125
+      }
+    },
+    {
+      "id": "power-negative-product",
+      "expression": "2*-3**2",
+      "expected": {
+        "kind": "float",
+        "value": -18
+      }
+    },
+    {
+      "id": "floating-division",
+      "expression": "8/3",
+      "expected": {
+        "kind": "float",
+        "value": 2.6666666666666665
+      }
+    },
+    {
+      "id": "divide-zero",
+      "expression": "5/0",
+      "expected": {
+        "kind": "float",
+        "value": "Infinity"
+      }
+    },
+    {
+      "id": "divide-nan",
+      "expression": "0/0",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "float-mod-zero",
+      "expression": ".1 % 0",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "int-mod-zero",
+      "expression": "5 % 0",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Attempted to divide by zero."
+      }
+    },
+    {
+      "id": "integer-mod",
+      "expression": "-7 % 4",
+      "expected": {
+        "kind": "int",
+        "value": -3
+      }
+    },
+    {
+      "id": "bool-add",
+      "expression": "true + true",
+      "expected": {
+        "kind": "eval_error",
+        "message": "True + True: Boolean, Boolean"
+      }
+    },
+    {
+      "id": "bool-multiply",
+      "expression": "true * 2",
+      "expected": {
+        "kind": "eval_error",
+        "message": "True * 2: Boolean, Int32"
+      }
+    },
+    {
+      "id": "bool-divide",
+      "expression": "true/2",
+      "expected": {
+        "kind": "float",
+        "value": 0.5
+      }
+    },
+    {
+      "id": "numeric-string",
+      "expression": "'3' + 1",
+      "expected": {
+        "kind": "float",
+        "value": 4
+      }
+    },
+    {
+      "id": "numeric-string-both",
+      "expression": "'2' + '3'",
+      "expected": {
+        "kind": "float",
+        "value": 5
+      }
+    },
+    {
+      "id": "numeric-string-subtract",
+      "expression": "'3' - 1",
+      "expected": {
+        "kind": "float",
+        "value": 2
+      }
+    },
+    {
+      "id": "string-add",
+      "expression": "'a' + 'b'",
+      "expected": {
+        "kind": "text",
+        "value": "ab"
+      }
+    },
+    {
+      "id": "string-mixed",
+      "expression": "'a' + 1",
+      "expected": {
+        "kind": "eval_error",
+        "message": "The input string 'a' was not in a correct format."
+      }
+    },
+    {
+      "id": "equal-widths",
+      "expression": "4 = 4.0",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "equal-types",
+      "expression": "'4' == 4",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "equal-spelling",
+      "expression": "'02' == '2'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "case-sensitive-equality",
+      "expression": "'ABC' = 'abc'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "equal-bool-coercion",
+      "expression": "'true' = true",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "bad-bool-coercion",
+      "expression": "'1' = true",
+      "expected": {
+        "kind": "eval_error",
+        "message": "String '1' was not recognized as a valid Boolean."
+      }
+    },
+    {
+      "id": "different",
+      "expression": "1 != 2",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "different-sql",
+      "expression": "1 <> 2",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "less",
+      "expression": "1<2",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "less-equal",
+      "expression": "2<=2",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "greater",
+      "expression": "3>2",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "greater-equal",
+      "expression": "3>=3",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "string-order",
+      "expression": "'a' < 'B'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "symbolic-not",
+      "expression": "!0",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "word-not",
+      "expression": "NOT false",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "short-or",
+      "expression": "true || Missing()",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "short-and",
+      "expression": "false && Missing()",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "word-bool",
+      "expression": "true aNd false oR true",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "number-as-boolean",
+      "expression": "true && 1",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "string-as-boolean",
+      "expression": "'1' AND true",
+      "expected": {
+        "kind": "eval_error",
+        "message": "String '1' was not recognized as a valid Boolean."
+      }
+    },
+    {
+      "id": "ternary",
+      "expression": "false ? Missing() : 7",
+      "expected": {
+        "kind": "int",
+        "value": 7
+      }
+    },
+    {
+      "id": "nested-ternary",
+      "expression": "true ? false ? 1 : 2 : 3",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "complement",
+      "expression": "~0",
+      "expected": {
+        "kind": "unsigned",
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "bad-complement",
+      "expression": "~(-1)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Value was either too large or too small for a UInt64."
+      }
+    },
+    {
+      "id": "bit-and",
+      "expression": "7 & 4",
+      "expected": {
+        "kind": "unsigned",
+        "value": 4
+      }
+    },
+    {
+      "id": "bit-or",
+      "expression": "7 | 8",
+      "expected": {
+        "kind": "unsigned",
+        "value": 15
+      }
+    },
+    {
+      "id": "bit-xor",
+      "expression": "2 ^ 3",
+      "expected": {
+        "kind": "unsigned",
+        "value": 1
+      }
+    },
+    {
+      "id": "bit-left",
+      "expression": "1 << 33",
+      "expected": {
+        "kind": "unsigned",
+        "value": 8589934592
+      }
+    },
+    {
+      "id": "bit-right",
+      "expression": "8 >> 1 + 1",
+      "expected": {
+        "kind": "unsigned",
+        "value": 2
+      }
+    },
+    {
+      "id": "negative-bit-value",
+      "expression": "-1 & 1",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Value was either too large or too small for a UInt64."
+      }
+    },
+    {
+      "id": "in-list",
+      "expression": "3 in (1,3)",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "not-in-list",
+      "expression": "3 not in (1,3)",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-single",
+      "expression": "2 in (2)",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "in-substring",
+      "expression": "'a' in ('abc')",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "in-empty",
+      "expression": "2 in ()",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like",
+      "expression": "'abc' like 'a_c'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-case",
+      "expression": "'ABC' like 'abc'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like-percentage",
+      "expression": "'abc' like 'a%'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "numeric-like",
+      "expression": "1 like '1'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "not-like",
+      "expression": "1 not like 'x'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "parsed-symbol",
+      "expression": "camera.Gain * 2 > guider_rms",
+      "symbols": {
+        "camera.Gain": 5,
+        "guider_rms": 0.5
+      },
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "escaped-symbol",
+      "expression": "{target altitude} + [offset arcsec]",
+      "symbols": {
+        "target altitude": 10,
+        "offset arcsec": 2
+      },
+      "expected": {
+        "kind": "int",
+        "value": 12
+      }
+    },
+    {
+      "id": "symbol-case",
+      "expression": "camera.gain",
+      "symbols": {
+        "camera.Gain": 5
+      },
+      "expected": {
+        "kind": "eval_error",
+        "message": "Parameter camera.gain not defined."
+      }
+    },
+    {
+      "id": "escaped-keyword",
+      "expression": "[true]",
+      "symbols": {
+        "true": 4
+      },
+      "expected": {
+        "kind": "int",
+        "value": 4
+      }
+    },
+    {
+      "id": "host-null",
+      "expression": "available",
+      "symbols": {
+        "available": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "unicode-symbol",
+      "expression": "étoile",
+      "symbols": {
+        "étoile": 7
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "symbol-lazy",
+      "expression": "If(true, main, Missing)",
+      "symbols": {
+        "main": "visible"
+      },
+      "expected": {
+        "kind": "text",
+        "value": "visible"
+      }
+    },
+    {
+      "id": "missing-symbol",
+      "expression": "Missing",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Parameter Missing not defined."
+      }
+    },
+    {
+      "id": "empty",
+      "expression": "",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "dangling-operator",
+      "expression": "1 +",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "dangling-quote",
+      "expression": "'x",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "parse-identifier-bad",
+      "expression": "A.B.C",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "empty-escaped",
+      "expression": "[]",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "coalesce-unsupported",
+      "expression": "1 ?? 2",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "trailing-argument",
+      "expression": "(1,)",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "bad-decimal-suffix",
+      "expression": "1.2m",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "bad-prefix",
+      "expression": "0d15",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "bad-exponent",
+      "expression": "1e",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "date-dash",
+      "expression": "#2025-11-12#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "short-time",
+      "expression": "#01:02#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "Abs",
+      "expression": "Abs(-2.5)",
+      "expected": {
+        "kind": "float",
+        "value": 2.5
+      }
+    },
+    {
+      "id": "Acos",
+      "expression": "Acos(0.5)",
+      "expected": {
+        "kind": "float",
+        "value": 1.0471975511965979
+      }
+    },
+    {
+      "id": "Asin",
+      "expression": "Asin(0.5)",
+      "expected": {
+        "kind": "float",
+        "value": 0.5235987755982989
+      }
+    },
+    {
+      "id": "Atan",
+      "expression": "Atan(1)",
+      "expected": {
+        "kind": "float",
+        "value": 0.7853981633974483
+      }
+    },
+    {
+      "id": "Avg",
+      "expression": "Avg(2, 4, 9)",
+      "expected": {
+        "kind": "float",
+        "value": 5
+      }
+    },
+    {
+      "id": "Ceiling",
+      "expression": "Ceiling(-2.2)",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "Cos",
+      "expression": "Cos(0.5)",
+      "expected": {
+        "kind": "float",
+        "value": 0.8775825618903728
+      }
+    },
+    {
+      "id": "Exp",
+      "expression": "Exp(1)",
+      "expected": {
+        "kind": "float",
+        "value": 2.718281828459045
+      }
+    },
+    {
+      "id": "Floor",
+      "expression": "Floor(-2.2)",
+      "expected": {
+        "kind": "float",
+        "value": -3
+      }
+    },
+    {
+      "id": "IEEERemainder",
+      "expression": "IEEERemainder(7, 4)",
+      "expected": {
+        "kind": "float",
+        "value": -1
+      }
+    },
+    {
+      "id": "Ln",
+      "expression": "Ln(2)",
+      "expected": {
+        "kind": "float",
+        "value": 0.6931471805599453
+      }
+    },
+    {
+      "id": "Log",
+      "expression": "Log(81, 3)",
+      "expected": {
+        "kind": "float",
+        "value": 4
+      }
+    },
+    {
+      "id": "Log10",
+      "expression": "Log10(10000)",
+      "expected": {
+        "kind": "float",
+        "value": 4
+      }
+    },
+    {
+      "id": "Max",
+      "expression": "Max(-1, -2)",
+      "expected": {
+        "kind": "float",
+        "value": -1
+      }
+    },
+    {
+      "id": "Min",
+      "expression": "Min(-1, -2)",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "Pow",
+      "expression": "Pow(16, 0.5)",
+      "expected": {
+        "kind": "float",
+        "value": 4
+      }
+    },
+    {
+      "id": "Round",
+      "expression": "Round(1.235, 2)",
+      "expected": {
+        "kind": "float",
+        "value": 1.24
+      }
+    },
+    {
+      "id": "Sign",
+      "expression": "Sign(-3)",
+      "expected": {
+        "kind": "int",
+        "value": -1
+      }
+    },
+    {
+      "id": "Sin",
+      "expression": "Sin(0.5)",
+      "expected": {
+        "kind": "float",
+        "value": 0.479425538604203
+      }
+    },
+    {
+      "id": "Sqrt",
+      "expression": "Sqrt(2)",
+      "expected": {
+        "kind": "float",
+        "value": 1.4142135623730951
+      }
+    },
+    {
+      "id": "Tan",
+      "expression": "Tan(0.5)",
+      "expected": {
+        "kind": "float",
+        "value": 0.5463024898437905
+      }
+    },
+    {
+      "id": "Truncate",
+      "expression": "Truncate(-2.9)",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "Mod",
+      "expression": "Mod(-7, 4)",
+      "expected": {
+        "kind": "float",
+        "value": 1
+      }
+    },
+    {
+      "id": "Clamp",
+      "expression": "Clamp(9, -1, 5)",
+      "expected": {
+        "kind": "float",
+        "value": 5
+      }
+    },
+    {
+      "id": "Between",
+      "expression": "Between(-1, -1, 5)",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "Deg",
+      "expression": "Deg(2)",
+      "expected": {
+        "kind": "float",
+        "value": 114.59155902616465
+      }
+    },
+    {
+      "id": "Rad",
+      "expression": "Rad(90)",
+      "expected": {
+        "kind": "float",
+        "value": 1.5707963267948966
+      }
+    },
+    {
+      "id": "Sum",
+      "expression": "Sum(1, 2.5, 0.25)",
+      "expected": {
+        "kind": "float",
+        "value": 3.75
+      }
+    },
+    {
+      "id": "abs-coercion",
+      "expression": "Math.Abs('-5')",
+      "expected": {
+        "kind": "float",
+        "value": 5
+      }
+    },
+    {
+      "id": "function-case",
+      "expression": "aBs(-4)",
+      "expected": {
+        "kind": "float",
+        "value": 4
+      }
+    },
+    {
+      "id": "legacy-function",
+      "expression": "Math_Abs(-3)",
+      "expected": {
+        "kind": "float",
+        "value": 3
+      }
+    },
+    {
+      "id": "single-provider-fallback",
+      "expression": "Legacy.Abs(-5)",
+      "expected": {
+        "kind": "float",
+        "value": 5
+      }
+    },
+    {
+      "id": "arity-low",
+      "expression": "Sum()",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Lbl_SymbolFunctions_Validation_BetweenArguments"
+      }
+    },
+    {
+      "id": "arity-high",
+      "expression": "Abs(1,2)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Lbl_SymbolFunctions_Validation_ExactlyOneArgument"
+      }
+    },
+    {
+      "id": "unknown-function",
+      "expression": "Unregistered(1)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Function not found: Unregistered"
+      }
+    },
+    {
+      "id": "round-even",
+      "expression": "Round(2.5)",
+      "expected": {
+        "kind": "float",
+        "value": 2
+      }
+    },
+    {
+      "id": "round-negative-even",
+      "expression": "Round(-2.5)",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "round-bad-digits",
+      "expression": "Round(1,16)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Rounding digits must be between 0 and 15, inclusive. (Parameter 'digits')"
+      }
+    },
+    {
+      "id": "ieee-rem-positive",
+      "expression": "IEEERemainder(6,4)",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "log-zero",
+      "expression": "Log(10,0)",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "log-one",
+      "expression": "Log(2,1)",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "log-inf",
+      "expression": "Log(10,1e309)",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "math-nan",
+      "expression": "Sqrt(-1)",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "math-nan-min",
+      "expression": "Min(Sqrt(-1),1)",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "math-nan-max",
+      "expression": "Max(1,Sqrt(-1))",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "math-nan-sign",
+      "expression": "Sign(Sqrt(-1))",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Function does not accept floating point Not-a-Number values."
+      }
+    },
+    {
+      "id": "clamp-reversed",
+      "expression": "Clamp(1,5,0)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "'5' cannot be greater than 0."
+      }
+    },
+    {
+      "id": "between-reversed",
+      "expression": "Between(1,5,0)",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "mod-by-zero",
+      "expression": "Mod(5,0)",
+      "expected": {
+        "kind": "float",
+        "value": "NaN"
+      }
+    },
+    {
+      "id": "sum-coercion",
+      "expression": "Sum('1', true, '2e-1')",
+      "expected": {
+        "kind": "float",
+        "value": 2.2
+      }
+    },
+    {
+      "id": "In",
+      "expression": "In(2,1,2.0,Unknown())",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "If",
+      "expression": "If(true,'selected',Unknown())",
+      "expected": {
+        "kind": "text",
+        "value": "selected"
+      }
+    },
+    {
+      "id": "Ifs",
+      "expression": "Ifs(false, Unknown(), true, 8, Unknown())",
+      "expected": {
+        "kind": "int",
+        "value": 8
+      }
+    },
+    {
+      "id": "Defined",
+      "expression": "Defined('camera.Gain')",
+      "symbols": {
+        "camera.Gain": 10
+      },
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "Not",
+      "expression": "Logic.Not(true)",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "not-call",
+      "expression": "Not(false)",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "not-zero-args",
+      "expression": "Not()",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Unable to cast object of type 'System.Object[]' to type 'System.IConvertible'."
+      }
+    },
+    {
+      "id": "not-two-args",
+      "expression": "Not(false, true)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Unable to cast object of type 'System.Object[]' to type 'System.IConvertible'."
+      }
+    },
+    {
+      "id": "in-numeric-text",
+      "expression": "In(2, '2')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-case-sensitive",
+      "expression": "In('A', 'a')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-null",
+      "expression": "In(available, available)",
+      "symbols": {
+        "available": null
+      },
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "if-else-lazy",
+      "expression": "If(false,Unknown(),9)",
+      "expected": {
+        "kind": "int",
+        "value": 9
+      }
+    },
+    {
+      "id": "if-as-bool",
+      "expression": "If(1,'yes','no')",
+      "expected": {
+        "kind": "text",
+        "value": "yes"
+      }
+    },
+    {
+      "id": "ifs-fallback",
+      "expression": "Ifs(false, Unknown(), false, Unknown(), 'fallback')",
+      "expected": {
+        "kind": "text",
+        "value": "fallback"
+      }
+    },
+    {
+      "id": "ifs-even",
+      "expression": "Ifs(false, 1, true, 2)",
+      "expected": {
+        "kind": "int",
+        "value": 2
+      }
+    },
+    {
+      "id": "defined-absent",
+      "expression": "Defined('RMS')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "defined-null",
+      "expression": "Defined('available')",
+      "symbols": {
+        "available": null
+      },
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "StartsWith",
+      "expression": "StartsWith('M31.fit','M31')",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "StrLength",
+      "expression": "StrLength('🎯M31')",
+      "expected": {
+        "kind": "int",
+        "value": 5
+      }
+    },
+    {
+      "id": "StrConcat",
+      "expression": "StrConcat('M',31)",
+      "expected": {
+        "kind": "text",
+        "value": "M31"
+      }
+    },
+    {
+      "id": "StrAtPos",
+      "expression": "StrAtPos('VEGA',1)",
+      "expected": {
+        "kind": "text",
+        "value": "E"
+      }
+    },
+    {
+      "id": "Contains",
+      "expression": "Contains('Perseids','sei')",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "EndsWith",
+      "expression": "EndsWith('capture.fit','.fit')",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "Substring",
+      "expression": "Substring('NGC7000',3,4)",
+      "expected": {
+        "kind": "text",
+        "value": "7000"
+      }
+    },
+    {
+      "id": "ToLower",
+      "expression": "ToLower('VEGA')",
+      "expected": {
+        "kind": "text",
+        "value": "vega"
+      }
+    },
+    {
+      "id": "ToUpper",
+      "expression": "ToUpper('vega')",
+      "expected": {
+        "kind": "text",
+        "value": "VEGA"
+      }
+    },
+    {
+      "id": "text-null",
+      "expression": "StrConcat('M', available)",
+      "symbols": {
+        "available": null
+      },
+      "expected": {
+        "kind": "text",
+        "value": "M"
+      }
+    },
+    {
+      "id": "str-length-num",
+      "expression": "StrLength(5)",
+      "expected": {
+        "kind": "int",
+        "value": -1
+      }
+    },
+    {
+      "id": "str-at-outside",
+      "expression": "StrAtPos('a',1)",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "str-at-negative",
+      "expression": "StrAtPos('a',-1)",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "str-at-rounded",
+      "expression": "StrAtPos('abc',1.8)",
+      "expected": {
+        "kind": "text",
+        "value": "c"
+      }
+    },
+    {
+      "id": "str-at-bad-number",
+      "expression": "StrAtPos('abc','bad')",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "substring-until-end",
+      "expression": "Substring('NGC7000',3)",
+      "expected": {
+        "kind": "text",
+        "value": "7000"
+      }
+    },
+    {
+      "id": "substring-to-end",
+      "expression": "Substring('NGC7000',7)",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "substring-bad-index",
+      "expression": "Substring('NGC7000',-1,2)",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "substring-bad-count",
+      "expression": "Substring('NGC7000',3,-1)",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "substring-past-end",
+      "expression": "Substring('NGC7000',3,9)",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "substring-bad-number",
+      "expression": "Substring('NGC7000','bad')",
+      "expected": {
+        "kind": "eval_error",
+        "message": "The input string 'bad' was not in a correct format."
+      }
+    },
+    {
+      "id": "uppercase-sharp-s",
+      "expression": "ToUpper('Straße')",
+      "expected": {
+        "kind": "text",
+        "value": "STRAßE"
+      }
+    },
+    {
+      "id": "lowercase-capital-i",
+      "expression": "ToLower('İ')",
+      "expected": {
+        "kind": "text",
+        "value": "İ"
+      }
+    },
+    {
+      "id": "lowercase-context",
+      "expression": "ToLower('ΟΣ')",
+      "expected": {
+        "kind": "text",
+        "value": "οσ"
+      }
+    },
+    {
+      "id": "uppercase-accent",
+      "expression": "ToUpper('étoile')",
+      "expected": {
+        "kind": "text",
+        "value": "ÉTOILE"
+      }
+    },
+    {
+      "id": "contains-case",
+      "expression": "Contains('M31','m31')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "Now",
+      "expression": "Now() > 0",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "Hour",
+      "expression": "Hour(1704067200)",
+      "expected": {
+        "kind": "int",
+        "value": 1
+      }
+    },
+    {
+      "id": "Minute",
+      "expression": "Minute(1704067260)",
+      "expected": {
+        "kind": "int",
+        "value": 1
+      }
+    },
+    {
+      "id": "Day",
+      "expression": "Day(1704067200)",
+      "expected": {
+        "kind": "int",
+        "value": 1
+      }
+    },
+    {
+      "id": "Month",
+      "expression": "Month(1704067200)",
+      "expected": {
+        "kind": "int",
+        "value": 1
+      }
+    },
+    {
+      "id": "Year",
+      "expression": "Year(1704067200)",
+      "expected": {
+        "kind": "int",
+        "value": 2024
+      }
+    },
+    {
+      "id": "Dow",
+      "expression": "Dow(1704067200)",
+      "expected": {
+        "kind": "int",
+        "value": 1
+      }
+    },
+    {
+      "id": "AddMinutes",
+      "expression": "AddMinutes(1704067200,30)",
+      "expected": {
+        "kind": "float",
+        "value": 1704069000
+      }
+    },
+    {
+      "id": "AddHours",
+      "expression": "AddHours(1704067200,1.5)",
+      "expected": {
+        "kind": "float",
+        "value": 1704072600
+      }
+    },
+    {
+      "id": "SecondsSince",
+      "expression": "SecondsSince(0) > 86400",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "DateString",
+      "expression": "DateString(1704067200,'yyyy-MM-dd HH:mm:ss')",
+      "expected": {
+        "kind": "text",
+        "value": "2024-01-01 01:00:00"
+      }
+    },
+    {
+      "id": "Random",
+      "expression": "Random() >= 0 and Random() < 1",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "date-time-offset",
+      "expression": "DateString(1720000000,'yyyy-MM-dd HH:mm:ss zzz')",
+      "expected": {
+        "kind": "text",
+        "value": "2024-07-03 11:46:40 +02:00"
+      }
+    },
+    {
+      "id": "date-time-summer-gap",
+      "expression": "AddHours(1711845000,1)",
+      "expected": {
+        "kind": "float",
+        "value": 1711848600
+      }
+    },
+    {
+      "id": "date-time-autumn-fold",
+      "expression": "AddHours(1729989000,1)",
+      "expected": {
+        "kind": "float",
+        "value": 1729996200
+      }
+    },
+    {
+      "id": "date-time-half",
+      "expression": "DateString(1704067200.125,'yyyy-MM-dd HH:mm:ss.fffffff')",
+      "expected": {
+        "kind": "text",
+        "value": "2024-01-01 01:00:00.1250000"
+      }
+    },
+    {
+      "id": "date-time-short",
+      "expression": "DateString(1704067200,'d')",
+      "expected": {
+        "kind": "text",
+        "value": "01/01/2024"
+      }
+    },
+    {
+      "id": "date-time-default",
+      "expression": "DateString(1704067200,'')",
+      "expected": {
+        "kind": "text",
+        "value": "01/01/2024 01:00:00"
+      }
+    },
+    {
+      "id": "date-time-weekday",
+      "expression": "DateString(1704067200,'ddd MMM')",
+      "expected": {
+        "kind": "text",
+        "value": "Mon Jan"
+      }
+    },
+    {
+      "id": "date-time-am-pm",
+      "expression": "DateString(1704067200,'h:mm tt')",
+      "expected": {
+        "kind": "text",
+        "value": "1:00 AM"
+      }
+    },
+    {
+      "id": "date-time-offset-format",
+      "expression": "DateString(1704067200,'o')",
+      "expected": {
+        "kind": "text",
+        "value": "2024-01-01T01:00:00.0000000+01:00"
+      }
+    },
+    {
+      "id": "date-time-default-invalid",
+      "expression": "Year('not a timestamp')",
+      "expected": {
+        "kind": "int",
+        "value": 1
+      }
+    },
+    {
+      "id": "date-time-negative",
+      "expression": "AddMinutes(-1.5,0)",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "date-time-invalid-format",
+      "expression": "DateString(1704067200,'Q')",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Input string was not in a correct format."
+      }
+    },
+    {
+      "id": "date-time-via-now",
+      "expression": "Year(Now()) >= 2025",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "date-time-add-now",
+      "expression": "AddHours(0) > 0",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "random-arity",
+      "expression": "Random(1)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Lbl_SymbolFunctions_Validation_NoArguments"
+      }
+    },
+    {
+      "id": "ternary-right",
+      "expression": "false ? 1 : true ? 2 : 3",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "parenthesized-ternary-yes",
+      "expression": "true ? (false ? 1 : 2) : 3",
+      "expected": {
+        "kind": "int",
+        "value": 2
+      }
+    },
+    {
+      "id": "parenthesized-ternary-no",
+      "expression": "false ? 1 : (true ? 2 : 3)",
+      "expected": {
+        "kind": "int",
+        "value": 2
+      }
+    },
+    {
+      "id": "ternary-spaced-binary",
+      "expression": "1<2 ? 3+4 : 6-7",
+      "expected": {
+        "kind": "int",
+        "value": 7
+      }
+    },
+    {
+      "id": "ternary-in-function",
+      "expression": "Abs(true ? -1 : -2)",
+      "expected": {
+        "kind": "float",
+        "value": 1
+      }
+    },
+    {
+      "id": "double-not",
+      "expression": "not not false",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "unary-bool-plus",
+      "expression": "+true",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "unary-text-plus",
+      "expression": "+'2'",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "unary-bool-negate",
+      "expression": "-true",
+      "expected": {
+        "kind": "eval_error",
+        "message": "0 - True: Int32, Boolean"
+      }
+    },
+    {
+      "id": "unary-text-negate",
+      "expression": "-'2'",
+      "expected": {
+        "kind": "float",
+        "value": -2
+      }
+    },
+    {
+      "id": "compound-not",
+      "expression": "not 0 ** 1",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "compound-complement",
+      "expression": "~0 ** 1",
+      "expected": {
+        "kind": "unsigned",
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "in-single-different",
+      "expression": "2 in (3)",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-numeric-string",
+      "expression": "'2' in (1,2)",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "logic-in-boolean",
+      "expression": "In(true,1)",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-boolean",
+      "expression": "true in (false,1)",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "scalar-in-invalid",
+      "expression": "2 in 123",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "boolean-numeric-eq",
+      "expression": "true = 2",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "string-sort-lowercase-first",
+      "expression": "'a' < 'A'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "string-sort-upper-lower",
+      "expression": "'A' < 'b'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "text-leading-zeroes",
+      "expression": "'1' < '02'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "string-comparison-accent",
+      "expression": "'é' < 'f'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "string-comparison-normalization",
+      "expression": "'é' = 'é'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-newline",
+      "expression": "'a\\nb' like 'a%b'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-backslash",
+      "expression": "'a_b' like 'a\\\\_b'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-unicode-char",
+      "expression": "'🎯' like '_'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like-unicode-units",
+      "expression": "'🎯' like '__'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-regex-literal",
+      "expression": "'abc' like '(a|b)bc'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like-bracket",
+      "expression": "'x' like '[xy]'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like-match-full",
+      "expression": "'a' like 'abc'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-text-case",
+      "expression": "'A' in 'abc'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "in-array-null",
+      "expression": "x in (x,2)",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "equal-null",
+      "expression": "x=null",
+      "symbols": {
+        "x": null,
+        "null": null
+      },
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "equal-null-num",
+      "expression": "x=0",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "subtract-null",
+      "expression": "x-2",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "strconcat-fractional",
+      "expression": "StrConcat('M',1e20)",
+      "expected": {
+        "kind": "text",
+        "value": "M1E+20"
+      }
+    },
+    {
+      "id": "strconcat-tiny",
+      "expression": "StrConcat('RA:',1e-8)",
+      "expected": {
+        "kind": "text",
+        "value": "RA:1E-08"
+      }
+    },
+    {
+      "id": "ncalc-text-add-mix",
+      "expression": "'a' + '1'",
+      "expected": {
+        "kind": "text",
+        "value": "a1"
+      }
+    },
+    {
+      "id": "starts-with-equivalence",
+      "expression": "StartsWith('étoile','é')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "contains-equivalence",
+      "expression": "Contains('étoile','é')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "ends-with-equivalence",
+      "expression": "EndsWith('é','é')",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "substring-invalid-index-and-count",
+      "expression": "Substring('a',-1,Fail())",
+      "expected": {
+        "kind": "text",
+        "value": ""
+      }
+    },
+    {
+      "id": "index-utf16-first-half",
+      "expression": "StrAtPos('🎯',0)",
+      "expected": {
+        "kind": "text",
+        "value": "�"
+      }
+    },
+    {
+      "id": "substring-utf16-whole",
+      "expression": "Substring('🎯x',0,2)",
+      "expected": {
+        "kind": "text",
+        "value": "🎯"
+      }
+    },
+    {
+      "id": "colon-separated-args",
+      "expression": "Sum(1;2)",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "empty-arguments",
+      "expression": "Sum(,)",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "array-syntax",
+      "expression": "[1,2]",
+      "symbols": {
+        "1,2": 8
+      },
+      "expected": {
+        "kind": "int",
+        "value": 8
+      }
+    },
+    {
+      "id": "qualified-with-underscore",
+      "expression": "Filter_Wheel.Position",
+      "symbols": {
+        "Filter_Wheel.Position": 3
+      },
+      "expected": {
+        "kind": "int",
+        "value": 3
+      }
+    },
+    {
+      "id": "qualified-unicode",
+      "expression": "équipement.état",
+      "symbols": {
+        "équipement.état": 5
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "numeric-underscore",
+      "expression": "1_000",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "digit-identifier",
+      "expression": "1star",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "dot-underscore",
+      "expression": "A._B",
+      "symbols": {
+        "A._B": 8
+      },
+      "expected": {
+        "kind": "int",
+        "value": 8
+      }
+    },
+    {
+      "id": "unicode-astral",
+      "expression": "🌙",
+      "symbols": {
+        "🌙": 3
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "newline-expression",
+      "expression": "2 +\n 3",
+      "expected": {
+        "kind": "int",
+        "value": 5
+      }
+    },
+    {
+      "id": "unicode-whitespace",
+      "expression": "1 + 2",
+      "expected": {
+        "kind": "int",
+        "value": 3
+      }
+    },
+    {
+      "id": "comment-line",
+      "expression": "1 + 2 // comment",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "comment-block",
+      "expression": "1 /* comment */ + 2",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "backticks",
+      "expression": "`x`",
+      "symbols": {
+        "x": 3
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "brace-doubled",
+      "expression": "{x}}z}",
+      "symbols": {
+        "x}z": 3
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "bracket-doubled",
+      "expression": "[x]]z]",
+      "symbols": {
+        "x]z": 3
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "unknown-escape",
+      "expression": "'\\q'",
+      "expected": {
+        "kind": "text",
+        "value": "\\q"
+      }
+    },
+    {
+      "id": "carriage-return-escape",
+      "expression": "'\\r'",
+      "expected": {
+        "kind": "text",
+        "value": "\r"
+      }
+    },
+    {
+      "id": "backspace-escape",
+      "expression": "'\\b'",
+      "expected": {
+        "kind": "text",
+        "value": "\b"
+      }
+    },
+    {
+      "id": "formfeed-escape",
+      "expression": "'\\f'",
+      "expected": {
+        "kind": "text",
+        "value": "\f"
+      }
+    },
+    {
+      "id": "hex-escape",
+      "expression": "'\\x41'",
+      "expected": {
+        "kind": "text",
+        "value": "\\x41"
+      }
+    },
+    {
+      "id": "character-escape",
+      "expression": "'\\0'",
+      "expected": {
+        "kind": "text",
+        "value": "\\0"
+      }
+    },
+    {
+      "id": "raw-newline",
+      "expression": "'a\nb'",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "date-leading-null",
+      "expression": "#1/2/2024#",
+      "expected": {
+        "kind": "date_time",
+        "value": "2024-01-02T00:00:00.0000000"
+      }
+    },
+    {
+      "id": "date-impossible",
+      "expression": "#2025/02/30#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "date-timed",
+      "expression": "#2025/11/12 10:11:12#",
+      "expected": {
+        "kind": "date_time",
+        "value": "2025-11-12T10:11:12.0000000"
+      }
+    },
+    {
+      "id": "date-timed-no-seconds",
+      "expression": "#2025/11/12 10:11#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "date-separators",
+      "expression": "#2025-11-12 10:11:12#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "date-with-offset",
+      "expression": "#2025/11/12 10:11:12 +0200#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "duration-over-day",
+      "expression": "#25:31:45#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "duration-day",
+      "expression": "#1.01:02:03#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "duration-fraction",
+      "expression": "#01:02:03.5#",
+      "expected": {
+        "kind": "duration",
+        "value": 37235000000
+      }
+    },
+    {
+      "id": "duration-negative",
+      "expression": "#-01:02:03#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "binary-add-date",
+      "expression": "#2025/11/12# + #01:02:03#",
+      "expected": {
+        "kind": "eval_error",
+        "message": "11/12/2025 00:00:00 + 01:02:03: DateTime, TimeSpan"
+      }
+    },
+    {
+      "id": "binary-subtract-date",
+      "expression": "#2025/11/12# - #2025/11/11#",
+      "expected": {
+        "kind": "eval_error",
+        "message": "11/12/2025 00:00:00 - 11/11/2025 00:00:00: DateTime, DateTime"
+      }
+    },
+    {
+      "id": "compare-date",
+      "expression": "#2025/11/12# > #2025/11/11#",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "binary-add-duration",
+      "expression": "#01:02:03# + #01:02:03#",
+      "expected": {
+        "kind": "eval_error",
+        "message": "01:02:03 + 01:02:03: TimeSpan, TimeSpan"
+      }
+    },
+    {
+      "id": "nan-eq",
+      "expression": "Sqrt(-1)=Sqrt(-1)",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "nan-order",
+      "expression": "Sqrt(-1)<0",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "unsigned-mixed",
+      "expression": "~0 + 1",
+      "expected": {
+        "kind": "unsigned",
+        "value": 0
+      }
+    },
+    {
+      "id": "unsigned-float",
+      "expression": "~0 + 1.0",
+      "expected": {
+        "kind": "unsigned",
+        "value": 0
+      }
+    },
+    {
+      "id": "unsigned-signed-order",
+      "expression": "~0 > -1",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Value was either too large or too small for a UInt64."
+      }
+    },
+    {
+      "id": "bit-fraction",
+      "expression": "1.5 & 3",
+      "expected": {
+        "kind": "unsigned",
+        "value": 2
+      }
+    },
+    {
+      "id": "bit-string",
+      "expression": "'5' & 3",
+      "expected": {
+        "kind": "unsigned",
+        "value": 1
+      }
+    },
+    {
+      "id": "bit-shift-negative",
+      "expression": "1 << -1",
+      "expected": {
+        "kind": "unsigned",
+        "value": 9223372036854775808
+      }
+    },
+    {
+      "id": "bit-shift-string",
+      "expression": "32 >> '2'",
+      "expected": {
+        "kind": "unsigned",
+        "value": 8
+      }
+    },
+    {
+      "id": "bit-shift-unsigned",
+      "expression": "1 << 64",
+      "expected": {
+        "kind": "unsigned",
+        "value": 1
+      }
+    },
+    {
+      "id": "plus-space",
+      "expression": "+ 2",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "plus-with-parens",
+      "expression": "+(2)",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "plus-with-symbol",
+      "expression": "+x",
+      "symbols": {
+        "x": 3
+      },
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "plus-with-pow",
+      "expression": "+2**2",
+      "expected": {
+        "kind": "float",
+        "value": 4
+      }
+    },
+    {
+      "id": "plus-decimal",
+      "expression": "+.2",
+      "expected": {
+        "kind": "float",
+        "value": 0.2
+      }
+    },
+    {
+      "id": "plus-prefix",
+      "expression": "+0x2",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "plus-doubled",
+      "expression": "++2",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "plus-binary",
+      "expression": "2 + + 3",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "plus-float",
+      "expression": " + 2.3",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "equal-true-one",
+      "expression": "true = 1",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "equal-true-minus-one",
+      "expression": "true = -1",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "equal-false-two",
+      "expression": "false = 2",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "bool-less-number",
+      "expression": "true < 2",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "bool-number",
+      "expression": "2 < true",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "null-add-int",
+      "expression": "x+2",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "int-add-null",
+      "expression": "2+x",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "null-plus-string",
+      "expression": "x+'cat'",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "null-negate",
+      "expression": "-x",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "null-divide",
+      "expression": "x/2",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "int-divide-null",
+      "expression": "2/x",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "null"
+      }
+    },
+    {
+      "id": "null-power",
+      "expression": "x**2",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "float",
+        "value": 0
+      }
+    },
+    {
+      "id": "null-complement",
+      "expression": "~x",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "unsigned",
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "null-in-numeric",
+      "expression": "x in 0",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "int-in-null",
+      "expression": "2 in x",
+      "symbols": {
+        "x": null
+      },
+      "expected": {
+        "kind": "eval_error",
+        "message": "'in' operator right value must implement IEnumerable, be a string or an object."
+      }
+    },
+    {
+      "id": "like-backslash-other",
+      "expression": "'ab' like 'a\\\\b'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-literal-underline",
+      "expression": "'acb' like 'a\\\\_b'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like-literal-percent",
+      "expression": "'axxxb' like 'a\\\\%b'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "like-literal-backslash",
+      "expression": "'a\\\\b' like 'a\\\\\\\\b'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "like-under-newline",
+      "expression": "'a\\nb' like 'a_b'",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "float-add",
+      "expression": "(~0-6) + 1.5",
+      "expected": {
+        "kind": "unsigned",
+        "value": 18446744073709551611
+      }
+    },
+    {
+      "id": "float-add-bad",
+      "expression": "(~0-6) + -1.5",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Arithmetic operation resulted in an overflow."
+      }
+    },
+    {
+      "id": "unsigned-bool-add",
+      "expression": "(~0-6) + true",
+      "expected": {
+        "kind": "eval_error",
+        "message": "18446744073709551609 + True: UInt64, Boolean"
+      }
+    },
+    {
+      "id": "unsigned-bool-compare",
+      "expression": "(~0-6) > true",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "unsigned-compare-string",
+      "expression": "(~0-6) > 'a'",
+      "expected": {
+        "kind": "eval_error",
+        "message": "The input string 'a' was not in a correct format."
+      }
+    },
+    {
+      "id": "unsigned-compare-floats",
+      "expression": "(~0-6) > 0.1",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "unsigned-float-multiply",
+      "expression": "((~0)-18446744073709551614) * 0.5",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Arithmetic operation resulted in an overflow."
+      }
+    },
+    {
+      "id": "bad-unicode-escape",
+      "expression": "'\\uwxyz'",
+      "expected": {
+        "kind": "text",
+        "value": "\\uwxyz"
+      }
+    },
+    {
+      "id": "short-unicode-escape",
+      "expression": "'\\u12'",
+      "expected": {
+        "kind": "text",
+        "value": "\\u12"
+      }
+    },
+    {
+      "id": "single-surrogate",
+      "expression": "'\\uD83C'",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "backslash-unicode",
+      "expression": "'\\é'",
+      "expected": {
+        "kind": "text",
+        "value": "\\é"
+      }
+    },
+    {
+      "id": "fraction-timed",
+      "expression": "#2025/11/12 10:11:12.1234567#",
+      "expected": {
+        "kind": "date_time",
+        "value": "2025-11-12T10:11:12.1234567"
+      }
+    },
+    {
+      "id": "fraction-short",
+      "expression": "#01:02:03.123456789#",
+      "expected": {
+        "kind": "parse_error",
+        "message": "Error parsing the expression."
+      }
+    },
+    {
+      "id": "fraction-timeliteral-trailing",
+      "expression": "#01:02:03.#",
+      "expected": {
+        "kind": "duration",
+        "value": 37230000000
+      }
+    },
+    {
+      "id": "function-negate",
+      "expression": "Math.Abs(-true)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "0 - True: Int32, Boolean"
+      }
+    },
+    {
+      "id": "function-log-nan",
+      "expression": "Log(1,0)",
+      "expected": {
+        "kind": "float",
+        "value": 0
+      }
+    },
+    {
+      "id": "one-digit-year",
+      "expression": "#11/12/7#",
+      "expected": {
+        "kind": "date_time",
+        "value": "2007-11-12T00:00:00.0000000"
+      }
+    },
+    {
+      "id": "two-digit-year",
+      "expression": "#11/12/25#",
+      "expected": {
+        "kind": "date_time",
+        "value": "2025-11-12T00:00:00.0000000"
+      }
+    },
+    {
+      "id": "two-digit-year-late",
+      "expression": "#11/12/99#",
+      "expected": {
+        "kind": "date_time",
+        "value": "1999-11-12T00:00:00.0000000"
+      }
+    },
+    {
+      "id": "lower-upper-normalization",
+      "expression": "'ä' > 'z'",
+      "expected": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "id": "legacy-no-provider",
+      "expression": "_Abs(1)",
+      "expected": {
+        "kind": "eval_error",
+        "message": "Function not found: _Abs"
+      }
+    },
+    {
+      "id": "current-hour",
+      "expression": "Hour() >= 0 and Hour() <= 23",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "current-month",
+      "expression": "Month() >= 1 and Month() <= 12",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "current-dow",
+      "expression": "Dow() >= 0 and Dow() <= 6",
+      "expected": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "id": "defined-lazy",
+      "expression": "If(Defined('Filter.Position'), Filter.Position, 0)",
+      "expected": {
+        "kind": "int",
+        "value": 0
+      }
+    }
+  ]
+}

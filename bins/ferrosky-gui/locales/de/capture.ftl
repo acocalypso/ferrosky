@@ -1,0 +1,119 @@
+## capture
+
+capture-capture-settings-unavailable = Aufnahmeeinstellungen nicht verfügbar. { $error }
+capture-live-view = Livebild
+capture-image-unavailable = Bild nicht verfügbar. { $error }
+capture-retry-image = Bild erneut laden
+capture-capture = Aufnehmen
+capture-stop-live-view = Livebild stoppen
+capture-images-will-stay-in-memory = Bilder bleiben im Arbeitsspeicher.
+capture-clear-target = Ziel entfernen
+capture-frames = Anzahl
+capture-camera-default = Kamerastandard
+capture-capture-settings = Aufnahmeeinstellungen
+capture-gain = Gain
+capture-frame-type = Bildtyp
+capture-save-images = Bilder speichern
+capture-automatic = Automatisch
+capture-no-solver-configured-open-settings-set = Kein Solver eingerichtet. Plate Solving in den Einstellungen einrichten.
+capture-plate-solver = Plate-Solver
+capture-solver-list-unavailable-using-automatic = Solver-Liste nicht verfügbar. Automatische Auswahl aktiv.
+capture-back-latest = Zum neuesten Bild
+capture-solve-latest = Letztes Bild lösen
+capture-solver-setup = Solver einrichten
+capture-latest-frame = Neuestes Bild
+capture-earlier-frame = Früheres Bild
+capture-solved = { $source } gelöst, { $solver }, RA { $ra }°, Dec { $dec }°, { $scale }″/px, PA { $angle }°
+capture-plate-solve-failed = { $source }, Plate Solving fehlgeschlagen.
+capture-check-focal-length-pixel-size-then-take = Brennweite und Pixelgröße prüfen, dann eine neue Aufnahme mit sichtbaren Sternen machen.
+capture-check-profile = Profil prüfen
+capture-error-details = Fehlerdetails
+capture-exposure = Aufnahme
+capture-histogram-stretch = Histogramm und Streckung
+capture-auto-stretch = Auto-Streckung
+capture-fit = Einpassen
+capture-recent-exposures-unavailable = Letzte Aufnahmen nicht verfügbar. { $error }
+capture-retry-history = Verlauf erneut laden
+capture-loading-recent-exposures = Letzte Aufnahmen werden geladen ...
+capture-no-recent-exposures = Keine letzten Aufnahmen.
+capture-recent-exposures = Letzte Aufnahmen
+capture-starting-live-view = Livebild wird gestartet ...
+capture-waiting-live-frame = Warte auf ein Livebild ...
+capture-stopping-live-view = Livebild wird gestoppt ...
+capture-loading-sensor-samples = Sensordaten werden geladen ...
+capture-no-image-display = Kein Bild zur Anzeige.
+capture-waiting-first-image = Warte auf die erste Aufnahme ...
+capture-capture-exposure-see-it-here = Eine Aufnahme erscheint hier nach der Belichtung.
+capture-connect-camera-capture-exposure = Zum Aufnehmen eine Kamera verbinden.
+capture-light = Light
+capture-dark = Dark
+capture-snapshot = Schnappschuss
+capture-abort-exposure = Belichtung abbrechen
+capture-image-only = Nur Bild
+capture-back-controls = Zurück zur Aufnahme
+capture-show-tools = Bildwerkzeuge zeigen
+capture-hide-tools = Bildwerkzeuge ausblenden
+capture-title = Aufnahme
+capture-live-view-error = Livebild: { $error }
+capture-abort-shortcut = Esc
+capture-target = Ziel: { $target }
+capture-binning = Binning
+capture-linear = Linear
+capture-exposure-details = Aufnahme { $index }, { $name }, { $time }, { $exposure } s
+capture-offset = Offset
+capture-frame-details = Aufnahmedetails
+capture-mean = Mittelwert
+capture-stdev = Standardabweichung
+capture-median = Median
+
+## Bilder beurteilen
+
+capture-tab-night = Verlauf der Nacht
+capture-tab-tilt = Verkippung
+capture-mark-stars = Sterne markieren
+capture-mark-searching = Sterne werden gesucht...
+capture-mark-count = { $count ->
+    [one] 1 Stern
+   *[other] { $count } Sterne
+}
+capture-mark-some = { $count } Sterne, die { $drawn } hellsten sind markiert
+capture-mark-failed = Keine Sterne. { $error }
+capture-night-hfr = HFR
+capture-night-background = Hintergrund
+capture-night-guiding = Guiding-RMS
+capture-night-no-filter = Ohne Filter
+capture-night-loading = Bilder der Nacht werden geladen...
+capture-night-empty = Noch keine Lights. Jedes Light fügt hier einen Punkt hinzu.
+capture-night-unavailable = Bilder nicht verfügbar. { $error }
+capture-night-choose = Wähle mindestens einen Wert.
+capture-night-no-values = Die ersten Bilder werden gerade vermessen.
+capture-night-previous = Voriges Bild
+capture-night-next = Nächstes Bild
+capture-night-open = Bild öffnen
+capture-night-summary = { $count } Bilder, von { $low } bis { $high }, zuletzt { $last }
+capture-tilt-measuring = Sterne werden vermessen...
+capture-tilt-unavailable = Verkippung nicht verfügbar. { $error }
+capture-tilt-none = Keine merkliche Verkippung
+capture-tilt-slight = Leichte Verkippung
+capture-tilt-clear = Deutliche Verkippung
+capture-tilt-strong = Starke Verkippung
+capture-tilt-unknown = Zu wenige Sterne
+capture-tilt-even = Die Ecken unterscheiden sich um { $percent } %. Unter 5 % ist normale Streuung.
+capture-tilt-worse = Die Sterne { $worse } sind { $percent } % schlechter als { $better }.
+capture-tilt-few-stars = Jede Ecke braucht mindestens 5 Sterne. Belichte länger oder wähle ein Feld mit mehr Sternen.
+capture-tilt-corners = Alle Ecken zusammen sind { $percent } % schlechter als die Mitte. Das liegt an der Optik oder am Abstand des Bildfeldebners, nicht an einer Verkippung.
+capture-tilt-hint = Oben ist der obere Rand des Bildes, wie es die Kamera liefert. Fokussiere zuerst und vergleiche mehrere Bilder, bevor du etwas verstellst: Auch Wind und Wolken verändern die Sterne.
+capture-tilt-rotated = Der Betrachter zeigt dieses Bild um eine halbe Drehung gedreht. Hier ist es nicht gedreht.
+capture-tilt-zone = { $place }: HFR { $hfr } px, { $count ->
+    [one] 1 Stern
+   *[other] { $count } Sterne
+}
+capture-tilt-centre = Mitte
+capture-tilt-top-left = oben links
+capture-tilt-top = oben
+capture-tilt-top-right = oben rechts
+capture-tilt-right = rechts
+capture-tilt-bottom-right = unten rechts
+capture-tilt-bottom = unten
+capture-tilt-bottom-left = unten links
+capture-tilt-left = links

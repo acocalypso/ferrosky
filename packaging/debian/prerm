@@ -1,0 +1,35 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+set -e
+
+# Stop every ferroskyd@ instance on removal; the default instance's enablement is handled by
+# deb-systemd-helper in postrm, other instances are disabled here.
+if [ "$1" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        deb-systemd-invoke stop ferrosky-update.path >/dev/null 2>&1 || true
+    fi
+    units=$(
+        {
+            echo ferroskyd@default.service
+            if [ -d /run/systemd/system ]; then
+                systemctl --system list-units --all --plain --no-legend --no-pager \
+                    'ferroskyd@*.service' 2>/dev/null | awk '{ print $1 }'
+            fi
+            for link in /etc/systemd/system/*.wants/ferroskyd@*.service; do
+                if [ -L "$link" ]; then
+                    basename "$link"
+                fi
+            done
+        } | grep -E '^ferroskyd@[a-z0-9-]{1,32}\.service$' | sort -u
+    ) || true
+    for unit in $units; do
+        if [ -d /run/systemd/system ]; then
+            deb-systemd-invoke stop "$unit" >/dev/null 2>&1 || true
+        fi
+        if [ "$unit" != ferroskyd@default.service ]; then
+            systemctl --system disable "$unit" >/dev/null 2>&1 || true
+        fi
+    done
+fi

@@ -1,0 +1,81 @@
+[package]
+name = "ferrosky-api"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["mcp"]
+# MCP server at /mcp (Streamable HTTP). Off compiles out rmcp.
+mcp = ["dep:ferrosky-mcp"]
+
+[dependencies]
+if-addrs = "0.16"
+ferrosky-mcp = { workspace = true, optional = true }
+ferrosky-core = { workspace = true }
+ferrosky-astrometry = { workspace = true }
+ferrosky-files = { path = "../files" }
+ferrosky-catalog = { path = "../catalog" }
+ferrosky-proto = { workspace = true }
+ferrosky-coord = { workspace = true }
+ferrosky-app = { workspace = true }
+ferrosky-plugin-meta = { workspace = true }
+ferrosky-autofocus = { workspace = true }
+ferrosky-equipment = { workspace = true }
+ferrosky-guiding = { workspace = true }
+ferrosky-imaging = { workspace = true }
+ferrosky-image = { workspace = true }
+ferrosky-livestack = { workspace = true }
+ferrosky-imageio = { workspace = true }
+ferrosky-profile = { workspace = true }
+ferrosky-sequencer = { workspace = true }
+ferrosky-scheduler = { workspace = true }
+ferrosky-nina-import = { workspace = true }
+ferrosky-expr = { workspace = true }
+anyhow = { workspace = true }
+axum = { workspace = true, features = ["multipart"] }
+base64 = { workspace = true }
+axum-server = { version = "0.9", features = ["tls-rustls"] }
+bytes = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true, features = ["io"] }
+percent-encoding = "2"
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.11"
+tower = { workspace = true, features = ["util"] }
+tower-http = { workspace = true }
+utoipa = { workspace = true }
+ipnet = { workspace = true }
+uuid = { workspace = true }
+jiff = { workspace = true }
+tracing = { workspace = true }
+parking_lot = { workspace = true }
+png = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+ferrosky-app = { workspace = true, features = ["skyshot"] }
+ferrosky-client = { workspace = true }
+ferrosky-dev-sim = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+insta = { workspace = true }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+http-body-util = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tempfile = { workspace = true }
+reqwest = { workspace = true }
+zip = { workspace = true }
+minisign = { workspace = true }
+tar = { workspace = true }
+flate2 = { workspace = true }
+
+[[bench]]
+name = "api"
+harness = false

@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+
+set -e
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl --system daemon-reload >/dev/null || true
+fi
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/ferrosky-update /var/cache/ferrosky-update
+    rm -f /etc/ferrosky/setup.toml
+    rmdir --ignore-fail-on-non-empty /etc/ferrosky 2>/dev/null || true
+    if [ -e /usr/share/debconf/confmodule ]; then
+        . /usr/share/debconf/confmodule
+        db_purge
+    fi
+    deb-systemd-helper purge ferroskyd@default.service >/dev/null || true
+    deb-systemd-helper unmask ferroskyd@default.service >/dev/null || true
+fi

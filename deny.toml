@@ -1,0 +1,47 @@
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+# Unmaintained (not vulnerable) crates pulled in only by the egui GUI through eframe.
+# Re-check on every eframe upgrade; drop an entry as soon as upstream replaces the crate.
+ignore = [
+  # ttf-parser: font parsing for egui's default fonts (epaint -> ab_glyph -> owned_ttf_parser).
+  { id = "RUSTSEC-2026-0192", reason = "transitive via eframe/epaint fonts; no maintained replacement in egui 0.33" },
+  # zvariant / zbus_names / zvariant_derive: Linux AT-SPI accessibility (accesskit_unix).
+  { id = "RUSTSEC-2026-0370", reason = "transitive via eframe accesskit_unix (Linux screen readers)" },
+  { id = "RUSTSEC-2026-0371", reason = "transitive via eframe accesskit_unix (Linux screen readers)" },
+  { id = "RUSTSEC-2026-0372", reason = "transitive via eframe accesskit_unix (Linux screen readers)" },
+  # paste: compile-time proc macro of wgpu's macOS Metal backend (metal crate).
+  { id = "RUSTSEC-2024-0436", reason = "build-time proc macro via wgpu-hal/metal; no runtime code" },
+]
+
+[licenses]
+version = 2
+allow = [
+  "MPL-2.0", "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "Unicode-3.0", "Zlib", "CC0-1.0", "0BSD", "BSL-1.0", "CDLA-Permissive-2.0", "IJG",
+]
+
+# egui's bundled default fonts (Ubuntu-Light, Hack, Noto Emoji, emoji-icon-font).
+# Font licences permit embedding and redistribution; notices are in THIRD_PARTY_NOTICES.md.
+[[licenses.exceptions]]
+name = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+# URI parsing used by the offline JSON Schema validator.
+[[licenses.exceptions]]
+name = "borrow-or-share"
+allow = ["MIT-0"]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# Skyshot (Apache-2.0) has no crates.io release yet. It is pinned to one full commit in
+# crates/platesolve/Cargo.toml. Its index data is never bundled (see AGENTS.md rule 2).
+allow-git = ["https://github.com/ashtree74/skyshot-solver"]

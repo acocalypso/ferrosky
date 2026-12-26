@@ -1,0 +1,201 @@
+## shell
+
+shell-tonight = Heute Nacht
+shell-rig = Ausrüstung
+shell-polar = Polachse
+shell-atlas = Atlas
+shell-focus = Fokus
+shell-targets = Ziele
+shell-capture = Aufnahme
+shell-sequence = Sequenz
+shell-calibration = Flats
+shell-settings = Einstellungen
+shell-guide-log = Guiding-Protokoll
+shell-coach = Coach
+shell-incidents = Vorfälle
+shell-abort-exposure = Belichtung abbrechen
+shell-stop-mount = Montierung stoppen
+shell-stop-sequence = Sequenz stoppen
+shell-not-started = nicht begonnen
+shell-running = läuft
+shell-done = erledigt
+shell-needs-you = wartet auf dich
+shell-failed = fehlgeschlagen
+shell-offline = offline
+shell-click-switch-connection = Klicken, um die Verbindung zu wechseln.
+shell-retry = Erneut versuchen
+shell-help = Hilfe
+shell-keyboard-shortcuts = Tastenkürzel
+shell-create-diagnostics-bundle = Diagnosepaket erstellen
+shell-check-updates = Nach Updates suchen
+shell-about-ferrosky = Über Ferrosky
+shell-leave-night = Rotlicht aus
+shell-night = Rotlicht
+shell-night-mode-on = Rotlicht, an
+shell-night-mode-off = Rotlicht, aus
+shell-appearance = Darstellung
+shell-day = Tag
+shell-dark = Dunkel
+shell-red-night = Rote Nacht
+shell-control-size = Bedienelemente
+shell-automatic-large-at-night = Automatisch (nachts groß)
+shell-standard = Standard
+shell-large = Groß
+shell-mode = Modus
+shell-compact-rail = Nur Symbole in der Navigation
+shell-simple = Einfach
+shell-language = Sprache
+shell-run-setup-again = Einrichtung erneut ausführen
+shell-stop-all = Alles stoppen
+shell-esc-asks-first = { $detail }. Esc fragt zuerst.
+shell-stop = STOPP
+shell-stop-hint = Stoppt Belichtung, Montierung, Guiding und Sequenz sofort
+shell-stop-sent = Stopp gesendet.
+shell-stop-nothing-ran = Stopp gesendet. Es lief gerade nichts.
+shell-stop-not-connected = Nicht verbunden. Von hier aus kann gerade nichts gestoppt werden.
+shell-guiding-rms = Guiding { $rms }"
+shell-device-fault = { $device } gestört
+shell-colours = Farben
+shell-abort-exposure-2 = Belichtung abbrechen?
+shell-frame-in-progress-lost = Das laufende Bild geht verloren.
+shell-stop-mount-2 = Montierung stoppen?
+shell-mount-stops-where-it-now-slew-does-not = Die Montierung hält an, wo sie jetzt steht. Ein Schwenk erreicht sein Ziel nicht.
+shell-stop-guiding = Guiding stoppen?
+shell-guiding-stops-exposures-that-running-may = Das Guiding hält an. Laufende Belichtungen können Strichspuren zeigen.
+shell-stop-sequence-2 = Sequenz stoppen?
+shell-sequence-stops-its-end-area-does-not-run = Die Sequenz hält an. Ihr Endbereich läuft nicht.
+shell-stop-everything = Alles stoppen?
+shell-keep-running = Weiterlaufen lassen
+shell-this-runs = Gerade läuft: { $items }.
+shell-queued = Wartet
+shell-running-2 = Läuft
+shell-succeeded = Erfolgreich
+shell-failed-2 = Fehlgeschlagen
+shell-cancelled = Abgebrochen
+shell-jobs = Aufträge
+shell-close = Schließen
+shell-not-connected = Nicht verbunden.
+shell-no-jobs = Keine Aufträge
+shell-open-phase-night = Einen Bereich öffnen
+shell-open-settings = Einstellungen öffnen
+shell-next-previous-tab = Nächster oder vorheriger Reiter
+shell-up-down-enter = Pfeil hoch, Pfeil runter, Eingabe
+shell-move-in-rail-open-area = In der Leiste bewegen und einen Bereich öffnen
+shell-close-top-layer-otherwise-ask-stop = Oberste Ebene schließen, sonst fragen, ob die letzte Aktion stoppt
+shell-ask-stop-everything = Fragen, ob alles stoppt
+shell-night-on-off = Rotlicht an oder aus
+shell-brighter-dimmer-at-night = Nachts heller oder dunkler
+shell-larger-smaller-interface = Oberfläche größer oder kleiner
+shell-this-sheet = Diese Übersicht
+shell-guiding-info = Guiding-Hinweis
+shell-guiding-alert = Guiding-Warnung
+shell-critical-guiding-alert = Kritische Guiding-Warnung
+shell-open-incidents =
+    { $alert }
+    Vorfälle öffnen
+shell-dismiss = Schließen
+
+## Daemon job kinds
+
+shell-job-camera-capture = Aufnahme läuft
+shell-job-camera-cooling = Kamera kühlt
+shell-job-camera-warming = Kamera wärmt auf
+shell-job-camera-configure = Kamera wird eingestellt
+shell-job-mount-slew = Montierung schwenkt
+shell-job-mount-park = Montierung parkt
+shell-job-mount-unpark = Montierung wird entparkt
+shell-job-mount-home = Montierung fährt Grundstellung an
+shell-job-mount-jog = Montierung bewegt sich
+shell-job-mount-flip = Meridianflip
+shell-job-guider-connect = Guider verbindet
+shell-job-guider-guide = Guiding startet
+shell-job-guider-dither = Dithering
+shell-job-guider-settle = Guiding beruhigt sich
+shell-job-guider-stop = Guiding stoppt
+shell-job-focuser-move = Fokussierer bewegt sich
+shell-job-rotator-move = Rotator dreht
+shell-job-autofocus-run = Autofokus
+shell-job-platesolve-solve = Plate Solving
+shell-job-device-connect = Gerät verbindet
+shell-job-equipment-switch-profile = Profil wechselt
+shell-job-equipment-connect-all = Ausrüstung verbindet
+shell-job-equipment-disconnect-all = Ausrüstung trennt
+shell-job-sequence-run = Sequenz läuft
+shell-job-observatory-center = Ziel wird zentriert
+shell-job-camera-live-view = Livebild
+shell-job-flats-run = Flat-Serie
+shell-job-flat-device-acquire = Flats werden aufgenommen
+shell-job-polar-adjuster-calibrate = Polarjustierer kalibriert
+shell-job-polar-adjuster-connect = Polarjustierer verbinden
+shell-job-polar-adjuster-home = Polarjustierer fährt zur Grundstellung
+shell-job-polar-adjuster-move = Polarjustierer bewegt sich
+shell-job-dome-shutter-open = Kuppel öffnet sich
+shell-job-dome-shutter-close = Kuppel schließt sich
+shell-job-dome-follow = Kuppel folgt
+shell-job-dome-home = Kuppel fährt Grundstellung an
+shell-job-dome-synchronize = Kuppel synchronisiert
+shell-job-indi-server = INDI-Server
+shell-job-device-disconnect = Gerät trennt
+shell-job-device-setup = Treibereinstellungen offen
+shell-job-camera-reconnect = Kamera verbindet neu
+shell-job-mount-tracking = Nachführung wird umgestellt
+shell-job-filter-select = Filter wechselt
+shell-job-guider-darks = Guider-Darkbibliothek
+shell-job-polar-alignment = Polausrichtung
+shell-job-observatory-center-rotate = Ziel wird zentriert und gedreht
+shell-job-observatory-solve-rotate = Bildfeld wird gelöst und gedreht
+shell-job-observatory-solve-sync = Montierung wird synchronisiert
+shell-job-index-install = Sternindex wird installiert
+shell-job-flat-device-light = Flat-Panel wird eingestellt
+shell-job-switch-set = Schalter wird gestellt
+shell-job-dome-slew = Kuppel dreht
+shell-job-dome-park = Kuppel parkt
+shell-open-area = { $area } öffnen
+shell-job-plugin-frames = Plugin nutzt die Kamera
+shell-job-plugin-install = Plugin wird installiert
+shell-job-plugin-update = Plugin wird aktualisiert
+shell-job-plugin-rollback = Frühere Plugin-Version wird wiederhergestellt
+shell-job-plugin-remove = Plugin wird entfernt
+shell-job-update-install = Ferrosky wird aktualisiert
+shell-job-other = Auftrag { $kind }
+
+## Keyboard keys and shortcuts
+
+shell-key-ctrl = Strg
+shell-key-cmd = Cmd
+shell-keys-next-tab = { $modifier }+Tab
+shell-keys-tabs = { $modifier }+Tab, { $modifier }+Umschalt+Tab
+shell-keys-stop-all = Umschalt+Esc, { $modifier }+Umschalt+Esc
+shell-keys-night = { $modifier }+Umschalt+N
+shell-keys-brightness = { $modifier }+Umschalt+Pfeil hoch, { $modifier }+Umschalt+Pfeil runter
+shell-keys-zoom = { $modifier }+Plus, { $modifier }+Minus
+shell-language-english = English
+shell-language-german = Deutsch
+
+shell-frames-not-finished = { $count ->
+    [one] Ein Bild dieser Aufnahme ist nicht fertig. Abbrechen beendet die laufende Belichtung und überspringt den Rest.
+   *[other] { $count } Bilder dieser Aufnahme sind nicht fertig. Abbrechen beendet die laufende Belichtung und überspringt den Rest.
+}
+shell-prompts-waiting = { $count ->
+    [one] 1 Abfrage wartet
+   *[other] { $count } Abfragen warten
+}
+shell-show-in-rig = In Ausrüstung zeigen
+
+# Auslastung des Computers, auf dem Ferrosky läuft
+shell-show-load = Auslastung des Computers anzeigen
+shell-load-hint = Der Computer, auf dem Ferrosky läuft: Prozessor, Arbeitsspeicher und freier Platz für Bilder.
+shell-load-cpu = CPU { $percent } %
+shell-load-memory = RAM { $used } von { $total }
+shell-load-disk = frei { $free }
+shell-load-folder = Ordner der Bilder: { $folder }
+shell-disk-low = Noch { $free } frei für Bilder
+shell-disk-critical = Nur noch { $free } frei für Bilder
+shell-room-title = Freier Speicherplatz
+shell-room-free = { $free } von { $total } frei
+shell-room-frames = Das reicht für etwa { $count } unkomprimierte Bilder der verbundenen Kamera.
+shell-room-low = Der Speicherplatz wird knapp. Lösche alte Bilder oder wähle einen anderen Ordner.
+shell-room-critical = Der Speicherplatz reicht bald nicht mehr. Lösche alte Bilder oder wähle einen anderen Ordner, bevor du weiter aufnimmst.
+shell-job-observatory-open = Sternwarte wird geöffnet
+shell-job-observatory-secure = Sternwarte wird gesichert
+shell-job-observatory-stop = Alles wird gestoppt

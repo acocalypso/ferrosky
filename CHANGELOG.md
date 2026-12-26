@@ -1,0 +1,548 @@
+# Changelog
+
+All notable changes to Ferrosky are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). The REST and WebSocket API has its own
+stability policy in [API.md section 11.1](docs/API.md#111-stability-of-v1).
+
+Every merged wave adds its user-visible changes under **Unreleased**. A release moves them
+under a new version heading.
+
+## [Unreleased]
+
+### Security
+
+- **Web pages can no longer use a daemon that trusts its own computer.** Requests from the same computer need no token by
+  default. So far this also held for any web page opened in a browser there: it could read events, move the mount
+  and send commands. Without a token, Ferrosky now accepts only requests that are addressed to this computer and do
+  not come from a foreign page. Programs without a browser, Ferrosky's own web interface and clients with a token work as before.
+  A reverse proxy on the same computer that passes on an outside host name now needs a token.
+
+### Added
+
+- **Autofocus with the star detection of Hocus Focus** (desktop and web), ported from the N.I.N.A. plugin and now the
+  default. It also measures the large faint stars far from focus and the rings of mirror telescopes, where the detection
+  so far often found nothing: 1 of 576 simulated focus runs failed, against 290. The detection so far stays selectable in
+  the settings of the focuser. API: `starDetection` in the autofocus options. Not yet tried under a real sky.
+- **Plugins decide the order of the fields in their forms** with `x-ferrosky-order` (desktop and web); so far they were
+  always sorted by name.
+  In the desktop app an optional field of such a form no longer needs a switch, and its help is below it.
+- **Take the framing over from an old picture** (desktop and web): choose a FITS or XISF file on this device or on the
+  computer of Ferrosky. The atlas opens at its position with the camera frame turned to the same angle. Ferrosky uses
+  the position in the file or finds it by plate solving. If the old field differs from that of your camera, both sizes and a thin outline
+  show it. The picture itself is not shown. API: `POST /framing/file` and `/framing/file/upload`.
+- **More sky surveys for the atlas** (desktop and web): DSS2 red, SDSS9, PanSTARRS DR1, 2MASS infrared and NSNS H-alpha,
+  each with its credit and terms. DSS2 Color stays the default and the only one for use without internet.
+- **Search by surface brightness** (desktop and web). The catalogue knows the value for galaxies only.
+- **Moving from N.I.N.A.** (desktop and web): profile files (as a new profile with site, optics, filters,
+  autofocus, file names and trained flats; devices are listed for you to choose), horizon files (`.hrz`, `.hpts`),
+  target sets, simple-sequencer XML (also as a sequence) and Telescopius or CSV target lists. A preview shows what
+  is taken and what is not; nothing is replaced unless you allow it. API: `POST /import/nina/preview` and `/apply`.
+  Not yet tried with the files of a long-used N.I.N.A. installation.
+- **Judging pictures** (desktop and web):
+  - *Course of the night:* HFR, stars, background and guiding RMS of every light frame, one colour and shape per
+    filter. A click opens the picture.
+  - *Mark stars* in the viewer puts a ring and the HFR on the detected stars.
+  - *Tilt:* crops of the corners, sides and centre with their HFR, and the tilt in words, such as "The stars at the top
+    left are 12 % worse than at the bottom right."
+  - API: `GET /images/{id}/stars`, `/tilt` and `/aberration`, and `guidingRmsArcsec` in every image summary.
+- **Comets and asteroids: a custom tracking rate.** Mount card (desktop and web) and
+  `PUT /devices/mount/tracking-offset`, in arcseconds per hour or second on top of sidereal. For ASCOM,
+  Alpaca, INDI, OnStepX and the simulator. A new tracking mode, park or a goto to another target ends it; a
+  meridian flip and reconnecting keep it. Not yet tried with a mount.
+- **ToupTek-family filter wheels and focusers** work natively with the same vendor library as the cameras.
+  Not yet tried with a device.
+- **Each vendor's camera library runs in its own process.** When a library crashes or stops answering, only the
+  devices of this vendor are lost; guiding and all other devices go on, and a running sequence connects the lost ones
+  again. On by default for all libraries of `[sdk]` except the MGEN-3; `[drivers] isolate = false` loads them into
+  Ferrosky as before. Not yet tried with a camera.
+- **Continue a sequence after a crash or restart of Ferrosky.** The progress is stored while a sequence runs. After
+  the start the desktop app, the web interface and AI programs offer to continue; nothing moves before somebody
+  says so. Continuing connects the equipment, checks the safety monitor, centers the target again and goes on with the
+  interrupted step, with the remaining frames and loops. A parked mount stays parked.
+- **Meridian flip settings in the profile:** pause before the meridian, autofocus after the flip, and pictures turned
+  after the flip so that they match those before it.
+- **Sky flats dither:** the mount moves a little between the pictures while it tracks. A switch turns it off.
+- **The plugin commands of the command line speak German**, too: install, list, update, enable and remove.
+- **Installation guide** for every system (`docs/INSTALL.md`). The macOS image gets an ad hoc signature, so macOS
+  offers "Open Anyway" instead of calling the app damaged.
+- **Video mode for ZWO, SVBony, Player One, QHY and ToupTek-family cameras** (native drivers). Frame streams of
+  plugins run in the vendor's video mode instead of one exposure after the other, and frames the vendor library
+  drops are counted as lost. Not yet tried with a camera.
+- **Plugin SDK**, from what the first real plugin was missing. Plugins built with an older SDK keep running.
+  - Frame streams take the camera offset and USB limit, can copy into the plugin's own buffer, can be closed
+    with an answer when the camera is free, count the plugin's own and Ferrosky's lost frames apart and give a
+    reason when they do not open.
+  - A plugin can save its own settings section, and its errors can carry a stable reason.
+  - Plugins get 5 seconds to clean up instead of 2.
+  - `ferrosky plugin install`, `update` and `rollback` wait until the plugin runs or has failed and say which.
+  - The plugin template has line-ending, format and toolchain files and a test.
+
+### Fixed
+
+- **Web interface in older Safari:** the framing picture on the Targets page also appears before Safari 16.4.
+- **MGEN:** disconnecting during a calibration could leave the guider shown as connected.
+- **Plugins start with a relative data folder**, for example `ferroskyd --data-dir target/ferrosky-demo`.
+- Linux without a time zone database (slim images and small systems): local times in file names, reports and the
+  scheduler work. Ferrosky brings its own table for this case.
+- Desktop app: in the smallest window the fields of the device settings and of the sequence no longer run out of the
+  window, the device list shows the full names, and the settings list no longer breaks a German word in the middle. Selection lists
+  have names for screen readers. An empty setting of a sequence step says so in the chosen language.
+- **The scheduler shows its newest decision.** On a busy computer a slow, older calculation could replace it in the
+  display, for example with "no filter" although the filters are set. The running sequence was not affected.
+- PHD2: when guiding settled very quickly, Ferrosky could go on showing "settling", and the next dither waited until
+  the time limit.
+- FLI cameras connect with versions of the vendor library that have no TDI function.
+- The script for the macOS disk image no longer stops at the check of the processor type.
+- **Autofocus copes with a poor start.** When the best focus lies near the end of the sweep, the sweep goes on in that
+  direction (at most as many steps again) instead of failing. Steps far out of focus where hardly any or no stars are
+  left no longer spoil the curve or end the run; the focus view shows them as excluded.
+- `ferrosky --instance NAME` with an unknown name is an error now. It used the default daemon before.
+- A trigger whose steps are not inside a container says so when the sequence starts.
+- AI programs cannot point the telescope below the horizon any more, and centering checks the horizon too, in the
+  desktop app and the web interface as well (`guard` of `/observatory/center`). An administrator can insist with
+  `force`.
+- MCP: `sync_site` can move the site farther than the configured distance (`accept_far_move`); it was
+  always refused. A client beyond the session limit gets the reason instead of a broken connection.
+- Cameras without binning (ToupTek family, Canon, DSLRs) accept binning 1 instead of refusing it.
+- **The dome never opens while a connected safety monitor does not report safe**, whoever asks: a person, a
+  sequence or an AI program. "Open observatory" also ends when a roof without shutter control
+  reports that it is not open.
+- **Many ASCOM, Alpaca and INDI devices that failed or misled** after a comparison with the documents of the three
+  standards:
+  - INDI roofs that only park now open and close, and an unknown shutter no longer counts as closed.
+  - Large images and slow commands over Alpaca no longer end after 5 seconds.
+  - A failed exposure ends with an error instead of waiting forever, and a camera that cannot report its
+    temperature for a moment no longer loses the picture.
+  - Relative focusers move both ways, and older focusers move with temperature compensation on.
+  - INDI cameras work with compression left on, cool without a cooler switch and keep settings that appear late.
+  - Domes that follow the mount through their own driver are released before Ferrosky turns them.
+  - Darks and bias frames may be shorter than the shortest light frame.
+  - Rain, wind and the overall safety status of INDI weather stations are read.
+  - A picture taken in the same second as an abort or as the picture before it is no longer thrown away when
+    the INDI driver writes its times in whole seconds.
+  - Drivers for ASCOM Platform 7 connect with its new commands, and very old ones connect at all.
+- **`ferrosky mcp` follows the settings for AI programs.** It ignored the switch, the rights of programs on
+  this computer and the chosen tools.
+- Stopping or securing the observatory while guiding no longer reports a broken guide camera.
+- The Rust example builds again.
+- The web interface on a phone: buttons and names of devices no longer break in the middle of a word, links
+  are easier to hit, and a silent network shows as offline after 10 instead of 25 seconds.
+- The stop of an OnStepX or Alpaca mount goes out at once, also while the mount does not answer another call.
+- The web interface on a tablet held upright: the stop button was on the left and the name of the
+  computer was missing. Pictures that are no longer kept show a symbol instead of an empty box.
+- A calibration that lost its star ends after the lost star timeout (60 s) also with a slow guide camera. It
+  counted only exposure times and could hold up a sequence for many minutes.
+- The error of a failed calibration disappears once guiding works.
+- The simulated guide camera showed stars too small for the guider, so its calibration could fail.
+- The constellation filter of the catalogue finds all objects. A missing constellation is calculated from
+  the position.
+- Switching the profile is refused while a sequence runs.
+- The desktop app and the web interface refuse to slew to a target below the horizon of the site or
+  during a sequence, and say why. API clients turn this on with `guard`.
+- Explanations and advice of guiding alerts and of the guiding coach appear in German, not only in English.
+- A sequence that another client loads or edits is updated on the screen at once.
+- The desktop app joins a polar alignment that another client started.
+- **Linux service:** it did not start when a package or an administrator had created `/etc/ferrosky`. The
+  unit now gives the directory to the daemon, and a refused file is named in the message.
+- `ferrosky setup --start` works in a script without a terminal.
+- The web interface names every running job instead of showing entries such as `plugin.install`.
+- **Mounts that forget time, site or position** when switched off can be connected and set up. Before,
+  Ferrosky refused the connection until the mount knew where it points.
+- **Goto with tracking switched off** works: Ferrosky turns tracking on for a target on the sky and off for
+  a direction above the horizon, as ASCOM and Alpaca mounts demand.
+- **Alpaca servers with few connections** (small devices such as the DWARF mini) no longer lose
+  requests: Ferrosky asks at most two things at a time and repeats a reading that got lost.
+  Commands that must not run twice are never repeated blindly.
+- The location could stay readable in a diagnostics archive when a log was very long.
+- A package signed by somebody else can no longer replace an installed plugin. Ferrosky remembers the
+  key of the author; the next package of the same author needs no key again.
+- The sky picture of the atlas trembled after the first opening. The map now waits for the site
+  and turns in steps too small to see.
+- AI programs that use `ferrosky mcp` (for example Claude Desktop) see the steps of a plugin as soon as
+  it runs, without a restart.
+- Plugins reach the REST API with their token again. Since the web server switch, the daemon refused
+  every request of a plugin with `plugin-permission-denied`.
+- Sequence templates load by their id. The web interface answered "not found" for every
+  template, because the daemon only searched the saved sequences.
+- The web interface could miss a change that happened while a page was opening, for example a
+  question of the running sequence. It now reloads once the live connection holds.
+
+### Changed
+
+- **Documentation:** new pages for [plate solvers](docs/PLATE-SOLVERS.md) and the [API examples](examples/README.md); the links in the
+  desktop app lead there. The records of the development are no longer part of the repository.
+- **Christian Wöhrle is named as the author** in all crates, packages, installers and file headers.
+- **"Visible tonight" keeps to the horizon of your site** in every search: an object must stand above it, not only 30° high.
+  The search for targets by AI programs does the same.
+- **HTTPS with a key exchange that is safe against quantum computers**, and certificates are checked by the operating
+  system: a certificate authority that is installed there works without further settings. On Linux this needs the
+  package `ca-certificates`.
+- The desktop app is built with egui 0.38 and wgpu 30.
+- Built with Rust 1.101 and the current versions of nearly all libraries. Access tokens, profiles and the API stay
+  as they are.
+- **`ferrosky plugin new` downloads the plugin template** from its own repository, at a commit that is fixed for each
+  version. `--template <folder>` uses a local copy without the internet.
+- **Cooling no longer blocks the camera.** Exposures, focusing and centering work while the sensor cools
+  down or warms up. A cooling job holds the resource `cameraCooler` instead of `camera`.
+- `ferrosky mcp config` says where its output belongs, knows Claude Code and can create the token
+  (`--new-token`).
+- **AI programs (MCP)** after a test night with a real one: `get_job` can wait for the end of a job,
+  `capture_image` returns the star values and takes a target name, `find_targets` finds what stands high
+  tonight, `get_target_visibility` is new, `get_status` includes weather, safety and dome, and a guiding
+  incident comes without its hundreds of frames. `connect_equipment` connects everything,
+  `start_guiding` connects the guider itself, answers are much shorter, refusals name the next step,
+  and a switched off access says so over HTTP too. The same night takes a quarter of the steps.
+- **Every operation of the API has a description**, in the API documentation and for AI programs that search
+  for one.
+- Starting the guider shows its progress: looking for a star, calibrating with the step, settling.
+- "Resource busy" names what is running.
+- **Targets page:** it always uses the full width. The search, coordinates and planetarium are on one side,
+  the chosen target with its altitude tonight and one row of actions and the complete library on
+  the other. Saved targets and typed coordinates now show their altitude too.
+- **Desktop app, new layout:** one bar at the top with the profile, the computer in use, what runs
+  now, red light and one Stop that always works; the bar at the bottom is gone. Single stop buttons
+  show only while something runs, and devices that are not connected stay out of sight. Checked at
+  810x550, on wide windows and in the red night theme.
+- **Tonight as a dashboard:** while a sequence runs it shows the live stack or the latest image
+  with the current step, progress, frames per filter, HFR and guiding. Otherwise it shows the
+  night, the first steps and the next useful action, in local time.
+- **Settings by task:** site, telescope, images, guiding, planning and so on, with plain words,
+  units, a folder picker and building blocks with an example for file names. No more JSON.
+- **Rig** is a list of devices with one page per device.
+- **Atlas:** the map fills the page and its tools float over it. The search finds targets such as
+  M31 and moves the map there; background and landscape load by themselves.
+- **Plate solving:** the three solvers are equal rows with their state; Save stays visible.
+- Blocked start buttons in the desktop app say what is missing. Times are local times, numbers
+  use the decimal sign of the language, and the texts avoid technical terms.
+- **Web interface, first use:** the home screen leads through the first steps (site, equipment,
+  test exposure) until they are done or hidden. The stretch sits at the image: Auto or Linear in
+  one press, brightness and black point with the histogram in a panel over the picture. 1:1 shows
+  sensor pixels and loads the full resolution by itself. Guider, safety monitor and sequence appear
+  in the status bar only when there is something to show, and equipment slots without a device wait
+  behind a button. The start buttons for autofocus and polar alignment show why they are not
+  available. Devices have names instead of ids, and the texts avoid technical terms.
+
+### Added
+
+- **Documentation for plugin developers** in `docs/PLUGINS.md` and `docs/plugins/`: a tutorial from the empty
+  folder to update and rollback, and reference pages for the manifest, the SDK, panels, camera frames,
+  testing, publishing and the protocol. The examples of the pages are compiled by the tests.
+- `ferrosky plugin new` also writes the release workflow. `--public-key` takes the key file as well as the line,
+  and `FERROSKY_URL` sets the daemon for a whole shell.
+- **Filter wheel and rotator without a motor:** choose "Manual filter wheel" or "Manual rotator". Ferrosky then says which
+  filter to put in or how far to turn the camera, on every connected screen, and goes on when somebody confirms.
+  Without an answer within an hour the step fails, so a sequence can end the night.
+- **The rotator can keep to a half or a quarter turn**, so that cables do not wind up. A field that needs another
+  angle is framed upside down.
+- **Backlash of the focuser holds for every move**, not only for autofocus, when it is set to "move past the target
+  and back".
+- **The command line speaks German**, following the language of the computer (`FERROSKY_LANG=en` or `de` forces
+  one): setup, update, service, pairing, tokens, solvers, diagnostics, jobs and the errors of the daemon.
+  `--help`, JSON, `ferrosky mcp` and the plugin author commands stay English.
+- **A page for translators** (`docs/TRANSLATING.md`) and `cargo xtask i18n-status`, which counts missing texts.
+  A few decimals and the guiding value in the web status bar now use the separator of the language.
+- **Polar alignment at the pole:** point the camera at the pole, turn the RA axis once by about 90 degrees, and
+  the live error starts after two pictures instead of three. The start card of the desktop app and the web
+  interface offers both methods; three points anywhere in the sky stay the default.
+- **Another program can move the polar axis:** choose "Other program" as the polar adjuster, and a plugin or script gets the
+  measured error over the API and answers when its motors rest. Stop, pause and the emergency stop reach it.
+- **Motors for the polar alignment:** Avalon UPA, OAPA, MLAstro RPA and AAPA turn the screws of the mount base
+  themselves. After every measurement they correct before the next picture is taken; if they drop out, the
+  alignment goes on by hand. The page Polar axis (desktop app and web interface) sets them up, moves both axes
+  by hand, stores a home position and measures the gear ratio. The Stop button stops them too. Nobody has tried
+  them with a real device yet.
+- **Lacerta MGEN-2 and MGEN-3** as guiders. The MGEN-3 needs the maker's library (`sdk.mgen3`). Pause and the
+  remote display are left out. Not tried with a real device yet.
+- **32-bit ASCOM drivers** work on Windows: a small helper program runs them beside Ferrosky. If such a driver
+  crashes or hangs, only its device disconnects.
+- **Canon EOS cameras on Windows** with Canon's own EDSDK (`sdk.canon`). Not tried with a camera yet.
+- **More cameras and accessories without ASCOM or INDI:** Atik and FLI cameras with their filter wheels, on
+  Windows also Moravian and SBIG, and the Oasis focuser and filter wheel. The maker's library has to be installed;
+  [SDK.md](docs/SDK.md) lists the settings. Not tried with real devices yet.
+- **Wanderer cover, Wanderer rotators (Lite, Mini) and the Nitecrawler** (rotator and focuser) work over USB
+  without ASCOM or INDI. Nobody has tried them with a real device yet.
+- **OnStepX mounts** (firmware 10 or later) work over USB or the network without ASCOM or INDI. Not tried with a
+  real mount yet. A mount in the network is entered as `onstep:tcp:<address>`. Older OnStep firmware connects
+  through INDI.
+- **DSLR and mirrorless cameras** work on Linux and macOS through the installed libgphoto2, without INDI: RAW
+  pictures up to 30 s and bulb beyond, ISO, abort, battery. Tried with a Canon EOS 550D on a Raspberry Pi 5. The camera
+  stands on M (or B), and its settings return when it is disconnected. A lens that finds no focus in the dark
+  does not keep the camera from taking the picture.
+- **Interlocks for dome and roof** (on the page of the dome): close by itself when it gets unsafe, open only
+  with a safety monitor, park the mount or the dome first, never move the roof over a mount that is not
+  parked, and unpark only under an open dome. They hold for the buttons, for sequences, for opening
+  and securing the observatory and for AI programs.
+- The catalogue finds what stands high at this moment (`visibleNow`, `visible_now` for AI programs), and AI
+  programs get the visibility of a target in a few numbers instead of a long curve.
+- **Open the observatory in one step,** the counterpart to securing it: it checks the safety monitor, opens
+  the dome, unparks the mount, starts tracking, lets the dome follow, opens the flat cover and cools the camera
+  if you want. It ends at the first step that fails and names it. In the desktop app, the web interface,
+  the API and for AI programs.
+- **The dome follows the mount** with a switch at the dome, not only inside a sequence.
+- Securing the observatory shows how warm the camera is while it warms up.
+- **Updates:** Ferrosky looks for a new version once a day and shows a quiet note on Tonight, never a
+  dialog. The page in the desktop app and the web interface shows what is new and installs it after a
+  confirmation. Downloads are checked against a signed release. On a Linux service the old version and the
+  settings come back by themselves when the new one does not start. New command `ferrosky update`. Updates
+  stay off until the first public release.
+- **Polar alignment in knob turns:** the adjustment says how far each knob still has to turn, for example "1.25
+  turns clockwise". Ferrosky learns once what a turn does, or takes the values from the mount settings.
+- Every package contains the licence notices of the libraries in the programs and the web interface.
+- **Well visible tonight:** the catalogue search can leave out objects that do not stand at least 30 degrees
+  high while it is dark.
+- Live stacking says why frames were not used, with the number of frames per reason.
+- API: `GET /sky/visibility`, `GET /polar-alignment/sessions/active`, `visibleTonight`, `guard`, the event
+  `sequence.changed`, the RMS in `guider.step`, the time of a polar measurement, `rejections` and
+  `siteConfigured`.
+- **Saved night plans:** save the projects of the night plan under a name, load them again with their
+  progress, and delete them, in the desktop app and the web interface (`/scheduler/plans`). Loading
+  switches other projects off and deletes none.
+- **Example night plan:** one press plans four well-known targets over the coming night, chosen for the
+  site of the profile.
+- **Time and site for the mount:** Ferrosky sends both when the mount does not know them, or takes the site
+  from the mount. The mount page says when the clocks or sites differ and offers both ways. **Settings
+  > Telescope** decides what happens after connecting.
+- **From your phone or laptop to the mount:** time and position taken from the device in your hand go on to
+  the mount. When the clock of Ferrosky is wrong, for example on a Raspberry Pi without internet, every
+  page says so and offers the clock of your device.
+- **Installers:** all packages contain the web interface. The installer asks whether browsers and phones may
+  operate Ferrosky and whether AI programs may connect; both can be changed later and an update does not ask
+  again. New packages for Arch Linux and CachyOS.
+- **`ferrosky setup`** for a computer without a screen: it starts the daemon, asks the same two questions,
+  opens the firewall and shows a QR code to sign in the first phone. The command line also has
+  completions for bash, zsh and fish.
+- **Plugins page** in the desktop app (Settings) and the web interface (System): find plugins in the
+  catalogue, install and update them, turn them on and off, read the log, go back to the previous
+  version, remove them, or install a package file without internet. The question before an
+  installation says in plain words, in your language, where a plugin comes from and what it may do.
+- **Camera frames for plugins:** a plugin with the permission for frame streams can run the imaging
+  or guide camera and reads its frames from shared memory, without files or network. The camera
+  belongs to the plugin meanwhile; the stream appears among the jobs and can be cancelled there.
+- **Plugin SDK:** the crate `ferrosky-plugin` takes the functions of a plugin and does the talking:
+  steps, triggers, routes, settings, panels, frame streams and the API. `examples/plugin-hello` shows
+  all of it. A plugin also reaches a Ferrosky that uses HTTPS (`FERROSKY_CERTIFICATE`).
+- **Plugin catalogue:** Ferrosky downloads the list of plugins on request, checks its signature and keeps
+  it for use without internet. `[plugins] catalogUrl` and `catalogKey` set a catalogue of your own.
+  `ferrosky plugin catalog-check` and `catalog-index` maintain one.
+- **Commands for plugin authors:** `ferrosky plugin new` creates a plugin from a template, `pack`,
+  `keygen`, `sign` and `verify` make the package, and `catalog-entry` writes the entry for the
+  catalogue. [Writing plugins](docs/PLUGINS.md) explains all of it.
+- **Panels of plugins:** a plugin can describe values, charts, tables, pictures, buttons and forms.
+  The desktop app and the web interface draw them in their own style: beside the devices, beside
+  the image or on a page of their own. They come and go with the plugin.
+- **MCP switch:** the desktop app turns the MCP server for AI programs on and off under
+  **Settings > MCP**, without a restart. The page also sets what a program on the same computer
+  may do without a token and which tools are offered, and has the address and the client commands
+  to copy. API: `GET` and `PUT /system/mcp`.
+- **Load of the computer:** an option under **Settings > Workstation** shows CPU, memory and free
+  space for images in the top bar. The values belong to the computer that runs Ferrosky. A nearly
+  full disk warns even when the option is off, and **Settings > Saving images** tells how many
+  images still fit. `GET /system/metrics` has the new fields `hostCpuPercent`,
+  `hostAvailableMemoryBytes` and `images`.
+- **Web server switch:** the desktop app turns the optional web interface on and off under
+  **Settings > Web interface**, without a daemon restart. It can let other devices on the
+  network in, opens the browser already signed in, and shows a QR code that signs in a phone.
+  The server is off until someone turns it on. API: `GET` and `PUT /system/web`.
+
+- **Web observing console:** Home shows the latest exposure and links to the camera,
+  connected equipment, sequence and guiding. Desktop navigation now pairs icons
+  with text. Exposure presets wrap on phones. The sequence tree distinguishes
+  the current step from its active parents. Focus and guiding plots scale up
+  on larger displays. The polar adjustment view reserves room for pause and stop
+  on short portrait screens.
+- **Web controls:** the browser reads its granted permissions directly from the daemon.
+  If a STOP request remains unanswered for three seconds, the button accepts another
+  press. Ferrosky never retries STOP automatically.
+
+- **Web System screen:** check the daemon, safety and storage, review jobs and alerts,
+  browse and download files, change supported settings, manage notifications and access,
+  and start or stop installed plugins where supported. The screen includes English and
+  German text, touch layouts and the red night theme.
+
+- **Plugins in the sequencer and the settings:** instructions and triggers of a plugin appear
+  in the sequence palette under the plugin's name, take settings and expressions like built-in
+  items, show their progress and can be cancelled. A sequence keeps the items of a missing or
+  stopped plugin, but does not start and says which plugin it needs. A slow trigger delays an item
+  by at most 2 s. A plugin's settings section appears in the profile settings; the daemon checks the
+  values and shows secrets only as set or not set. The MCP server offers the items as tools while
+  the plugin runs.
+- **Plugin host (daemon side):** the daemon keeps installed plugins under
+  `<data>/plugins/<id>/<version>/` with an atomically written `current` file, a `state.toml`
+  (enabled, trust level, granted permissions) and the previous version for rollback. Install
+  (from a signed archive or a catalogue release, downloads capped at 256 MiB), update, rollback
+  and remove run as jobs (`plugin.install`, `plugin.update`, `plugin.rollback`,
+  `plugin.remove`) and refuse with `plugin-in-use` or `plugin-busy`. Enabled plugins start with
+  the daemon in their own process group or job object, restart after 1 s, 5 s and 30 s, end
+  `failed` after three crashes in ten minutes, and stop with `shutdown` then a kill after 5 s.
+  Their output goes to `<logs>/plugins/<id>.log` (4 MiB, two old files). The plugin channel
+  (Unix socket or named pipe, length-prefixed JSON, protocol 1) carries the handshake,
+  heartbeats, proxied requests, instructions, triggers and plugin events. New topics
+  `plugin.state` and `plugin.log` (opt-in); config `[plugins] catalogUrl` and `frameSlots`.
+- **Plugin API:** routes under `/plugins` list, install (from the catalogue or a signed
+  upload), update, roll back, remove, enable, disable, start and stop plugins, read their logs and
+  panels, and pass requests on to a plugin's own routes. Install and update ask for the
+  permissions with a prompt, or take `?acceptPermissions=true`. Each plugin start gets its own
+  token in memory, limited to the granted device kinds and the plugin's own routes, and revoked
+  when it stops. The capabilities have `pluginsAvailable` and `pluginProtocol`. New command
+  `ferrosky plugin`; MCP can list, start and stop plugins (with confirmation) but not install them.
+  See [API.md section 22](docs/API.md#22-plugins).
+
+## [0.2.0] - 2026-12-22
+
+GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
+
+### Added
+
+- **GUI for the new features:** Settings tabs Notifications and Site and time, a "From planetarium" card in Targets, a Live stack tab in Capture (only when the daemon offers it) and the MCP address with a token hint in the Remote connection dialog. English and German, all themes, keyboard operable.
+- **Live stacking:** the daemon stacks the light frames the camera saves while the night runs.
+  Sessions per target and filter (`/livestack/sessions`, CRUD, start and stop) register every
+  saved frame onto the first accepted one (triangle asterisms with a RANSAC similarity fit),
+  calibrate with master bias, dark and flat (`PUT .../masters/{kind}`), debayer colour sensors,
+  bin 1 to 4 and combine with a running mean or kappa-sigma rejection. Stacks come as a stretched
+  JPEG or PNG preview, raw 16-bit pixels, an RGB PNG composite of three mono stacks, and
+  `POST .../stack/save`, a job that writes FITS with `NCOMBINE` and `STACKCNT` and registers the
+  image. It reads the saved file on one dedicated thread behind a queue of 2 that drops the
+  oldest frame, shares a memory budget (`[livestack] memoryBudgetMiB`, 512) and holds nothing
+  until a session starts; stopping frees it. Always built. Topics `livestack.frame` and
+  `livestack.stack`; reasons `livestack-memory-budget` and `livestack-no-session`; capability
+  `livestackAvailable`; crate `ferrosky-livestack` with criterion benches; typed client. API
+  section 21.
+- **MCP server (foundation):** the daemon serves the Model Context Protocol at `/mcp` (Streamable HTTP,
+  protocol 2025-11-25 and 2026-07-28) behind the same TLS, request-id and token layers as the
+  API, with the official `rmcp` SDK pinned to 3.16.0 (cargo feature `mcp`, on by default).
+  Tools are generated from the OpenAPI document: `list_operations` and `call_operation`, and
+  with `[mcp] toolsets = ["core", "operations"]` one `api_<operationId>` tool per operation with
+  JSON Schema 2020-12 input and output schemas, annotations and job `waitS`. `tools/list`
+  hides tools above the caller's scope; problems come back as error results with the reason.
+  Callers without a token (loopback only) are capped to `[mcp] tokenlessScope` (default `read`);
+  remote callers need a token. Browser origins outside loopback, private networks, `.local` and
+  the host name get `403 mcp-origin-not-allowed`. New settings `[mcp] enabled, tokenlessScope,
+  allowedOrigins, maxSessions, sessionIdleS, toolsets`; reasons `mcp-origin-not-allowed` and
+  `mcp-session-limit`; `GET /system/principal`; capability `mcpEnabled`; typed client method.
+  API section 20.
+- **Safety routes and the curated MCP toolset:** `POST /observatory/stop` and
+  `POST /observatory/secure` (`{warmCamera?}`) are jobs that claim every device resource, stop
+  the sequence, guiding and motion and, for secure, park the mount, close and park the dome,
+  close the flat cover and optionally warm the camera. Devices that are not connected are
+  skipped and reported in the result; a failed step fails the job with reason
+  `observatory-step-failed`. The MCP `core` toolset now has 55 curated tools (PINS `NINA.Mcp`
+  names, plus `dither`, `get_image`, `get_night`, `sync_site`, `sync_time`,
+  `get_planetarium_target`, `test_notification_channel`) with closed input schemas,
+  hardware tools refused with `sequence-running` while a sequence runs (`force` needs admin),
+  `stop_all` only for callers with a token (`mcp-token-required`) and JPEG image results for
+  `capture_image` and `get_image`. Typed client methods `observatory_stop` and
+  `observatory_secure`. API sections 8 and 20.
+- **MCP resources, notifications, prompts, confirmation, sequencer tools and stdio:** seven
+  resources (`ferrosky://status`, `sequence/current`, `logs/recent`, `images/latest` as JPEG,
+  `session/report`, `site`, `night`) and templates for images, jobs and notification reports;
+  `resources/updated` (subscribe and `subscriptions/listen`) coalesced to 1 Hz, `notifications/
+  progress` from job progress at 4 Hz, `notifications/message` with a severity map and bounded
+  per-client queues; prompts `plan_tonight`, `diagnose_guiding`, `start_session`,
+  `end_of_night`, `troubleshoot_focus`; confirmation of admin operations, deletes, `force`,
+  shutdown, token changes and sequence replacement by elicitation (`InputRequiredResult` on
+  2026-07-28) or `confirm: true` (reasons `mcp-confirmation-required` and
+  `mcp-confirmation-declined`); toolset `sequencer` with a `seq_add_<kind>` tool per item type
+  and `tools/list_changed`; `ferrosky mcp` and `ferrosky mcp config --client generic|claude|
+  vscode` for stdio clients; every REST operation is classified for MCP by a test. API
+  sections 20.1 to 20.7.
+- **Planetarium clients:** read the selected object, the chart centre and the site from
+  Stellarium (HTTP, 8090), Cartes du Ciel (3292), TheSkyX (3040), HNSKY (7700) and C2A (5876),
+  ported from NINA with 5 s timeouts and JNow converted to J2000. `GET /planetarium/target`
+  returns the name, J2000 coordinates, the field-of-view rotation where the program has one and
+  the catalogue object within 1 arcminute; `GET /planetarium/site`; `POST /site/sync` takes
+  source `planetarium`; profile section `planetarium`; capability `planetariumSources`;
+  reasons `planetarium-unreachable`, `-timeout`, `-no-selection`, `-not-configured` and
+  `-bad-answer`. API section 19; typed client. SkytechX and planetarium server mode are not
+  built.
+- **GNSS, site sync and time sync:** read the position and satellite time from an NMEA serial
+  receiver or gpsd (`settings.gnss`, `GET /site/gnss`, topic `gnss.state`); `POST /site/sync`
+  takes the site from a client device or the receiver and asks for confirmation beyond
+  `[site] confirmDistanceKm` (10 km); `POST /system/time/sync` sets a daemon clock offset from
+  the client or GNSS time (image `DATE-OBS`, astrometry and the scheduler use it), and the host
+  clock only with `[security] allowHostClock` on Linux. `GET /system/time` reports the clock
+  source and offset. API section 18; typed client.
+- **Notifications and session reports:** push messages to ntfy, Pushover, Discord and JSON
+  webhooks for finished or failed sequences, unsafe weather, lost guide stars and more, with
+  write-only secrets, bounded retries and a delivery history. One report per session (counts
+  and exposure per target and filter, HFR, guiding, autofocus, flips) as JSON, Markdown or
+  HTML, optionally with a preview image. API section 17; typed client; `ferrosky` CLI.
+- **Equipment:** ASCOM COM, ASCOM Alpaca with direct static addresses, and INDI. INDI is a
+  port of PINS `NINA.INDI`, with a managed `indiserver`. Vendor SDK cameras are loaded at
+  run time. All 12 device kinds are in the API, and each kind has a simulator.
+- **Imaging:** plate solving with ASTAP, astrometry.net and Skyshot, the latter as an opt-in
+  feature. Also catalogues and astrometry at TPPA accuracy.
+- **Guiding:** a native guider ported from the PINS GuideEngine with PHD2-parity algorithms,
+  plus a PHD2 client and dithering. The guider also has predictive and periodic-error models,
+  Dec drift correction, a guiding coach and incident reports.
+- **Polar alignment:** TPPA-style polar alignment and Ferrosky's polar-alignment protocol.
+- **Sequencer:**
+  - Expressions and Ferrosky's own sequence format.
+  - A converter that imports NINA sequences.
+  - Autofocus, centering, meridian flip and their triggers.
+  - Dome follow, a flat wizard, and switch, weather and safety hubs.
+- **Dual rig:** leader and follower groups that coordinate dither, flip, centering, target,
+  holds, guiding, sequence and safety.
+- **Sky atlas and framing:** a HiPS survey cache and the Celestia Atlas renderer as an egui
+  widget, with mosaic framing into sequences and landscapes.
+- **Night scheduler:** multi-target planning across nights by priority, visibility, moon and
+  per-filter progress.
+- **Desktop GUI (egui):**
+  - Night-phase workstation in English and German with Day, Dark and Night themes, simple and
+    advanced modes.
+  - NINA-style Rig and a sequence builder.
+  - Autofocus view with step images.
+  - Remote pairing, plus a desktop mode that starts its own daemon.
+- **CLI:** the `ferrosky` command line covers the public operation inventory. That includes
+  scoped tokens, job progress, cancellation and binary transfers. See [CLI.md](docs/CLI.md).
+- **API tokens:** tokens can be listed, created and revoked over the API. The GUI pairing
+  dialog shows every access and can revoke it.
+- **Static web client:** the daemon can host a web client (`[api] staticDir`), with a fallback
+  route for single-page apps.
+- **Example apps:** TypeScript examples that cover every API area, including a full simulated
+  night.
+
+### Changed
+
+- API v1 is frozen. CI gates breaking changes with `oasdiff` against
+  `docs/api-snapshots/v1.json`.
+- Sequence rows run one exposure at a time, so flip, dither and autofocus triggers are checked
+  around every exposure.
+- The GUI image viewer uploads large frames in slices and keeps recent images, so browsing
+  holds 60 fps on a Raspberry Pi 5.
+- GitHub Actions CI runs only when started by hand.
+- The Jobs button is framed like the other top-bar buttons, so it no longer reads as plain
+  text.
+- The GUI walkthrough can render at a HiDPI scale (`FERROSKY_PIXELS_PER_POINT`).
+
+### Fixed
+
+- Code that only builds on Linux and macOS passes clippy again, a Windows-only path test no
+  longer runs on macOS, and a device-claim test waits for the cancelled open to release.
+- Built nights reconnect lost devices. Recovery restores camera cooling and the dew heater,
+  restarts guiding with fresh device handles, unparks the mount and centers again. A
+  centering attempt made while the camera is still away no longer counts.
+- INDI:
+  - Images, tracking and the night now survive dropped drivers.
+  - One driver can serve several slots, for example a mount with a focuser.
+  - An idle reply that shows the requested value counts as done.
+  - A dome no longer reports "parked" before its motion has ended.
+
+### Removed
+
+- The unused workspace dependencies `arc-swap` and `smallvec`.
+
+## [0.1.0] - 2026-11-19
+
+### Added
+
+- Foundation:
+  - The workspace and device model, with simulator devices.
+  - Exposure to FITS through pooled zero-copy frames.
+  - The headless daemon `ferroskyd`.
+  - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
+  - Secure daemon transport.
+
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/acocalypso/ferrosky/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/acocalypso/ferrosky/releases/tag/v0.1.0

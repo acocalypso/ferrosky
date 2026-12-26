@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# Rendered by ferrosky service install --user.
+[Unit]
+Description=Ferrosky astrophotography daemon (instance %i)
+
+[Service]
+Type=notify
+ExecStart=@DAEMON@ --instance %i
+Restart=on-failure
+RestartSec=2
+WatchdogSec=30
+TimeoutStopSec=120
+KillMode=mixed
+RestartPreventExitStatus=75
+
+[Install]
+WantedBy=default.target
