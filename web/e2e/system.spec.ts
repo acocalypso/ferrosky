@@ -69,6 +69,7 @@ const UPDATE = {
   installedVersion: "0.3.0",
   configured: true,
   daily: true,
+  channel: "beta",
   checkedAt: "2027-01-05T18:00:00Z",
   method: "daemon",
   available: {
