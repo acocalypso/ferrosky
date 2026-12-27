@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-use super::feed::{FEED, ReleaseSource, UpdateError};
+use super::feed::{Channel, FEED, ReleaseSource, UpdateError};
 use super::helper::{Helper, Host, Phase, Places, Request, State, Step};
 
 type Files = Arc<Mutex<HashMap<String, Vec<u8>>>>;
@@ -305,7 +305,7 @@ async fn refuses_everything_that_was_not_signed_or_confirmed() {
     }
     // Changed again after the signature.
     release["packages"][0]["sha256"] = json!("00");
-    let feed = format!("/latest/download/{FEED}");
+    let feed = format!("/download/v0.3.0/{FEED}");
     let text = serde_json::to_vec(&release).unwrap();
     server.files.lock().insert(feed.clone(), text.clone());
     helper.download(&NEW).await.unwrap_err();
@@ -341,6 +341,29 @@ async fn a_stable_version_never_moves_to_a_preview() {
     assert!(!release.is_newer_than(&Version::new(0, 2, 0)));
     assert!(release.is_newer_than(&Version::parse("0.3.0-alpha.1").unwrap()));
     assert_eq!(release.changes_since(&Version::new(0, 2, 0)).len(), 1);
+}
+
+#[tokio::test]
+async fn beta_finds_the_newest_pre_release_and_stable_does_not() {
+    let mut server = Server::new().await;
+    server.publish("0.9.0", false);
+    // Like on GitHub: the list names every release, the newest without a feed yet.
+    let atom = "<id>tag:github.com,2008:Repository/1/v0.8.0</id>\
+        <id>tag:github.com,2008:Repository/1/v0.9.0</id>\
+        <id>tag:github.com,2008:Repository/1/v0.10.0</id>";
+    let files: Vec<_> = server.files.lock().drain().collect();
+    let page = |(path, bytes)| (format!("/releases{path}"), bytes);
+    server.files.lock().extend(files.into_iter().map(page));
+    server
+        .files
+        .lock()
+        .insert("/releases.atom".to_owned(), atom.into());
+    server.url.push_str("/releases");
+    let source = server.source();
+    let http = source.client().unwrap();
+    let beta = source.latest(&http, Channel::Beta).await.unwrap();
+    assert_eq!(beta.unwrap().version, Version::new(0, 9, 0));
+    assert_eq!(source.latest(&http, Channel::Stable).await.unwrap(), None);
 }
 
 #[test]

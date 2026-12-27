@@ -71,10 +71,10 @@
 <Card title={t("system.appUpdate.title", { version: __APP_VERSION__ })}>
   <div class="body">
     <Segmented
-      label={t("system.appUpdate.channel")}
+      label={t("system.update.channel")}
       options={[
-        { value: "stable", label: t("system.appUpdate.channel.stable") },
-        { value: "test", label: t("system.appUpdate.channel.test") },
+        { value: "stable", label: t("system.update.channel.stable") },
+        { value: "beta", label: t("system.update.channel.beta") },
       ]}
       bind:value={() => channel, (value) => storeChannel((channel = value as Channel))}
     />

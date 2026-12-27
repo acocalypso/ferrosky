@@ -8,7 +8,7 @@
   import { runJob, type Job, type JobRun } from "$core/jobs.svelte";
   import { resource } from "$core/resource.svelte";
   import { session } from "$core/session.svelte";
-  import { Button, Card, confirm, ProgressBar, Switch } from "$ui";
+  import { Button, Card, confirm, ProgressBar, Segmented, Switch } from "$ui";
   import { blocked, done, fail, known } from "./common";
   import { IN_APP } from "$core/daemon";
   import AppUpdate from "./AppUpdate.svelte";
@@ -53,11 +53,15 @@
     }
   }
 
-  async function daily(on: boolean): Promise<void> {
+  type Settings = { daily: boolean; channel?: "stable" | "beta" | undefined };
+  async function change(settings: Settings): Promise<void> {
+    checking = settings.channel !== undefined;
     try {
-      await unwrap(api.PUT("/system/update", { body: { daily: on } }));
+      await unwrap(api.PUT("/system/update", { body: settings }));
     } catch (error) {
       fail(error);
+    } finally {
+      checking = false;
     }
     await info.reload();
   }
@@ -155,12 +159,27 @@
     {/if}
 
     {#if data.configured}
+      {#if data.channel}
+        <Segmented
+          label={t("system.update.channel")}
+          help={t("system.update.channelHelp")}
+          options={[
+            { value: "stable", label: t("system.update.channel.stable") },
+            { value: "beta", label: t("system.update.channel.beta") },
+          ]}
+          disabledReason={blocked("admin")}
+          bind:value={
+            () => data.channel ?? "",
+            (channel) => void change({ daily: data.daily, channel: channel as Settings["channel"] })
+          }
+        />
+      {/if}
       <Switch
         label={t("system.update.daily")}
         help={t("system.update.dailyHelp")}
         checked={data.daily}
         disabledReason={blocked("admin")}
-        onchange={(on) => void daily(on)}
+        onchange={(on) => void change({ daily: on })}
       />
     {/if}
   {/snippet}

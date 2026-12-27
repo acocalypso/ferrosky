@@ -246,6 +246,7 @@
   "shell.skewHours": "{n} h",
   "shell.skewDays": "etwa {n} Tage",
   "shell.home.update.text": "Ferrosky {version} ist verfügbar.",
+  "shell.home.update.app": "Für diese App gibt es eine neue Version: {version}.",
   "shell.home.update.show": "Neuerungen ansehen",
   "shell.home.update.later": "Nicht jetzt",
   "shell.job.observatory.open": "Sternwarte öffnen"

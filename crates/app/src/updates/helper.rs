@@ -230,10 +230,15 @@ impl<H: Host> Helper<H> {
     async fn fetch(&self, version: &Version, cancel: &CancellationToken) -> Result<()> {
         let http = self.source.client()?;
         let release = tokio::select! {
-            release = self.source.release(&http, None) => release?,
+            release = self.source.release(&http, Some(version)) => match release {
+                Err(UpdateError::Missing(_)) => {
+                    return Err(UpdateError::NotOffered(version.to_string()));
+                }
+                release => release?,
+            },
             () = cancel.cancelled() => return Err(UpdateError::Cancelled),
         };
-        if release.version != *version || !release.is_newer_than(&self.installed) {
+        if !release.is_newer_than(&self.installed) {
             return Err(UpdateError::NotOffered(version.to_string()));
         }
         let packages = release.packages_for(self.format, &self.components)?;

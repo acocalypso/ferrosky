@@ -6,7 +6,7 @@
 use anyhow::{Context as _, bail};
 use clap::{Args, Subcommand};
 use ferrosky_app::updates::installation::Installation;
-use ferrosky_app::updates::{Release, ReleaseSource, UpdateError, installed_version};
+use ferrosky_app::updates::{Channel, Release, ReleaseSource, UpdateError, installed_version};
 
 use crate::daemon::block_on;
 use crate::i18n::{Language, say};
@@ -21,6 +21,16 @@ pub(super) struct Update {
     /// Install without asking.
     #[arg(long, short)]
     yes: bool,
+    /// Which releases count: finished ones (stable) or pre-releases too (beta). Before 1.0 it is
+    /// beta.
+    #[arg(long, value_enum)]
+    channel: Option<ChannelArg>,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum ChannelArg {
+    Stable,
+    Beta,
 }
 
 #[derive(Subcommand)]
@@ -37,16 +47,21 @@ pub(super) fn run(args: &Update) -> anyhow::Result<String> {
     let language = Language::detect();
     let source = ReleaseSource::from_env().context(say!(language, "cli-update-no-source"))?;
     let installed = installed_version();
+    let channel = match args.channel {
+        Some(ChannelArg::Stable) => Channel::Stable,
+        Some(ChannelArg::Beta) => Channel::Beta,
+        None => Channel::default(),
+    };
     let release = block_on(async {
         let http = source.client()?;
-        Ok(source.release(&http, None).await?)
+        Ok(source.latest(&http, channel).await?)
     })?;
-    if !release.is_newer_than(&installed) {
+    let Some(release) = release.filter(|release| release.is_newer_than(&installed)) else {
         return Ok(format!(
             "{} ({installed})",
             say!(language, "cli-update-current")
         ));
-    }
+    };
     println!("Ferrosky {installed} -> {}\n", release.version);
     for change in release.changes_since(&installed) {
         println!("{}\n{}\n", change.version, change.notes.trim());

@@ -3,6 +3,8 @@
 <script lang="ts">
   /* Overview from existing data: equipment, sequence, last image, guiding and a next step. */
   import { api, image, unwrap, type Schemas } from "$core/api";
+  import { dailyLook } from "$core/appUpdate";
+  import { IN_APP } from "$core/daemon";
   import { formatDateTime, formatNumber } from "$core/format";
   import { guiderState } from "$core/guider.svelte";
   import { problemText, t } from "$core/i18n.svelte";
@@ -42,6 +44,24 @@
     if (!news) return;
     localStorage.setItem(SEEN, news);
     seen = news;
+  }
+
+  // The phone app is a program of its own, with versions of its own.
+  const APP_SEEN = "ferrosky.appUpdateSeen";
+  let appNews = $state<string | null>(null);
+  $effect(() => {
+    if (!IN_APP) return;
+    const controller = new AbortController();
+    dailyLook(controller.signal).then(
+      (version) => (appNews = version === localStorage.getItem(APP_SEEN) ? null : version),
+      // No internet at the telescope is nothing special.
+      () => {},
+    );
+    return () => controller.abort();
+  });
+  function appLater() {
+    if (appNews) localStorage.setItem(APP_SEEN, appNews);
+    appNews = null;
   }
 
   const all = $derived(Object.values(devices.data ?? {}) as Schemas["DeviceSummaryDto"][]);
@@ -161,16 +181,20 @@
   </section>
 {/if}
 
-{#if news}
+{#snippet newVersion(text: string, hide: () => void)}
   <section class="guide">
     <div class="guide-head">
-      <p>{t("shell.home.update.text", { version: news })}</p>
+      <p>{text}</p>
       <div class="choices">
         <a class="fs-btn" href="#/system/update">{t("shell.home.update.show")}</a>
-        <Button variant="ghost" onclick={later}>{t("shell.home.update.later")}</Button>
+        <Button variant="ghost" onclick={hide}>{t("shell.home.update.later")}</Button>
       </div>
     </div>
   </section>
+{/snippet}
+{#if news}{@render newVersion(t("shell.home.update.text", { version: news }), later)}{/if}
+{#if appNews && sequence.data?.status !== "running"}
+  {@render newVersion(t("shell.home.update.app", { version: appNews }), appLater)}
 {/if}
 
 <div class="console">

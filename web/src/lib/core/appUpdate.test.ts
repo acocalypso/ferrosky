@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compareVersions, install, newest, type Release } from "./appUpdate";
+import { compareVersions, dailyLook, install, loadChannel, newest, type Release } from "./appUpdate";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const release = (name: string, more: Partial<Release> = {}, asset: object = {}): Release => ({
@@ -27,12 +27,12 @@ describe("newest", () => {
       release("ferrosky-app-0.9.0-shell1.zip", { draft: true }),
     ];
     expect(newest(all, "stable")?.version).toBe("0.3.1");
-    expect(newest(all, "test")).toMatchObject({ version: "0.4.0", shell: 2, sha256: "a".repeat(64) });
+    expect(newest(all, "beta")).toMatchObject({ version: "0.4.0", shell: 2, sha256: "a".repeat(64) });
   });
 
   it("takes no file without a checksum and no other package", () => {
-    expect(newest([release("ferrosky-app-0.4.0-shell1.zip", {}, { digest: null })], "test")).toBeNull();
-    expect(newest([release("ferrosky_0.4.0_amd64.deb")], "test")).toBeNull();
+    expect(newest([release("ferrosky-app-0.4.0-shell1.zip", {}, { digest: null })], "beta")).toBeNull();
+    expect(newest([release("ferrosky_0.4.0_amd64.deb")], "beta")).toBeNull();
   });
 });
 
@@ -55,7 +55,7 @@ describe("install", () => {
     });
     return { calls, remove };
   }
-  const update = newest([release("ferrosky-app-0.4.0-shell1.zip")], "test")!;
+  const update = newest([release("ferrosky-app-0.4.0-shell1.zip")], "beta")!;
 
   it("hands the checksum to the updater and starts what it stored", async () => {
     const { calls, remove } = shell(async () => ({ id: "x1" }));
@@ -75,4 +75,44 @@ describe("install", () => {
     expect(calls).toHaveLength(1);
     expect(remove).toHaveBeenCalled();
   });
+});
+
+describe("dailyLook", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  function online(name: string) {
+    const fetch = vi.fn(async () => new Response(JSON.stringify([release(name, { prerelease: true })])));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("Capacitor", { nativePromise: async () => ({ version: "1.0.2036" }) });
+    return fetch;
+  }
+
+  it("asks once a day and remembers the answer", async () => {
+    const fetch = online("ferrosky-app-99.0.0-shell1.zip");
+    const day = 24 * 60 * 60 * 1000;
+    expect(await dailyLook(undefined, day)).toBe("99.0.0");
+    expect(await dailyLook(undefined, day + 1000)).toBe("99.0.0");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await dailyLook(undefined, 2 * day);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("says nothing about pages for a newer shell or an old version", async () => {
+    online("ferrosky-app-99.0.0-shell2.zip");
+    expect(await dailyLook()).toBeNull();
+    localStorage.clear();
+    online("ferrosky-app-0.0.1-shell1.zip");
+    expect(await dailyLook()).toBeNull();
+  });
+});
+
+it("keeps the channel that older versions called test", () => {
+  localStorage.setItem("ferrosky.appChannel", "test");
+  expect(loadChannel()).toBe("beta");
+  localStorage.setItem("ferrosky.appChannel", "stable");
+  expect(loadChannel()).toBe("stable");
+  localStorage.clear();
 });

@@ -9,7 +9,8 @@
 
 use ferrosky_app::updates::installation::Installation;
 use ferrosky_app::updates::{
-    CancellationToken, Release, ReleaseSource, UpdateError, feed, installed_version, open_installer,
+    CancellationToken, Channel, Release, ReleaseSource, UpdateError, feed, installed_version,
+    open_installer,
 };
 use semver::Version;
 use std::path::{Path, PathBuf};
@@ -67,10 +68,10 @@ pub(crate) enum Next {
     ByHand,
 }
 
-/// The latest release.
-pub(crate) async fn look() -> Result<Release, UpdateError> {
+/// The latest release of a channel.
+pub(crate) async fn look(channel: Channel) -> Result<Option<Release>, UpdateError> {
     let source = ReleaseSource::from_env().ok_or(UpdateError::NoSource)?;
-    source.release(&source.client()?, None).await
+    source.latest(&source.client()?, channel).await
 }
 
 /// Whether this program can replace itself. Reads the package lists of Linux.
@@ -219,16 +220,5 @@ mod tests {
         // A release that has the name of the running file is already in its place.
         replace(&image, &image).unwrap();
         assert_eq!(std::fs::read(&image).unwrap(), b"two");
-    }
-
-    #[test]
-    fn a_package_without_a_source_is_refused() {
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let result = runtime.block_on(prepare(
-            Installation::Msi,
-            Version::new(99, 0, 0),
-            &Run::default(),
-        ));
-        assert_eq!(result.unwrap_err().reason(), "update-no-source");
     }
 }

@@ -46,6 +46,7 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (update)
 _arguments "${_arguments_options[@]}" : \
+'--channel=[Which releases count\: finished ones (stable) or pre-releases too (beta). Before 1.0 it is beta]:CHANNEL:(stable beta)' \
 '(-y --yes)--check[Only say whether there is a new version]' \
 '-y[Install without asking]' \
 '--yes[Install without asking]' \

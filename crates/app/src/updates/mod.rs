@@ -23,15 +23,15 @@ use std::time::Duration;
 pub use ferrosky_core::CancellationToken;
 use ferrosky_core::bus::Emitter;
 use ferrosky_proto::update::{
-    UpdateChangesDto, UpdateMethod, UpdateOutcome, UpdateReleaseDto, UpdateResultDto,
-    UpdateStateDto,
+    UpdateChangesDto, UpdateChannel, UpdateMethod, UpdateOutcome, UpdateReleaseDto,
+    UpdateResultDto, UpdateStateDto,
 };
 use jiff::Timestamp;
 use parking_lot::Mutex;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
-pub use feed::{Release, ReleaseSource, UpdateError};
+pub use feed::{Channel, Release, ReleaseSource, UpdateError};
 use helper::{Phase, Places, Request, State, Step};
 use installation::Installation;
 
@@ -63,6 +63,9 @@ pub fn installed_version() -> Version {
 struct Kept {
     /// Look once a day.
     daily: bool,
+    /// Which releases are offered. Absent until somebody chooses: it then follows the version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    channel: Option<Channel>,
     /// The last look that worked.
     checked_at: Option<Timestamp>,
     /// What it found.
@@ -73,6 +76,7 @@ impl Default for Kept {
     fn default() -> Self {
         Self {
             daily: true,
+            channel: None,
             checked_at: None,
             latest: None,
         }
@@ -152,6 +156,10 @@ impl Updates {
             installed_version: installed.to_string(),
             configured: self.source.is_some(),
             daily: inner.kept.daily,
+            channel: Some(match inner.kept.channel.unwrap_or_default() {
+                Channel::Stable => UpdateChannel::Stable,
+                Channel::Beta => UpdateChannel::Beta,
+            }),
             checked_at: inner.kept.checked_at.map(ferrosky_proto::Timestamp),
             check_error: inner.error.map(str::to_owned),
             method,
@@ -202,8 +210,9 @@ impl Updates {
     pub async fn check(&self) -> Result<(), UpdateError> {
         let source = self.source.as_ref().ok_or(UpdateError::NoSource)?;
         let _one = self.one.lock().await;
+        let channel = self.inner.lock().kept.channel.unwrap_or_default();
         let found = match source.client() {
-            Ok(http) => source.release(&http, None).await,
+            Ok(http) => source.latest(&http, channel).await,
             Err(error) => Err(error),
         };
         let result = match found {
@@ -211,7 +220,7 @@ impl Updates {
                 let mut inner = self.inner.lock();
                 inner.error = None;
                 inner.kept.checked_at = Some(Timestamp::now());
-                inner.kept.latest = Some(release);
+                inner.kept.latest = release;
                 Ok(())
             }
             Err(error) => {
@@ -238,6 +247,27 @@ impl Updates {
         Ok(())
     }
 
+    /// Choose which releases are offered. `true` when that is another choice than before; what was
+    /// found before is then forgotten.
+    ///
+    /// # Errors
+    /// The choice could not be stored; it counts until the next start.
+    pub async fn set_channel(&self, channel: Channel) -> std::io::Result<bool> {
+        let _one = self.one.lock().await;
+        {
+            let kept = &mut self.inner.lock().kept;
+            let before = kept.channel.replace(channel).unwrap_or_default();
+            if before == channel {
+                return Ok(false);
+            }
+            kept.latest = None;
+            kept.checked_at = None;
+        }
+        self.keep().await?;
+        self.changed.emit(());
+        Ok(true)
+    }
+
     async fn keep(&self) -> std::io::Result<()> {
         let bytes = serde_json::to_vec_pretty(&self.inner.lock().kept)?;
         let file = self.file.clone();
@@ -256,7 +286,8 @@ impl Updates {
 
     /// Look once a day while the daemon runs.
     pub(crate) fn spawn_daily(self: &Arc<Self>, stop: CancellationToken) {
-        if self.source.is_none() {
+        // A build for development or tests asks only when somebody presses the button.
+        if self.source.is_none() || cfg!(debug_assertions) {
             return;
         }
         let updates = self.clone();

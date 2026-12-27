@@ -20,13 +20,16 @@ use tokio::io::AsyncWriteExt as _;
 
 /// The releases of Ferrosky.
 pub const OFFICIAL_RELEASES: &str = "https://github.com/acocalypso/ferrosky/releases";
-/// The key that signs them. `None` until the first public release: there is no update without it.
-pub const OFFICIAL_KEY: Option<&str> = None;
+/// The key that signs them. There is no update without a key.
+pub const OFFICIAL_KEY: Option<&str> =
+    Some("RWQkZxNRQ6VWt+jzg6IqYcqtSrnwzd6lt/30tKlyRow49179Kq4mD8JY");
 /// Name of the feed in every release.
 pub const FEED: &str = "ferrosky-release.json";
 /// The `schemaVersion` this program reads.
 pub const SCHEMA: u32 = 1;
 
+/// Pre-releases looked at, newest first. One without a feed is skipped.
+const PREVIEWS: usize = 5;
 const MAX_FEED: u64 = 1024 * 1024;
 const MAX_SIGNATURE: u64 = 16 * 1024;
 const MAX_PACKAGE: u64 = 1024 * 1024 * 1024;
@@ -40,6 +43,9 @@ pub enum UpdateError {
     /// The computer that serves the releases did not answer as expected.
     #[error("the releases cannot be read: {0}")]
     Unreachable(String),
+    /// There is no such file.
+    #[error("the releases cannot be read: {0}: HTTP 404")]
+    Missing(String),
     /// The signature or the content of the feed is wrong.
     #[error("the release was refused: {0}")]
     Refused(String),
@@ -78,7 +84,7 @@ impl UpdateError {
     pub fn reason(&self) -> &'static str {
         match self {
             Self::NoSource => "update-no-source",
-            Self::Unreachable(_) => "update-unreachable",
+            Self::Unreachable(_) | Self::Missing(_) => "update-unreachable",
             Self::Refused(_) => "update-refused",
             Self::Changed(_) => "update-changed",
             Self::NotOffered(_) => "update-not-offered",
@@ -96,7 +102,7 @@ impl UpdateError {
     #[must_use]
     pub fn kind(&self) -> ErrorKind {
         match self {
-            Self::Unreachable(_) | Self::Io(_) => ErrorKind::Io,
+            Self::Unreachable(_) | Self::Missing(_) | Self::Io(_) => ErrorKind::Io,
             Self::Busy(_) | Self::NotOffered(_) => ErrorKind::Conflict,
             Self::NoSource | Self::NoPackage | Self::NotSupported => ErrorKind::NotSupported,
             _ => ErrorKind::Internal,
@@ -106,6 +112,27 @@ impl UpdateError {
 
 /// Result of this module.
 pub type Result<T> = std::result::Result<T, UpdateError>;
+
+/// Which releases are offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Channel {
+    /// Finished releases.
+    Stable,
+    /// Pre-releases too.
+    Beta,
+}
+
+impl Default for Channel {
+    /// Before 1.0 there are only pre-releases.
+    fn default() -> Self {
+        if super::installed_version().major == 0 {
+            Self::Beta
+        } else {
+            Self::Stable
+        }
+    }
+}
 
 /// The changes of one version.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -292,7 +319,48 @@ impl ReleaseSource {
             .map_err(|error| UpdateError::Unreachable(error.to_string()))
     }
 
-    /// The latest release, or the one of a version.
+    /// The latest release of a channel. `None` when there is none yet.
+    ///
+    /// # Errors
+    /// It cannot be read, or its signature or content is wrong.
+    pub async fn latest(
+        &self,
+        http: &reqwest::Client,
+        channel: Channel,
+    ) -> Result<Option<Release>> {
+        if channel == Channel::Beta
+            && let Some(release) = self.newest(http).await?
+        {
+            return Ok(Some(release));
+        }
+        match self.release(http, None).await {
+            Err(UpdateError::Missing(_)) => Ok(None),
+            result => result.map(Some),
+        }
+    }
+
+    /// The newest release including pre-releases. GitHub does not name those as the latest one,
+    /// but lists them in its Atom feed. `None` when there is no such list.
+    async fn newest(&self, http: &reqwest::Client) -> Result<Option<Release>> {
+        if !self.releases.ends_with("/releases") {
+            return Ok(None);
+        }
+        let atom = match read(http, &format!("{}.atom", self.releases), MAX_FEED).await {
+            Err(UpdateError::Missing(_)) => return Ok(None),
+            result => result?,
+        };
+        let atom = String::from_utf8_lossy(&atom);
+        for version in versions(&atom).iter().take(PREVIEWS) {
+            match self.release(http, Some(version)).await {
+                // A release from the time before the feed, or one that is still being filled.
+                Err(UpdateError::Missing(_)) => {}
+                result => return result.map(Some),
+            }
+        }
+        Ok(None)
+    }
+
+    /// The latest stable release, or the one of a version.
     ///
     /// # Errors
     /// It cannot be read, or its signature or content is wrong.
@@ -319,6 +387,19 @@ impl ReleaseSource {
     }
 }
 
+/// The versions in GitHub's Atom feed of the releases, highest first. The notes in it are escaped,
+/// so an `<id>` is always one of the feed itself.
+fn versions(atom: &str) -> Vec<Version> {
+    let mut versions: Vec<Version> = atom
+        .split("<id>")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("</id>")?.0.rsplit_once("/v"))
+        .filter_map(|(_, version)| Version::parse(version).ok())
+        .collect();
+    versions.sort_by(|a, b| b.cmp_precedence(a));
+    versions
+}
+
 async fn get(http: &reqwest::Client, url: &str) -> Result<reqwest::Response> {
     let response = http
         .get(url)
@@ -327,6 +408,8 @@ async fn get(http: &reqwest::Client, url: &str) -> Result<reqwest::Response> {
         .map_err(|error| UpdateError::Unreachable(error.to_string()))?;
     if response.status().is_success() {
         Ok(response)
+    } else if response.status() == reqwest::StatusCode::NOT_FOUND {
+        Err(UpdateError::Missing(url.to_owned()))
     } else {
         Err(UpdateError::Unreachable(format!(
             "{url}: HTTP {}",
@@ -458,4 +541,23 @@ async fn fetch(
     }
     tokio::fs::rename(&part.0, file).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_come_from_the_entries_of_the_atom_feed() {
+        let atom = "<feed><id>tag:github.com,2008:https://github.com/a/b/releases</id>\
+            <entry><id>tag:github.com,2008:Repository/1/v0.2.9</id>\
+            <content>&lt;id&gt;x/v9.0.0&lt;/id&gt;</content></entry>\
+            <entry><id>tag:github.com,2008:Repository/1/v0.2.10</id></entry>\
+            <entry><id>tag:github.com,2008:Repository/1/nightly</id></entry></feed>";
+        assert_eq!(
+            versions(atom),
+            [Version::new(0, 2, 10), Version::new(0, 2, 9)]
+        );
+        assert_eq!(versions("no feed"), []);
+    }
 }

@@ -14,7 +14,7 @@ use ferrosky_app::updates::{Release, UpdateError, installation::Installation};
 
 /// A finished step of an update of this computer.
 pub(super) enum Step {
-    Looked(Result<Release, UpdateError>),
+    Looked(Result<Option<Release>, UpdateError>),
     Prepared(Result<Next, UpdateError>),
     /// The programs have ended. `true`: the local connection was given up for it.
     Finished(Result<(), UpdateError>, bool),
@@ -37,8 +37,10 @@ impl App {
     fn run_update(&mut self, ctx: &egui::Context, action: Action) {
         match action {
             Action::Look => {
-                self.updates.look_started();
-                self.update_step(ctx, async { Step::Looked(desktop_update::look().await) });
+                let channel = self.updates.look_started();
+                self.update_step(ctx, async move {
+                    Step::Looked(desktop_update::look(channel).await)
+                });
             }
             Action::InstallHere(version) => {
                 let run = self.updates.here_started();

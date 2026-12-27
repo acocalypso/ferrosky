@@ -5866,7 +5866,7 @@ export interface paths {
         /** The installed version, a newer one with its changes, and how the last update ended. */
         get: operations["update_state"];
         /**
-         * Switch the daily look for a new version. A look only reads a file of the release page and
+         * Switch the daily look for a new version and choose which releases are offered. A look only reads a file of the release page and
          *     sends nothing about the computer or the equipment.
          */
         put: operations["set_update_settings"];
@@ -19077,6 +19077,11 @@ export interface components {
             /** @description The version. */
             version: string;
         };
+        /**
+         * @description Which releases are offered.
+         * @enum {string}
+         */
+        UpdateChannel: "stable" | "beta" | "unknown";
         /** @description `POST /system/update/install`. */
         UpdateInstallRequest: {
             /** @description The version the user has confirmed. */
@@ -19131,12 +19136,14 @@ export interface components {
         };
         /** @description `PUT /system/update`. */
         UpdateSettingsRequest: {
+            channel?: components["schemas"]["UpdateChannel"] | null;
             /** @description Look for a new version once a day. */
             daily: boolean;
         };
         /** @description `GET /system/update`, and the payload of `update.state`. */
         UpdateStateDto: {
             available?: components["schemas"]["UpdateReleaseDto"] | null;
+            channel?: components["schemas"]["UpdateChannel"] | null;
             /** @description Reason id of the last look, when it failed. */
             checkError?: string | null;
             /**

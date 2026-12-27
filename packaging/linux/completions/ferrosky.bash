@@ -3085,12 +3085,16 @@ _ferrosky() {
             return 0
             ;;
         ferrosky__subcmd__update)
-            opts="-y -h --check --yes --help service help"
+            opts="-y -h --check --yes --channel --help service help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --channel)
+                    COMPREPLY=($(compgen -W "stable beta" -- "${cur}"))
+                    return 0
+                    ;;
                 *)
                     COMPREPLY=()
                     ;;

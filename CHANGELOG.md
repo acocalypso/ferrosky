@@ -10,10 +10,15 @@ under a new version heading.
 
 ## [Unreleased]
 
-## [0.2.36] - 2026-12-27
+## [0.2.37] - 2026-12-27
 
 ### Added
 
+- **Ferrosky updates itself.** It looks for a new version once a day, says so on the first page and installs it after a
+  confirmation, with a signature check and a way back. This needs version 0.2.37; install it by hand over an older one.
+- **Channels for updates** under **Settings > Updates** and in the browser: **Stable** offers finished versions, **Beta**
+  pre-releases too. On the command line: `ferrosky update --channel`.
+- The phone app looks for its own new version once a day and shows a note on its first page.
 - **Ferrosky helps with missing drivers** (desktop and browser, under **Device not found?**). It lists the devices attached over USB
   and whether a driver for them is installed. On Linux it checks whether `indiserver` is there and shows the command that installs it.
 - **The right INDI driver by model.** A search finds a driver by maker or any of its models, for example `GEM28`. Drivers of other makers
@@ -624,6 +629,6 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.36...HEAD
-[0.2.36]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.36
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.37...HEAD
+[0.2.37]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.37
 [0.2.35]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.35

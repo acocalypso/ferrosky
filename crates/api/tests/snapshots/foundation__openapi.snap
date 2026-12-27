@@ -27686,6 +27686,15 @@ expression: doc
         ],
         "type": "object"
       },
+      "UpdateChannel": {
+        "description": "Which releases are offered.",
+        "enum": [
+          "stable",
+          "beta",
+          "unknown"
+        ],
+        "type": "string"
+      },
       "UpdateInstallRequest": {
         "additionalProperties": false,
         "description": "`POST /system/update/install`.",
@@ -27811,6 +27820,17 @@ expression: doc
         "additionalProperties": false,
         "description": "`PUT /system/update`.",
         "properties": {
+          "channel": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateChannel",
+                "description": "Which releases are offered. Another choice starts a look at once. Absent leaves it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "daily": {
             "description": "Look for a new version once a day.",
             "type": "boolean"
@@ -27829,6 +27849,17 @@ expression: doc
               {
                 "$ref": "#/components/schemas/UpdateReleaseDto",
                 "description": "The new version. Absent when the installed one is the latest."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateChannel",
+                "description": "Which releases are offered. Absent from an older daemon."
               },
               {
                 "type": "null"
@@ -59836,7 +59867,7 @@ expression: doc
             ]
           }
         ],
-        "summary": "Switch the daily look for a new version. A look only reads a file of the release page and\nsends nothing about the computer or the equipment.",
+        "summary": "Switch the daily look for a new version and choose which releases are offered. A look only reads a file of the release page and\nsends nothing about the computer or the equipment.",
         "tags": [],
         "x-ferrosky-scope": "admin"
       }

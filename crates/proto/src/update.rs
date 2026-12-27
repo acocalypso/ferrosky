@@ -25,6 +25,19 @@ pub enum UpdateMethod {
     Unknown,
 }
 
+/// Which releases are offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdateChannel {
+    /// Finished releases.
+    Stable,
+    /// Pre-releases too, for people who like to test.
+    Beta,
+    /// Added by a newer daemon.
+    #[serde(other)]
+    Unknown,
+}
+
 /// The changes of one version.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +111,9 @@ pub struct UpdateStateDto {
     pub configured: bool,
     /// Look for a new version once a day.
     pub daily: bool,
+    /// Which releases are offered. Absent from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<UpdateChannel>,
     /// The last look that worked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<Timestamp>,
@@ -120,6 +136,9 @@ pub struct UpdateStateDto {
 pub struct UpdateSettingsRequest {
     /// Look for a new version once a day.
     pub daily: bool,
+    /// Which releases are offered. Another choice starts a look at once. Absent leaves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<UpdateChannel>,
 }
 
 /// `POST /system/update/install`.

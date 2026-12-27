@@ -7,8 +7,22 @@ under **System > Updates** in the web interface; on the command line it is `ferr
 The look reads one file from the release page. It sends nothing about the user or the equipment. The
 switch on the same page turns it off.
 
-**Until the first public release** no Ferrosky has a release key, so updates are off everywhere and
-the page says so. See [Publishing a release](#publishing-a-release).
+Updates work from version 0.2.37 on. Install that version by hand over an older one.
+
+## Stable and Beta
+
+The same page has the choice between two channels:
+
+- **Stable** offers finished versions only.
+- **Beta** offers pre-releases too. They are newer, but less tested.
+
+Before version 1.0 there are only pre-releases, so **Beta** is set until you choose. From 1.0 on it is
+**Stable**. Going from Beta to Stable installs nothing older: Ferrosky waits for the next finished version.
+On the command line it is `ferrosky update --channel stable` or `beta`.
+
+The phone app has versions and a channel of its own, under **System > Updates**. It looks once a day too and shows a
+note on its first page. It replaces only its pages; when a version needs a new app, it says so. Then install the
+new `.apk` from the release page.
 
 ## Who installs it
 
@@ -41,7 +55,7 @@ An update waits while an exposure, guiding, a sequence or another job runs. The 
 The daemon has no right to install anything. After the confirmation it writes the wanted version to
 `/run/ferrosky/update-request`. `ferrosky-update.path` notices that file and starts
 `ferrosky-update.service`, which runs as root. It does not trust the daemon: it reads the release
-itself, checks the signature with the key inside the program, accepts only a newer version, and
+of that version itself, checks the signature with the key inside the program, accepts only a newer version, and
 installs only files whose SHA-256 the signed release names.
 
 To forbid updates from the apps on a computer:
@@ -57,7 +71,8 @@ sudo systemctl mask --now ferrosky-update.path
 A release on GitHub contains the packages, `ferrosky-release.json` and its signature
 `ferrosky-release.json.minisig`. Ferrosky reads
 `<releases>/latest/download/ferrosky-release.json`, and `<releases>/download/v<version>/...` for a
-certain version.
+certain version. GitHub never names a pre-release as the latest one: for the Beta channel Ferrosky reads the
+list `releases.atom` and takes the highest version that has a feed.
 
 ```json
 {
@@ -81,8 +96,8 @@ certain version.
 ```
 
 `component` is `ferrosky-gui` for the separate desktop package on Linux; both are always updated
-together. `format` is `deb`, `pacman`, `appimage`, `msi` or `dmg`. A stable version never moves to a
-preview such as `0.4.0-beta.1`.
+together. `format` is `deb`, `pacman`, `appimage`, `msi` or `dmg`. A version without a suffix never moves
+to one with a suffix such as `0.4.0-beta.1`. Pre-releases have plain numbers and are marked on GitHub.
 
 ## Publishing a release
 
@@ -90,14 +105,24 @@ preview such as `0.4.0-beta.1`.
    version from `Cargo.toml`.
 2. Start the workflow **Release** on GitHub by hand. It builds all packages, writes the feed with
    `cargo xtask release-feed`, signs it and creates a draft.
-3. Read the draft, try the packages and publish it. From then on every Ferrosky finds it.
+3. Read the draft, try the packages and publish it. From then on every Ferrosky finds it; marked as a
+   pre-release, only those on the Beta channel do.
+
+The same without the workflow, with all packages in one folder:
+
+```sh
+cargo xtask release-feed <folder>
+FERROSKY_PLUGIN_KEY_PASSWORD=... ferrosky plugin sign --key ferrosky-release.key <folder>/ferrosky-release.json
+```
+
+Put the feed and its `.minisig` into the release together with the packages.
 
 What the maintainer has to do once:
 
 - Create the key: `FERROSKY_PLUGIN_KEY_PASSWORD=... ferrosky plugin keygen ferrosky-release.key`. Keep it
   and a copy offline. Whoever has it can install programs on every computer with Ferrosky.
-- Write the public key into `OFFICIAL_KEY` in `crates/app/src/updates/feed.rs`. A program without it
-  never updates itself, so this comes before the first public release.
+- Write the public key into `OFFICIAL_KEY` in `crates/app/src/updates/feed.rs`. A program only trusts
+  releases signed with the key it was built with, so a lost key means installing the next version by hand.
 - Put the key and its password into the secrets `FERROSKY_RELEASE_KEY` and
   `FERROSKY_RELEASE_KEY_PASSWORD` of the environment `release`, allow that environment only for the
   owner, and set the variable `FERROSKY_PACKAGE_EMAIL` to the address for the Debian packages.

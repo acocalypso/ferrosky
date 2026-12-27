@@ -12,7 +12,7 @@ import { listenNative, native } from "./native";
 const RELEASES = "https://api.github.com/repos/acocalypso/ferrosky/releases?per_page=30";
 const CHANNEL_KEY = "ferrosky.appChannel";
 
-export type Channel = "stable" | "test";
+export type Channel = "stable" | "beta";
 
 export interface AppVersion {
   version: string;
@@ -43,7 +43,7 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The newest pages of a channel. Test versions include the stable ones. */
+/** The newest pages of a channel. Beta includes the stable ones. */
 export function newest(releases: readonly Release[], channel: Channel): AppVersion | null {
   const found: AppVersion[] = [];
   for (const release of releases) {
@@ -69,8 +69,9 @@ export function newest(releases: readonly Release[], channel: Channel): AppVersi
 
 export function loadChannel(): Channel {
   const saved = loadSetting(CHANNEL_KEY);
-  // Before 1.0 every version is a test version.
-  return saved === "stable" || saved === "test" ? saved : __APP_VERSION__.startsWith("0.") ? "test" : "stable";
+  if (saved === "stable") return saved;
+  // Versions up to 0.2.36 stored "test". Before 1.0 every version is a beta.
+  return saved === "beta" || saved === "test" || __APP_VERSION__.startsWith("0.") ? "beta" : "stable";
 }
 
 export function storeChannel(channel: Channel): void {
@@ -86,6 +87,21 @@ export async function findUpdate(channel: Channel, signal?: AbortSignal): Promis
   });
   if (!answer.ok) throw new Error(`GitHub: ${answer.status}`);
   return newest((await answer.json()) as Release[], channel);
+}
+
+const LOOKED_KEY = "ferrosky.appUpdateLooked";
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Once a day: a newer version of the app that this shell can show. */
+export async function dailyLook(signal?: AbortSignal, now = Date.now()): Promise<string | null> {
+  const [at, version] = (loadSetting(LOOKED_KEY) ?? "").split(" ");
+  let known = version ?? "";
+  if (!at || Math.abs(now - Number(at)) >= DAY) {
+    const [found, shell] = await Promise.all([findUpdate(loadChannel(), signal), shellNumber()]);
+    known = found && found.shell <= shell ? found.version : "";
+    storeSetting(LOOKED_KEY, `${now} ${known}`);
+  }
+  return known && compareVersions(known, __APP_VERSION__) > 0 ? known : null;
 }
 
 /** The major number of the native version. */

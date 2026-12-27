@@ -53,6 +53,8 @@ complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l firewall -d 
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l password-stdin -d 'Read the access password as one line from standard input, if none is set yet'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l status -d 'Only show the current state'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -s h -l help -d 'Print help'
+complete -c ferrosky -n "__fish_ferrosky_using_subcommand update; and not __fish_seen_subcommand_from service help" -l channel -d 'Which releases count: finished ones (stable) or pre-releases too (beta). Before 1.0 it is beta' -r -f -a "stable\t''
+beta\t''"
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand update; and not __fish_seen_subcommand_from service help" -l check -d 'Only say whether there is a new version'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand update; and not __fish_seen_subcommand_from service help" -s y -l yes -d 'Install without asking'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand update; and not __fish_seen_subcommand_from service help" -s h -l help -d 'Print help'

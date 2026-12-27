@@ -14,11 +14,11 @@ use crate::theme::components::{
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText};
 use ferrosky_app::updates::installation::Installation;
-use ferrosky_app::updates::{JOB, Release, UpdateError, installed_version};
+use ferrosky_app::updates::{Channel, JOB, Release, UpdateError, installed_version};
 use ferrosky_client::Client;
 use ferrosky_proto::update::{
-    UpdateChangesDto, UpdateInstallRequest, UpdateMethod, UpdateOutcome, UpdateReleaseDto,
-    UpdateResultDto, UpdateSettingsRequest, UpdateStateDto,
+    UpdateChangesDto, UpdateChannel, UpdateInstallRequest, UpdateMethod, UpdateOutcome,
+    UpdateReleaseDto, UpdateResultDto, UpdateSettingsRequest, UpdateStateDto,
 };
 use ferrosky_proto::{Job, JobListQuery, Timestamp, Uuid};
 use semver::Version;
@@ -38,8 +38,8 @@ pub(crate) enum Action {
     Load,
     /// The connected Ferrosky looks for a new version.
     Check,
-    /// Switch its daily look.
-    Daily(bool),
+    /// Its daily look, and which releases it offers.
+    Settings(UpdateSettingsRequest),
     /// It installs this version.
     Install(String),
     /// It stops the download.
@@ -66,11 +66,9 @@ impl Action {
         Some(match self {
             Self::Load => Update::Loaded(load(&client).await),
             Self::Check => Update::Changed(changed(client.check_update().await)),
-            Self::Daily(daily) => Update::Changed(changed(
-                client
-                    .set_update_settings(&UpdateSettingsRequest { daily })
-                    .await,
-            )),
+            Self::Settings(request) => {
+                Update::Changed(changed(client.set_update_settings(&request).await))
+            }
             Self::Install(version) => Update::Started(
                 client
                     .install_update(&UpdateInstallRequest { version })
@@ -119,7 +117,7 @@ pub(crate) struct Link {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Working {
     Check,
-    Daily,
+    Settings,
     Install,
 }
 
@@ -139,7 +137,7 @@ struct Here {
     command: bool,
     looking: bool,
     /// What the last look found, and whether there was one.
-    looked: Option<Result<Release, &'static str>>,
+    looked: Option<Result<Option<Release>, &'static str>>,
     step: Step,
 }
 
@@ -277,13 +275,20 @@ impl Panel {
     }
 
     /// A look of this program started.
-    pub(crate) fn look_started(&mut self) {
+    /// The channel is the one of the connected Ferrosky.
+    pub(crate) fn look_started(&mut self) -> Channel {
         self.here.looking = true;
         self.here.step = Step::None;
+        let state = self.state.as_ref().and_then(|state| state.as_ref().ok());
+        match state.and_then(|state| state.channel) {
+            Some(UpdateChannel::Stable) => Channel::Stable,
+            Some(UpdateChannel::Beta) => Channel::Beta,
+            Some(UpdateChannel::Unknown) | None => Channel::default(),
+        }
     }
 
     /// The look of this program ended.
-    pub(crate) fn looked(&mut self, result: Result<Release, UpdateError>) {
+    pub(crate) fn looked(&mut self, result: Result<Option<Release>, UpdateError>) {
         self.here.looking = false;
         self.here.looked = Some(result.map_err(|error| error.reason()));
     }
@@ -322,7 +327,7 @@ impl Panel {
             .here
             .looked
             .as_ref()
-            .and_then(|looked| looked.as_ref().ok())
+            .and_then(|looked| looked.as_ref().ok()?.as_ref())
             .map(|release| release.version.clone());
         let connected = self.state.iter().flatten().flat_map(|state| {
             let offered = state.available.iter().map(|next| next.version.as_str());
@@ -365,13 +370,27 @@ impl Panel {
             && state.configured
         {
             card_gap(ui);
+            if let Some(channel) = state.channel {
+                let chosen = channels(ui, language, self.working.is_none(), channel);
+                if let Some(channel) = chosen {
+                    actions.push(Action::Settings(UpdateSettingsRequest {
+                        daily: state.daily,
+                        channel: Some(channel),
+                    }));
+                }
+            }
             let mut daily = state.daily;
             let check = Check::new(&mut daily, language.t("platform-update-daily"));
             if ui.add_enabled(self.working.is_none(), check).changed() {
-                self.start(Working::Daily);
-                actions.push(Action::Daily(daily));
+                actions.push(Action::Settings(UpdateSettingsRequest {
+                    daily,
+                    channel: None,
+                }));
             }
             muted(ui, language.t("platform-update-daily-hint"));
+        }
+        if actions.iter().any(|a| matches!(a, Action::Settings(_))) {
+            self.start(Working::Settings);
         }
         self.confirm(ui.ctx(), language, &mut actions);
         actions
@@ -613,7 +632,8 @@ impl Panel {
             .filter_map(|state| state.available.as_ref())
             .flat_map(|next: &UpdateReleaseDto| next.changes.clone())
             .collect();
-        let changes = if let (true, Some(Ok(release))) = (known.is_empty(), &self.here.looked) {
+        let changes = if let (true, Some(Ok(Some(release)))) = (known.is_empty(), &self.here.looked)
+        {
             release
                 .changes_since(&self.here.installed)
                 .into_iter()
@@ -705,6 +725,32 @@ impl Panel {
 /// `version` is newer than `installed`.
 fn newer(version: &str, installed: &Version) -> bool {
     Version::parse(version).is_ok_and(|version| version > *installed)
+}
+
+/// The choice between finished releases and pre-releases; the new one.
+fn channels(
+    ui: &mut egui::Ui,
+    language: Language,
+    enabled: bool,
+    channel: UpdateChannel,
+) -> Option<UpdateChannel> {
+    ui.label(language.t("platform-update-channel"));
+    let mut chosen = None;
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for (value, label) in [
+                (UpdateChannel::Stable, "platform-update-channel-stable"),
+                (UpdateChannel::Beta, "platform-update-channel-beta"),
+            ] {
+                let selected = channel == value;
+                if ui.selectable_label(selected, language.t(label)).clicked() && !selected {
+                    chosen = Some(value);
+                }
+            }
+        });
+    });
+    muted(ui, language.t("platform-update-channel-hint"));
+    chosen
 }
 
 fn install_text(language: Language, version: &str) -> String {
@@ -979,6 +1025,7 @@ mod tests {
             installed_version: "0.2.0".to_owned(),
             configured: true,
             daily: true,
+            channel: Some(UpdateChannel::Beta),
             checked_at: Some(at),
             check_error: None,
             method: UpdateMethod::Daemon,

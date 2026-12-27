@@ -1560,10 +1560,12 @@ LogEntry = { "seq": 812, "at": "...", "level": "info", "target": "ferrosky_equip
 #### Updates
 
 `GET /system/update` returns
-`{installedVersion, configured, daily, checkedAt?, checkError?, method, available?, last?}`.
+`{installedVersion, configured, daily, channel?, checkedAt?, checkError?, method, available?, last?}`.
 
 - `configured` is false while the daemon knows no source for releases. It then never looks for one.
 - `daily` is the switch for the daily look: `PUT /system/update {"daily": false}`.
+- `channel` is `stable` (finished releases) or `beta` (pre-releases too). `PUT /system/update` takes it beside
+  `daily`; another choice forgets what was found and looks again before it answers. Absent from daemons before 0.2.37.
 - `checkError` is the reason id of the last look, when it failed; what was known before stays.
 - `available` is `{version, published, sizeBytes?, page?, changes: [{version, notes}]}`. `notes` is Markdown;
   show it as text. `sizeBytes` is absent when the release has no package for this computer.

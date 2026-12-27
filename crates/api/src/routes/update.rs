@@ -6,8 +6,10 @@
 use axum::extract::State;
 use axum::http::StatusCode;
 use ferrosky_app::CoreHandle;
-use ferrosky_app::updates::UpdateError;
-use ferrosky_proto::update::{UpdateInstallRequest, UpdateSettingsRequest, UpdateStateDto};
+use ferrosky_app::updates::{Channel, UpdateError};
+use ferrosky_proto::update::{
+    UpdateChannel, UpdateInstallRequest, UpdateSettingsRequest, UpdateStateDto,
+};
 use ferrosky_proto::{Job, Problem, ProblemCode, Scope};
 use utoipa::OpenApi;
 
@@ -36,9 +38,10 @@ fn problem(error: &UpdateError) -> ApiProblem {
             ProblemCode::NotSupported
         }
         UpdateError::Busy(_) | UpdateError::NotOffered(_) => ProblemCode::InvalidState,
-        UpdateError::Unreachable(_) | UpdateError::Refused(_) | UpdateError::Changed(_) => {
-            ProblemCode::Unavailable
-        }
+        UpdateError::Unreachable(_)
+        | UpdateError::Missing(_)
+        | UpdateError::Refused(_)
+        | UpdateError::Changed(_) => ProblemCode::Unavailable,
         _ => ProblemCode::Internal,
     };
     ApiProblem::new(code, error.to_string()).with_reason(error.reason(), &[])
@@ -58,7 +61,7 @@ async fn update_state(State(core): State<CoreHandle>) -> ApiResult<Json<UpdateSt
     state(core).await
 }
 
-/// Switch the daily look for a new version. A look only reads a file of the release page and
+/// Switch the daily look for a new version and choose which releases are offered. A look only reads a file of the release page and
 /// sends nothing about the computer or the equipment.
 #[utoipa::path(put, path = "/system/update", request_body = UpdateSettingsRequest,
     responses((status = 200, body = UpdateStateDto)),
@@ -72,6 +75,21 @@ async fn set_update_settings(
         .set_daily(request.daily)
         .await
         .map_err(|error| problem(&error.into()))?;
+    let channel = match request.channel {
+        Some(UpdateChannel::Stable) => Some(Channel::Stable),
+        Some(UpdateChannel::Beta) => Some(Channel::Beta),
+        Some(UpdateChannel::Unknown) | None => None,
+    };
+    if let Some(channel) = channel
+        && core
+            .updates()
+            .set_channel(channel)
+            .await
+            .map_err(|error| problem(&error.into()))?
+    {
+        // The choice is made even without internet; `checkError` tells how the look went.
+        let _ = core.updates().check().await;
+    }
     state(core).await
 }
 
