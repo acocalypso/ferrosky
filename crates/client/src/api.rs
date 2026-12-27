@@ -379,11 +379,19 @@ impl Client {
 
     /// Set or replace the access password as an admin.
     pub async fn set_access_password(&self, password: &str) -> Result<(), ClientError> {
+        // `unit` would put the password into the URL, where a proxy could log it.
         let request = AccessPasswordRequest {
             password: password.to_owned(),
         };
-        self.unit(Method::PUT, "/system/access/password", &request)
-            .await
+        let rb = self
+            .req(
+                Method::PUT,
+                "/system/access/password",
+                Some(self.inner.timeout),
+            )?
+            .json(&request);
+        self.send(rb).await?;
+        Ok(())
     }
 
     /// Issue a five-minute, single-use pairing code as an admin.
@@ -889,6 +897,11 @@ impl Client {
     pub async fn guide_camera_abort(&self) -> Result<CameraStateDto, ClientError> {
         self.empty_json(Method::POST, "/devices/guide-camera/abort")
             .await
+    }
+
+    /// `GET /devices/guide-camera`.
+    pub async fn guide_camera_state(&self) -> Result<CameraStateDto, ClientError> {
+        self.get_json("/devices/guide-camera").await
     }
 
     /// `PATCH /devices/guide-camera/config`.

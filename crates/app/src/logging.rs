@@ -85,6 +85,8 @@ impl Shared {
 pub struct LogHandle {
     shared: Arc<Shared>,
     reload: Option<reload::Handle<EnvFilter, Registry>>,
+    /// The configuration file or `RUST_LOG` names the filter, so the profile does not.
+    fixed: bool,
     _guard: Option<Arc<tracing_appender::non_blocking::WorkerGuard>>,
 }
 
@@ -95,6 +97,16 @@ impl LogHandle {
         match &self.reload {
             Some(h) => h.reload(filter).map_err(|e| e.to_string()),
             None => Err("logging is not active in this process".into()),
+        }
+    }
+
+    /// Use the level of the active profile, unless the operator set one.
+    pub(crate) fn follow_profile(&self, level: &str) {
+        if self.fixed || self.reload.is_none() {
+            return;
+        }
+        if let Err(error) = self.set_level(&profile_filter(level)) {
+            tracing::warn!(%error, level, "the log level of the profile was not applied");
         }
     }
 
@@ -179,6 +191,22 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for RingLayer {
 
 type Base = tracing_subscriber::layer::Layered<reload::Layer<EnvFilter, Registry>, Registry>;
 
+/// Libraries stay at `info`: their details would hide what Ferrosky does.
+fn profile_filter(level: &str) -> String {
+    match level {
+        "debug" | "trace" => format!("info,ferrosky={level}"),
+        other => other.to_owned(),
+    }
+}
+
+/// Whether the file or the environment names a usable filter.
+fn is_fixed(cfg: &LogConfig) -> bool {
+    cfg.level
+        .as_deref()
+        .is_some_and(|level| EnvFilter::try_new(level).is_ok())
+        || EnvFilter::try_from_default_env().is_ok()
+}
+
 fn initial_filter(cfg: &LogConfig) -> EnvFilter {
     cfg.level
         .as_deref()
@@ -242,6 +270,7 @@ pub fn init(paths: &Paths, cfg: &LogConfig, foreground: bool) -> LogHandle {
     LogHandle {
         shared,
         reload: installed.then_some(reload_handle),
+        fixed: is_fixed(cfg),
         _guard: guard,
     }
 }
@@ -249,6 +278,22 @@ pub fn init(paths: &Paths, cfg: &LogConfig, foreground: bool) -> LogHandle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_profile_sets_the_level_only_when_the_operator_did_not() {
+        assert_eq!(profile_filter("warn"), "warn");
+        let filter = profile_filter("debug");
+        let subscriber = Registry::default().with(EnvFilter::new(&filter));
+        tracing::subscriber::with_default(subscriber, || {
+            assert!(tracing::enabled!(target: "ferrosky_app::core", Level::DEBUG));
+            assert!(!tracing::enabled!(target: "hyper::proto", Level::DEBUG));
+            assert!(tracing::enabled!(target: "hyper::proto", Level::INFO));
+        });
+        assert!(is_fixed(&LogConfig {
+            level: Some("debug".into()),
+            json: false,
+        }));
+    }
 
     fn handle_with(entries: &[(Level, &str)]) -> LogHandle {
         let shared = Shared::new(RING_CAPACITY);
@@ -258,6 +303,7 @@ mod tests {
         LogHandle {
             shared,
             reload: None,
+            fixed: false,
             _guard: None,
         }
     }
@@ -307,6 +353,7 @@ mod tests {
         let h = LogHandle {
             shared,
             reload: None,
+            fixed: false,
             _guard: None,
         };
         let (v, _) = h.entries(Level::INFO, None, 10);
@@ -325,6 +372,7 @@ mod tests {
         let h = LogHandle {
             shared,
             reload: None,
+            fixed: false,
             _guard: None,
         };
         let (v, _) = h.entries(Level::INFO, None, 5);

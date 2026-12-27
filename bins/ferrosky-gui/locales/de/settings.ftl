@@ -109,8 +109,6 @@ settings-expected-type = { $kind ->
     [null] Erwartet wird kein Wert.
    *[other] Erwartet wird ein Wert des angegebenen Typs.
 }
-settings-find = Profileinstellung suchen
-settings-reset-search = Suche löschen
 settings-page-site = Standort und Zeit
 settings-page-telescope = Teleskop
 settings-page-images = Bilder speichern

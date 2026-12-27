@@ -4,6 +4,7 @@
   import { t } from "$core/i18n.svelte";
   import { Badge, Card } from "$ui";
   import type { SafetyState } from "./live.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   let { state: device }: { state: SafetyState } = $props();
   const safe = $derived(device.status?.safe);
@@ -17,6 +18,7 @@
       tone={safe === true ? "success" : safe === false ? "danger" : "warning"}
     />
   </p>
+  <DeviceSettings kind="safetyMonitor" />
 </Card>
 
 <style>

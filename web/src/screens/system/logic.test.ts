@@ -3,16 +3,24 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  at,
   diskFor,
   diskLevel,
   filesRoute,
   history,
-  mergePatch,
+  shownToken,
   type EventFrame,
 } from "./logic";
 
 const GIB = 1024 ** 3;
+describe("shownToken", () => {
+  it("shows the device of a signed-in token and every other name as it is", () => {
+    expect(shownToken(`pair-${"0a".repeat(16)}-Browser (Windows)`)).toBe("Browser (Windows)");
+    expect(shownToken("pair-programming")).toBe("pair-programming");
+    expect(shownToken(`pair-${"0a".repeat(16)}-`)).toBe(`pair-${"0a".repeat(16)}-`);
+    expect(shownToken("admin")).toBe("admin");
+  });
+});
+
 const disk = (mountPoint: string, free = 100) => ({
   mountPoint,
   totalBytes: 500 * GIB,
@@ -62,17 +70,6 @@ describe("history", () => {
     const reading = (seq: number, safe: boolean) => event(seq, "safety.changed", { status: { safe } });
     const entries = history([reading(3, false), reading(1, false), reading(4, true), reading(5, false)]);
     expect(entries.map((e) => e.seq)).toEqual([5, 1]);
-  });
-});
-
-describe("settings", () => {
-  it("reads and builds pointers", () => {
-    expect(at({ a: { b: 1 } }, "/a/b")).toBe(1);
-    expect(at({}, "/a/b")).toBeUndefined();
-    expect(mergePatch({ "/guiding/dither/pixels": 4, "/guiding/dither/raOnly": true, "/camera/gain": null })).toEqual({
-      guiding: { dither: { pixels: 4, raOnly: true } },
-      camera: { gain: null },
-    });
   });
 });
 

@@ -1,0 +1,3572 @@
+{
+  "blocks": [
+    {
+      "example": "2026-12-22",
+      "name": "profile.block-night",
+      "text": "{date12}"
+    },
+    {
+      "example": "M31",
+      "name": "profile.block-target",
+      "text": "{target}"
+    },
+    {
+      "example": "LIGHT",
+      "name": "profile.block-type",
+      "text": "{type}"
+    },
+    {
+      "example": "L",
+      "name": "profile.block-filter",
+      "text": "{filter}"
+    },
+    {
+      "example": "180.00s",
+      "name": "profile.block-exposure",
+      "text": "{exposureS}s"
+    },
+    {
+      "example": "100",
+      "name": "profile.block-gain",
+      "text": "{gain}"
+    },
+    {
+      "example": "-10.00",
+      "name": "profile.block-temperature",
+      "text": "{sensorTempC}"
+    },
+    {
+      "example": "1x1",
+      "name": "profile.block-binning",
+      "text": "{binning}"
+    },
+    {
+      "example": "2026-12-22_23-40-05",
+      "name": "profile.block-time",
+      "text": "{datetime}"
+    },
+    {
+      "example": "0042",
+      "name": "profile.block-number",
+      "text": "{frame:04}"
+    },
+    {
+      "example": "ASI2600MM Pro",
+      "name": "profile.block-camera",
+      "text": "{camera}"
+    },
+    {
+      "example": "/",
+      "name": "profile.block-folder",
+      "text": "/"
+    }
+  ],
+  "devices": {
+    "camera": {
+      "main": [
+        {
+          "rows": [
+            "/camera/gain",
+            "/camera/offset",
+            "/camera/binning",
+            "/camera/readoutMode"
+          ]
+        },
+        {
+          "rows": [
+            "/camera/coolingTargetC",
+            "/camera/coolingDurationS",
+            "/camera/warmingDurationS"
+          ],
+          "title": "profile.section-cooling"
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/camera/autoConnect",
+            "/camera/bayerOverride",
+            "/camera/downloadTimeoutS"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings-camera"
+    },
+    "dome": {
+      "main": [
+        {
+          "rows": [
+            "/domeSafety/closeOnUnsafe",
+            "/domeSafety/requireSafetyMonitor",
+            "/domeSafety/parkMountBeforeClosing",
+            "/domeSafety/requireParkedMount",
+            "/domeSafety/requireOpenToUnpark"
+          ],
+          "title": "profile.dome-safety"
+        },
+        {
+          "rows": [
+            "/dome/radiusMm",
+            "/dome/mountNorthMm",
+            "/dome/mountEastMm",
+            "/dome/mountUpMm",
+            "/dome/gemAxisMm"
+          ],
+          "title": "profile.dome-size"
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/dome/autoConnect",
+            "/domeSafety/parkDomeBeforeShutter",
+            "/domeSafety/homeBeforeParking",
+            "/dome/decOffsetMm",
+            "/dome/lateralAxisMm",
+            "/dome/azimuthToleranceDeg",
+            "/dome/syncTimeoutS"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings-dome"
+    },
+    "filterWheel": {
+      "main": [
+        {
+          "rows": [
+            "/filters"
+          ]
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/filterWheel/autoConnect"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings-filters"
+    },
+    "flatDevice": {
+      "main": [
+        {
+          "rows": [
+            "/devices/flatDevice/autoConnect"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.rig-settings"
+    },
+    "focuser": {
+      "main": [
+        {
+          "rows": [
+            "/autofocus/stepSize",
+            "/autofocus/samples",
+            "/autofocus/backlash"
+          ]
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/focuser/autoConnect",
+            "/autofocus/framesPerPoint",
+            "/autofocus/settleMs",
+            "/autofocus/metric",
+            "/autofocus/starDetection",
+            "/autofocus/fit",
+            "/autofocus/minRSquared",
+            "/autofocus/stepPreviews"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings-autofocus"
+    },
+    "guideCamera": {
+      "main": [
+        {
+          "rows": [
+            "/guideCamera/gain",
+            "/guideCamera/offset",
+            "/guideCamera/binning",
+            "/guideCamera/readoutMode"
+          ]
+        },
+        {
+          "rows": [
+            "/guideCamera/coolingTargetC",
+            "/guideCamera/coolingDurationS",
+            "/guideCamera/warmingDurationS"
+          ],
+          "title": "profile.section-cooling"
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/guideCamera/autoConnect",
+            "/guideCamera/bayerOverride",
+            "/guideCamera/downloadTimeoutS"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings-camera"
+    },
+    "guider": {
+      "main": [
+        {
+          "rows": [
+            "/devices/guider/autoConnect"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.rig-settings"
+    },
+    "mount": {
+      "main": [
+        {
+          "rows": [
+            "/telescope/flipEarliestMinutes",
+            "/telescope/flipLatestMinutes",
+            "/telescope/flipPauseMinutes",
+            "/telescope/flipAutofocus",
+            "/telescope/flipRotateImage",
+            "/telescope/reverseRa",
+            "/telescope/reverseDec",
+            "/telescope/mountSiteSync",
+            "/telescope/mountTimeSync"
+          ]
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/mount/autoConnect",
+            "/devices/mount/readOnly",
+            "/telescope/pierSideReversed",
+            "/telescope/azimuthKnobArcminPerTurn",
+            "/telescope/azimuthKnobClockwise",
+            "/telescope/altitudeKnobArcminPerTurn",
+            "/telescope/altitudeKnobClockwise"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings"
+    },
+    "rotator": {
+      "main": [
+        {
+          "rows": [
+            "/rotator/range",
+            "/rotator/rangeStartDeg",
+            "/devices/rotator/autoConnect"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.rig-settings"
+    },
+    "safetyMonitor": {
+      "main": [
+        {
+          "rows": [
+            "/devices/safetyMonitor/autoConnect"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.rig-settings"
+    },
+    "switch": {
+      "main": [
+        {
+          "rows": [
+            "/devices/switch/autoConnect"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.rig-settings"
+    },
+    "weather": {
+      "main": [
+        {
+          "rows": [
+            "/webWeather/openWeatherMapApiKey",
+            "/webWeather/weatherCompanyApiKey",
+            "/webWeather/weatherUndergroundApiKey",
+            "/webWeather/weatherUndergroundStation"
+          ]
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/devices/weather/autoConnect",
+            "/webWeather/pollIntervalS"
+          ]
+        }
+      ],
+      "name": "profile.rig-settings-weather"
+    }
+  },
+  "pages": {
+    "combined": {
+      "main": [],
+      "more": [
+        {
+          "rows": [
+            "/hubs"
+          ]
+        }
+      ],
+      "name": "profile.rig-add-network"
+    },
+    "guiding": {
+      "main": [
+        {
+          "rows": [
+            "/guiding/source",
+            "/guiding/internal/exposureS",
+            "/guiding/internal/multiStar",
+            "/guiding/phd2/host",
+            "/guiding/phd2/instance",
+            "/guiding/phd2/profile",
+            "/guiding/phd2/autoLaunch",
+            "/guiding/mgen/port",
+            "/guiding/mgen/focalLengthMm"
+          ]
+        },
+        {
+          "rows": [
+            "/guiding/dither/everyNExposures",
+            "/guiding/dither/pixels",
+            "/guiding/dither/raOnly"
+          ],
+          "title": "profile.section-dither"
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/guiding/dither/settle/pixels",
+            "/guiding/dither/settle/timeS",
+            "/guiding/dither/settle/timeoutS",
+            "/guiding/internal/ditherMode",
+            "/guiding/internal/ditherScale",
+            "/guiding/internal/fastRecenter"
+          ],
+          "title": "profile.section-settle"
+        },
+        {
+          "rows": [
+            "/guiding/phd2/port",
+            "/guiding/phd2/exePath"
+          ],
+          "title": "profile.section-phd2"
+        },
+        {
+          "rows": [
+            "/guiding/mgen/pixelMargin"
+          ],
+          "title": "profile.section-mgen"
+        },
+        {
+          "rows": [
+            "/guiding/internal/gain",
+            "/guiding/internal/offset",
+            "/guiding/internal/binning",
+            "/guiding/internal/focalLengthMm",
+            "/guiding/internal/pixelSizeUm",
+            "/guiding/internal/noiseReduction",
+            "/guiding/internal/useDarkLibrary",
+            "/guiding/internal/simulatorScenario"
+          ],
+          "title": "profile.section-guide-image"
+        },
+        {
+          "rows": [
+            "/guiding/internal/maxStars",
+            "/guiding/internal/minSnr",
+            "/guiding/internal/minHfdPx",
+            "/guiding/internal/maxHfdPx",
+            "/guiding/internal/searchRegionPx",
+            "/guiding/internal/saturationAdu",
+            "/guiding/internal/massChangeEnabled",
+            "/guiding/internal/massChangeThreshold",
+            "/guiding/internal/primaryDropoutFallback",
+            "/guiding/internal/reacquireTimeoutS"
+          ],
+          "title": "profile.section-stars"
+        },
+        {
+          "rows": [
+            "/guiding/internal/reuseCalibration",
+            "/guiding/internal/calibrationStepMs",
+            "/guiding/internal/assumeOrthogonal",
+            "/guiding/internal/decCompensation",
+            "/guiding/internal/decFlipRequired",
+            "/guiding/internal/verifyDecAfterFlip",
+            "/guiding/internal/rotatorTurnsGuideCamera"
+          ],
+          "title": "profile.section-calibration"
+        },
+        {
+          "rows": [
+            "/guiding/internal/ra/algorithm",
+            "/guiding/internal/ra/aggression",
+            "/guiding/internal/ra/minMovePx",
+            "/guiding/internal/ra/hysteresis",
+            "/guiding/internal/ra/lowpass2AggressivenessPct",
+            "/guiding/internal/ra/correctionPace",
+            "/guiding/internal/periodicErrorPrediction",
+            "/guiding/internal/wormPeriodUnit",
+            "/guiding/internal/wormTeeth",
+            "/guiding/internal/wormPeriodS"
+          ],
+          "title": "profile.section-ra"
+        },
+        {
+          "rows": [
+            "/guiding/internal/decGuideMode",
+            "/guiding/internal/dec/algorithm",
+            "/guiding/internal/dec/aggression",
+            "/guiding/internal/dec/minMovePx",
+            "/guiding/internal/dec/hysteresis",
+            "/guiding/internal/dec/lowpass2AggressivenessPct",
+            "/guiding/internal/dec/correctionPace",
+            "/guiding/internal/dec/fastSwitch",
+            "/guiding/internal/backlashCompensation",
+            "/guiding/internal/backlashModel",
+            "/guiding/internal/backlashPulseMs",
+            "/guiding/internal/backlashRemeasureAfterSlewDeg"
+          ],
+          "title": "profile.section-dec"
+        },
+        {
+          "rows": [
+            "/guiding/internal/pulseOutput",
+            "/guiding/internal/simultaneousPulses",
+            "/guiding/internal/minPulseMs",
+            "/guiding/internal/maxRaDurationMs",
+            "/guiding/internal/maxDecDurationMs",
+            "/guiding/internal/maxPulseDutyPercent",
+            "/guiding/internal/pulseModel"
+          ],
+          "title": "profile.section-pulses"
+        },
+        {
+          "rows": [
+            "/guiding/internal/pauseWhenSlewing",
+            "/guiding/internal/pauseWhenTrackingOff",
+            "/guiding/internal/liveHints",
+            "/guiding/internal/saveGuideLog",
+            "/guiding/internal/incidentRecorder",
+            "/guiding/internal/incidentBudgetMb"
+          ],
+          "title": "profile.section-behaviour"
+        }
+      ],
+      "name": "profile.settings-page-guiding"
+    },
+    "images": {
+      "main": [
+        {
+          "rows": [
+            "/imaging/directory",
+            "/imaging/fileFormat",
+            "/imaging/fits/compression",
+            "/imaging/xisf/compression"
+          ]
+        },
+        {
+          "rows": [
+            "/imaging/nameTemplates/light"
+          ],
+          "title": "profile.section-names"
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/imaging/nameTemplates/dark",
+            "/imaging/nameTemplates/flat",
+            "/imaging/nameTemplates/bias",
+            "/imaging/nameTemplates/snapshot"
+          ],
+          "title": "profile.section-other-names"
+        },
+        {
+          "rows": [
+            "/imaging/saveQueueLength",
+            "/imaging/xisf/shuffle",
+            "/imaging/xisf/checksum"
+          ],
+          "title": "profile.section-writing"
+        },
+        {
+          "rows": [
+            "/preview/debayer",
+            "/preview/stretch/linked",
+            "/preview/stretch/targetMedian",
+            "/preview/stretch/shadowClipMad"
+          ],
+          "title": "profile.section-preview"
+        }
+      ],
+      "name": "profile.settings-page-images"
+    },
+    "logging": {
+      "main": [],
+      "more": [
+        {
+          "rows": [
+            "/app/logLevel",
+            "/app/pollingIntervalS"
+          ]
+        }
+      ],
+      "name": "profile.shell-help"
+    },
+    "planetarium": {
+      "main": [
+        {
+          "rows": [
+            "/planetarium/preferred",
+            "/planetarium/stellarium/host",
+            "/planetarium/stellarium/port",
+            "/planetarium/cartesDuCiel/host",
+            "/planetarium/cartesDuCiel/port",
+            "/planetarium/theSkyX/host",
+            "/planetarium/theSkyX/port",
+            "/planetarium/theSkyXUseSelectedObject",
+            "/planetarium/hnsky/host",
+            "/planetarium/hnsky/port",
+            "/planetarium/c2a/host",
+            "/planetarium/c2a/port"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.settings-page-planetarium"
+    },
+    "planning": {
+      "main": [
+        {
+          "rows": [
+            "/scheduler/parkOnWait",
+            "/scheduler/idleWaitMaxS"
+          ]
+        },
+        {
+          "rows": [
+            "/scheduler/overheads/targetChangeS",
+            "/scheduler/overheads/filterChangeS",
+            "/scheduler/overheads/autofocusS",
+            "/scheduler/overheads/ditherS",
+            "/scheduler/overheads/flipS"
+          ],
+          "title": "profile.section-durations"
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/scheduler/weights/priority",
+            "/scheduler/weights/percentComplete",
+            "/scheduler/weights/settingSoonest",
+            "/scheduler/weights/meridianWindow",
+            "/scheduler/weights/moonTolerance",
+            "/scheduler/weights/stickiness"
+          ],
+          "title": "profile.section-weights"
+        },
+        {
+          "rows": [
+            "/scheduler/exposureThrottlePercent",
+            "/scheduler/retainChildren",
+            "/scheduler/defaultProject"
+          ]
+        }
+      ],
+      "name": "profile.settings-page-planning"
+    },
+    "site": {
+      "main": [
+        {
+          "rows": [
+            "/site/name",
+            "/site/latitudeDeg",
+            "/site/longitudeDeg",
+            "/site/elevationM"
+          ]
+        }
+      ],
+      "more": [
+        {
+          "rows": [
+            "/site/observer",
+            "/site/observatory",
+            "/site/horizon"
+          ]
+        },
+        {
+          "rows": [
+            "/gnss/source",
+            "/gnss/serialPort",
+            "/gnss/baud",
+            "/gnss/gpsdHost",
+            "/gnss/gpsdPort"
+          ],
+          "title": "profile.section-gps"
+        }
+      ],
+      "name": "profile.settings-page-site"
+    },
+    "telescope": {
+      "main": [
+        {
+          "rows": [
+            "/telescope/name",
+            "/telescope/focalLengthMm",
+            "/telescope/apertureMm",
+            "/telescope/focalRatio"
+          ]
+        }
+      ],
+      "more": [],
+      "name": "profile.settings-page-telescope"
+    }
+  },
+  "rows": {
+    "/app/logLevel": {
+      "choices": [
+        {
+          "name": "profile.app-log-level-error",
+          "value": "error"
+        },
+        {
+          "name": "profile.app-log-level-warn",
+          "value": "warn"
+        },
+        {
+          "name": "profile.app-log-level-info",
+          "value": "info"
+        },
+        {
+          "name": "profile.app-log-level-debug",
+          "value": "debug"
+        },
+        {
+          "name": "profile.app-log-level-trace",
+          "value": "trace"
+        }
+      ],
+      "default": "info",
+      "editor": "text",
+      "name": "profile.app-log-level"
+    },
+    "/app/pollingIntervalS": {
+      "default": 1.0,
+      "editor": "number",
+      "name": "profile.app-polling-interval-s",
+      "unit": "s"
+    },
+    "/autofocus/backlash": {
+      "editor": "backlash",
+      "help": "profile.autofocus-backlash-help",
+      "name": "profile.autofocus-backlash"
+    },
+    "/autofocus/fit": {
+      "choices": [
+        {
+          "name": "profile.autofocus-fit-trend-lines",
+          "value": "trendLines"
+        },
+        {
+          "name": "profile.autofocus-fit-quadratic",
+          "value": "quadratic"
+        },
+        {
+          "name": "profile.autofocus-fit-trend-quadratic",
+          "value": "trendQuadratic"
+        },
+        {
+          "name": "profile.autofocus-fit-hyperbolic",
+          "value": "hyperbolic"
+        },
+        {
+          "name": "profile.autofocus-fit-trend-hyperbolic",
+          "value": "trendHyperbolic"
+        },
+        {
+          "name": "profile.autofocus-fit-gaussian",
+          "value": "gaussian"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.autofocus-fit"
+    },
+    "/autofocus/framesPerPoint": {
+      "default": 1,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.autofocus-frames-per-point"
+    },
+    "/autofocus/metric": {
+      "choices": [
+        {
+          "name": "profile.autofocus-metric-hfr",
+          "value": "hfr"
+        },
+        {
+          "name": "profile.autofocus-metric-contrast",
+          "value": "contrast"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.autofocus-metric"
+    },
+    "/autofocus/minRSquared": {
+      "default": 0.8,
+      "editor": "number",
+      "name": "profile.autofocus-min-rsquared"
+    },
+    "/autofocus/samples": {
+      "default": 9,
+      "editor": "integer",
+      "help": "profile.autofocus-samples-help",
+      "min": 0,
+      "name": "profile.autofocus-samples"
+    },
+    "/autofocus/settleMs": {
+      "default": 0,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.autofocus-settle-ms",
+      "unit": "ms"
+    },
+    "/autofocus/starDetection": {
+      "choices": [
+        {
+          "name": "profile.autofocus-star-detection-hocus-focus",
+          "value": "hocusFocus"
+        },
+        {
+          "name": "profile.autofocus-star-detection-ferrosky",
+          "value": "ferrosky"
+        }
+      ],
+      "editor": "text",
+      "help": "profile.autofocus-star-detection-help",
+      "name": "profile.autofocus-star-detection"
+    },
+    "/autofocus/stepPreviews": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.autofocus-step-previews"
+    },
+    "/autofocus/stepSize": {
+      "default": 100,
+      "editor": "integer",
+      "help": "profile.autofocus-step-size-help",
+      "min": 0,
+      "name": "profile.autofocus-step-size",
+      "unitText": "profile.unit-steps"
+    },
+    "/camera/bayerOverride": {
+      "choices": [
+        {
+          "name": "profile.automatic",
+          "value": null
+        },
+        {
+          "label": "RGGB",
+          "value": "rggb"
+        },
+        {
+          "label": "BGGR",
+          "value": "bggr"
+        },
+        {
+          "label": "GRBG",
+          "value": "grbg"
+        },
+        {
+          "label": "GBRG",
+          "value": "gbrg"
+        }
+      ],
+      "editor": "text",
+      "help": "profile.camera-bayer-override-help",
+      "name": "profile.camera-bayer-override",
+      "nullable": true
+    },
+    "/camera/binning": {
+      "choices": [
+        {
+          "label": "1x1",
+          "value": 1
+        },
+        {
+          "label": "2x2",
+          "value": 2
+        },
+        {
+          "label": "3x3",
+          "value": 3
+        },
+        {
+          "label": "4x4",
+          "value": 4
+        }
+      ],
+      "default": 1,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.camera-binning"
+    },
+    "/camera/coolingDurationS": {
+      "default": 300.0,
+      "editor": "number",
+      "name": "profile.camera-cooling-duration-s",
+      "need": "cooler",
+      "unit": "s"
+    },
+    "/camera/coolingTargetC": {
+      "default": -10.0,
+      "editor": "number",
+      "name": "profile.camera-cooling-target-c",
+      "need": "cooler",
+      "unit": "°C"
+    },
+    "/camera/downloadTimeoutS": {
+      "default": 60.0,
+      "editor": "number",
+      "help": "profile.camera-download-timeout-s-help",
+      "name": "profile.camera-download-timeout-s",
+      "unit": "s"
+    },
+    "/camera/gain": {
+      "editor": "integer",
+      "help": "profile.camera-gain-help",
+      "name": "profile.camera-gain",
+      "need": "gain",
+      "nullable": true
+    },
+    "/camera/offset": {
+      "editor": "integer",
+      "help": "profile.camera-offset-help",
+      "name": "profile.camera-offset",
+      "need": "offset",
+      "nullable": true
+    },
+    "/camera/readoutMode": {
+      "choices": [
+        {
+          "name": "profile.capture-camera-default",
+          "value": null
+        }
+      ],
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.camera-readout-mode",
+      "need": "readoutModes",
+      "nullable": true
+    },
+    "/camera/warmingDurationS": {
+      "default": 300.0,
+      "editor": "number",
+      "name": "profile.camera-warming-duration-s",
+      "need": "cooler",
+      "unit": "s"
+    },
+    "/devices/camera/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/dome/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/filterWheel/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/flatDevice/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/focuser/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/guideCamera/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/guider/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/mount/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/mount/readOnly": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-read-only"
+    },
+    "/devices/rotator/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/safetyMonitor/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/switch/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/devices/weather/autoConnect": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.devices-auto-connect"
+    },
+    "/dome/azimuthToleranceDeg": {
+      "default": 2.0,
+      "editor": "number",
+      "name": "profile.dome-azimuth-tolerance-deg",
+      "unit": "°",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/decOffsetMm": {
+      "default": 0.0,
+      "editor": "number",
+      "name": "profile.dome-dec-offset-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/gemAxisMm": {
+      "default": 0.0,
+      "editor": "number",
+      "name": "profile.dome-gem-axis-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/lateralAxisMm": {
+      "default": 0.0,
+      "editor": "number",
+      "name": "profile.dome-lateral-axis-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/mountEastMm": {
+      "default": 0.0,
+      "editor": "number",
+      "name": "profile.dome-mount-east-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/mountNorthMm": {
+      "default": 0.0,
+      "editor": "number",
+      "name": "profile.dome-mount-north-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/mountUpMm": {
+      "default": 0.0,
+      "editor": "number",
+      "name": "profile.dome-mount-up-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/dome/radiusMm": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.dome-radius-mm-help",
+      "name": "profile.dome-radius-mm",
+      "nullable": true,
+      "unit": "mm"
+    },
+    "/dome/syncTimeoutS": {
+      "default": 120.0,
+      "editor": "number",
+      "name": "profile.dome-sync-timeout-s",
+      "unit": "s",
+      "when": [
+        {
+          "not": true,
+          "pointer": "/dome",
+          "values": [
+            null
+          ]
+        }
+      ]
+    },
+    "/domeSafety/closeOnUnsafe": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.dome-safety-close-on-unsafe"
+    },
+    "/domeSafety/homeBeforeParking": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.dome-safety-home-before-parking"
+    },
+    "/domeSafety/parkDomeBeforeShutter": {
+      "default": false,
+      "editor": "boolean",
+      "help": "profile.dome-safety-park-dome-before-shutter-help",
+      "name": "profile.dome-safety-park-dome-before-shutter"
+    },
+    "/domeSafety/parkMountBeforeClosing": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.dome-safety-park-mount-before-closing"
+    },
+    "/domeSafety/requireOpenToUnpark": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.dome-safety-require-open-to-unpark"
+    },
+    "/domeSafety/requireParkedMount": {
+      "default": false,
+      "editor": "boolean",
+      "help": "profile.dome-safety-require-parked-mount-help",
+      "name": "profile.dome-safety-require-parked-mount"
+    },
+    "/domeSafety/requireSafetyMonitor": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.dome-safety-require-safety-monitor"
+    },
+    "/filters": {
+      "default": [],
+      "editor": "filters",
+      "name": "profile.filters"
+    },
+    "/gnss/baud": {
+      "default": 0,
+      "editor": "integer",
+      "help": "profile.gnss-baud-help",
+      "min": 0,
+      "name": "profile.gnss-baud",
+      "unit": "Baud",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/gnss/source",
+          "values": [
+            "nmeaSerial"
+          ]
+        }
+      ]
+    },
+    "/gnss/gpsdHost": {
+      "default": "localhost",
+      "editor": "text",
+      "name": "profile.gnss-gpsd-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/gnss/source",
+          "values": [
+            "gpsd"
+          ]
+        }
+      ]
+    },
+    "/gnss/gpsdPort": {
+      "default": 2947,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.gnss-gpsd-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/gnss/source",
+          "values": [
+            "gpsd"
+          ]
+        }
+      ]
+    },
+    "/gnss/serialPort": {
+      "default": "",
+      "editor": "text",
+      "help": "profile.gnss-serial-port-help",
+      "name": "profile.gnss-serial-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/gnss/source",
+          "values": [
+            "nmeaSerial"
+          ]
+        }
+      ]
+    },
+    "/gnss/source": {
+      "choices": [
+        {
+          "name": "profile.gnss-source-none",
+          "value": "none"
+        },
+        {
+          "name": "profile.gnss-source-nmea-serial",
+          "value": "nmeaSerial"
+        },
+        {
+          "name": "profile.gnss-source-gpsd",
+          "value": "gpsd"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.gnss-source"
+    },
+    "/guideCamera/bayerOverride": {
+      "choices": [
+        {
+          "name": "profile.automatic",
+          "value": null
+        },
+        {
+          "label": "RGGB",
+          "value": "rggb"
+        },
+        {
+          "label": "BGGR",
+          "value": "bggr"
+        },
+        {
+          "label": "GRBG",
+          "value": "grbg"
+        },
+        {
+          "label": "GBRG",
+          "value": "gbrg"
+        }
+      ],
+      "editor": "text",
+      "help": "profile.camera-bayer-override-help",
+      "name": "profile.camera-bayer-override",
+      "nullable": true
+    },
+    "/guideCamera/binning": {
+      "choices": [
+        {
+          "label": "1x1",
+          "value": 1
+        },
+        {
+          "label": "2x2",
+          "value": 2
+        },
+        {
+          "label": "3x3",
+          "value": 3
+        },
+        {
+          "label": "4x4",
+          "value": 4
+        }
+      ],
+      "default": 1,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.camera-binning"
+    },
+    "/guideCamera/coolingDurationS": {
+      "default": 300.0,
+      "editor": "number",
+      "name": "profile.camera-cooling-duration-s",
+      "need": "cooler",
+      "unit": "s"
+    },
+    "/guideCamera/coolingTargetC": {
+      "default": -10.0,
+      "editor": "number",
+      "name": "profile.camera-cooling-target-c",
+      "need": "cooler",
+      "unit": "°C"
+    },
+    "/guideCamera/downloadTimeoutS": {
+      "default": 60.0,
+      "editor": "number",
+      "help": "profile.camera-download-timeout-s-help",
+      "name": "profile.camera-download-timeout-s",
+      "unit": "s"
+    },
+    "/guideCamera/gain": {
+      "editor": "integer",
+      "help": "profile.camera-gain-help",
+      "name": "profile.camera-gain",
+      "need": "gain",
+      "nullable": true
+    },
+    "/guideCamera/offset": {
+      "editor": "integer",
+      "help": "profile.camera-offset-help",
+      "name": "profile.camera-offset",
+      "need": "offset",
+      "nullable": true
+    },
+    "/guideCamera/readoutMode": {
+      "choices": [
+        {
+          "name": "profile.capture-camera-default",
+          "value": null
+        }
+      ],
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.camera-readout-mode",
+      "need": "readoutModes",
+      "nullable": true
+    },
+    "/guideCamera/warmingDurationS": {
+      "default": 300.0,
+      "editor": "number",
+      "name": "profile.camera-warming-duration-s",
+      "need": "cooler",
+      "unit": "s"
+    },
+    "/guiding/dither/everyNExposures": {
+      "default": 1,
+      "editor": "integer",
+      "help": "profile.guiding-dither-every-nexposures-help",
+      "min": 0,
+      "name": "profile.guiding-dither-every-nexposures",
+      "unitText": "profile.unit-frames"
+    },
+    "/guiding/dither/pixels": {
+      "default": 5.0,
+      "editor": "number",
+      "name": "profile.guiding-dither-pixels",
+      "unit": "px"
+    },
+    "/guiding/dither/raOnly": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.guiding-dither-ra-only"
+    },
+    "/guiding/dither/settle/pixels": {
+      "default": 1.5,
+      "editor": "number",
+      "name": "profile.guiding-dither-settle-pixels",
+      "unit": "px"
+    },
+    "/guiding/dither/settle/timeS": {
+      "default": 10.0,
+      "editor": "number",
+      "name": "profile.guiding-dither-settle-time-s",
+      "unit": "s"
+    },
+    "/guiding/dither/settle/timeoutS": {
+      "default": 40.0,
+      "editor": "number",
+      "name": "profile.guiding-dither-settle-timeout-s",
+      "unit": "s"
+    },
+    "/guiding/internal/assumeOrthogonal": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-assume-orthogonal",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/backlashCompensation": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-backlash-compensation",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/backlashModel": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-backlash-model-fixed",
+          "value": "fixed"
+        },
+        {
+          "name": "profile.guiding-internal-backlash-model-play-model",
+          "value": "playModel"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-backlash-model",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/backlashCompensation",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/backlashPulseMs": {
+      "default": 20,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-backlash-pulse-ms",
+      "unit": "ms",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/backlashCompensation",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/backlashRemeasureAfterSlewDeg": {
+      "default": 5.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-backlash-remeasure-after-slew-deg-help",
+      "name": "profile.guiding-internal-backlash-remeasure-after-slew-deg",
+      "unit": "°",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/backlashCompensation",
+          "values": [
+            true
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/backlashModel",
+          "values": [
+            "playModel"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/binning": {
+      "choices": [
+        {
+          "label": "1x1",
+          "value": 1
+        },
+        {
+          "label": "2x2",
+          "value": 2
+        },
+        {
+          "label": "3x3",
+          "value": 3
+        },
+        {
+          "label": "4x4",
+          "value": 4
+        }
+      ],
+      "default": 1,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-binning",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/calibrationStepMs": {
+      "default": 0,
+      "editor": "integer",
+      "help": "profile.guiding-internal-calibration-step-ms-help",
+      "min": 0,
+      "name": "profile.guiding-internal-calibration-step-ms",
+      "unit": "ms",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/aggression": {
+      "default": 1.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-axis-aggression-help",
+      "name": "profile.guiding-internal-axis-aggression",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": true,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "none",
+            "lowpass2"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/algorithm": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-axis-algorithm-none",
+          "value": "none"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-hysteresis",
+          "value": "hysteresis"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-lowpass",
+          "value": "lowpass"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-lowpass2",
+          "value": "lowpass2"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-resist-switch",
+          "value": "resistSwitch"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-predictive",
+          "value": "predictive"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-axis-algorithm",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/correctionPace": {
+      "default": 0.5,
+      "editor": "number",
+      "name": "profile.guiding-internal-axis-correction-pace",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "predictive"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/fastSwitch": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-axis-fast-switch",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "resistSwitch"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/hysteresis": {
+      "default": 0.1,
+      "editor": "number",
+      "name": "profile.guiding-internal-axis-hysteresis",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "hysteresis"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/lowpass2AggressivenessPct": {
+      "default": 80.0,
+      "editor": "number",
+      "name": "profile.guiding-internal-axis-lowpass2-aggressiveness-pct",
+      "unit": "%",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "lowpass2"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/dec/minMovePx": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-axis-min-move-px-help",
+      "name": "profile.guiding-internal-axis-min-move-px",
+      "unit": "px",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/decCompensation": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-dec-compensation",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/decFlipRequired": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-dec-flip-required",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/decGuideMode": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-dec-guide-mode-auto",
+          "value": "auto"
+        },
+        {
+          "name": "profile.guiding-internal-dec-guide-mode-north",
+          "value": "north"
+        },
+        {
+          "name": "profile.guiding-internal-dec-guide-mode-south",
+          "value": "south"
+        },
+        {
+          "name": "profile.guiding-internal-dec-guide-mode-off",
+          "value": "off"
+        },
+        {
+          "name": "profile.guiding-internal-dec-guide-mode-drift",
+          "value": "drift"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-dec-guide-mode",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ditherMode": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-dither-mode-random",
+          "value": "random"
+        },
+        {
+          "name": "profile.guiding-internal-dither-mode-spiral",
+          "value": "spiral"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-dither-mode",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ditherScale": {
+      "default": 1.0,
+      "editor": "number",
+      "name": "profile.guiding-internal-dither-scale",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/exposureS": {
+      "default": 1.0,
+      "editor": "number",
+      "name": "profile.guiding-internal-exposure-s",
+      "unit": "s",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/fastRecenter": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-fast-recenter",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/focalLengthMm": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-focal-length-mm-help",
+      "name": "profile.guiding-internal-focal-length-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/gain": {
+      "editor": "integer",
+      "help": "profile.guiding-internal-gain-help",
+      "name": "profile.guiding-internal-gain",
+      "nullable": true,
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/incidentBudgetMb": {
+      "default": 1000,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-incident-budget-mb",
+      "unit": "MB",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/incidentRecorder",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/incidentRecorder": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-incident-recorder",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/liveHints": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-live-hints",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/massChangeEnabled": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-mass-change-enabled",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/massChangeThreshold": {
+      "default": 0.5,
+      "editor": "number",
+      "name": "profile.guiding-internal-mass-change-threshold",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/massChangeEnabled",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/maxDecDurationMs": {
+      "default": 2500,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-max-dec-duration-ms",
+      "unit": "ms",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/maxHfdPx": {
+      "default": 20.0,
+      "editor": "number",
+      "name": "profile.guiding-internal-max-hfd-px",
+      "unit": "px",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/maxPulseDutyPercent": {
+      "default": 50,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-max-pulse-duty-percent",
+      "unit": "%",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/maxRaDurationMs": {
+      "default": 2500,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-max-ra-duration-ms",
+      "unit": "ms",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/maxStars": {
+      "default": 9,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-max-stars",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/multiStar",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/minHfdPx": {
+      "default": 1.5,
+      "editor": "number",
+      "name": "profile.guiding-internal-min-hfd-px",
+      "unit": "px",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/minPulseMs": {
+      "default": 20,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-min-pulse-ms",
+      "unit": "ms",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/minSnr": {
+      "default": 6.0,
+      "editor": "number",
+      "name": "profile.guiding-internal-min-snr",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/multiStar": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-multi-star",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/noiseReduction": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-noise-reduction-none",
+          "value": "none"
+        },
+        {
+          "name": "profile.guiding-internal-noise-reduction-mean2x2",
+          "value": "mean2x2"
+        },
+        {
+          "name": "profile.guiding-internal-noise-reduction-median3x3",
+          "value": "median3x3"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-noise-reduction",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/offset": {
+      "editor": "integer",
+      "help": "profile.guiding-internal-offset-help",
+      "name": "profile.guiding-internal-offset",
+      "nullable": true,
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/pauseWhenSlewing": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-pause-when-slewing",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/pauseWhenTrackingOff": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-pause-when-tracking-off",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/periodicErrorPrediction": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-periodic-error-prediction",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/pixelSizeUm": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-pixel-size-um-help",
+      "name": "profile.guiding-internal-pixel-size-um",
+      "unit": "µm",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/primaryDropoutFallback": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-primary-dropout-fallback",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/multiStar",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/pulseModel": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-pulse-model",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/pulseOutput": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-pulse-output-mount",
+          "value": "mount"
+        },
+        {
+          "name": "profile.guiding-internal-pulse-output-camera-st4",
+          "value": "cameraSt4"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-pulse-output",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ra/aggression": {
+      "default": 0.7,
+      "editor": "number",
+      "help": "profile.guiding-internal-axis-aggression-help",
+      "name": "profile.guiding-internal-axis-aggression",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": true,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "none",
+            "lowpass2"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ra/algorithm": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-axis-algorithm-none",
+          "value": "none"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-hysteresis",
+          "value": "hysteresis"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-lowpass",
+          "value": "lowpass"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-lowpass2",
+          "value": "lowpass2"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-resist-switch",
+          "value": "resistSwitch"
+        },
+        {
+          "name": "profile.guiding-internal-axis-algorithm-predictive",
+          "value": "predictive"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-axis-algorithm",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ra/correctionPace": {
+      "default": 0.5,
+      "editor": "number",
+      "name": "profile.guiding-internal-axis-correction-pace",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "predictive"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ra/hysteresis": {
+      "default": 0.1,
+      "editor": "number",
+      "name": "profile.guiding-internal-axis-hysteresis",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "hysteresis"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ra/lowpass2AggressivenessPct": {
+      "default": 80.0,
+      "editor": "number",
+      "name": "profile.guiding-internal-axis-lowpass2-aggressiveness-pct",
+      "unit": "%",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "lowpass2"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/ra/minMovePx": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-axis-min-move-px-help",
+      "name": "profile.guiding-internal-axis-min-move-px",
+      "unit": "px",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/reacquireTimeoutS": {
+      "default": 60,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-reacquire-timeout-s",
+      "unit": "s",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/reuseCalibration": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-reuse-calibration",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/rotatorTurnsGuideCamera": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-rotator-turns-guide-camera-no",
+          "value": "no"
+        },
+        {
+          "name": "profile.guiding-internal-rotator-turns-guide-camera-yes",
+          "value": "yes"
+        },
+        {
+          "name": "profile.guiding-internal-rotator-turns-guide-camera-reversed",
+          "value": "reversed"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-rotator-turns-guide-camera",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/saturationAdu": {
+      "default": 0,
+      "editor": "integer",
+      "help": "profile.guiding-internal-saturation-adu-help",
+      "min": 0,
+      "name": "profile.guiding-internal-saturation-adu",
+      "unit": "ADU",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/saveGuideLog": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-save-guide-log",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/searchRegionPx": {
+      "default": 15,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-internal-search-region-px",
+      "unit": "px",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/simulatorScenario": {
+      "default": "GoodMount",
+      "editor": "text",
+      "name": "profile.guiding-internal-simulator-scenario",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/simultaneousPulses": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-simultaneous-pulses",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/useDarkLibrary": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-use-dark-library",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/verifyDecAfterFlip": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-internal-verify-dec-after-flip",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/wormPeriodS": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.guiding-internal-worm-period-s-help",
+      "name": "profile.guiding-internal-worm-period-s",
+      "unit": "s",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/periodicErrorPrediction",
+          "values": [
+            true
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/wormPeriodUnit",
+          "values": [
+            "seconds"
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/wormPeriodUnit": {
+      "choices": [
+        {
+          "name": "profile.guiding-internal-worm-period-unit-teeth",
+          "value": "teeth"
+        },
+        {
+          "name": "profile.guiding-internal-worm-period-unit-seconds",
+          "value": "seconds"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-internal-worm-period-unit",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/periodicErrorPrediction",
+          "values": [
+            true
+          ]
+        }
+      ]
+    },
+    "/guiding/internal/wormTeeth": {
+      "default": 0,
+      "editor": "integer",
+      "help": "profile.guiding-internal-worm-teeth-help",
+      "min": 0,
+      "name": "profile.guiding-internal-worm-teeth",
+      "unitText": "profile.unit-teeth",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "internal",
+            "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/periodicErrorPrediction",
+          "values": [
+            true
+          ]
+        },
+        {
+          "not": true,
+          "pointer": "/guiding/internal/wormPeriodUnit",
+          "values": [
+            "seconds"
+          ]
+        }
+      ]
+    },
+    "/guiding/mgen/focalLengthMm": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.guiding-mgen-focal-length-mm-help",
+      "name": "profile.guiding-mgen-focal-length-mm",
+      "unit": "mm",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "mgen2",
+            "mgen3"
+          ]
+        }
+      ]
+    },
+    "/guiding/mgen/pixelMargin": {
+      "default": 10,
+      "editor": "integer",
+      "help": "profile.guiding-mgen-pixel-margin-help",
+      "min": 0,
+      "name": "profile.guiding-mgen-pixel-margin",
+      "unit": "px",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "mgen2"
+          ]
+        }
+      ]
+    },
+    "/guiding/mgen/port": {
+      "editor": "text",
+      "help": "profile.guiding-mgen-port-help",
+      "name": "profile.guiding-mgen-port",
+      "nullable": true,
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "mgen2"
+          ]
+        }
+      ]
+    },
+    "/guiding/phd2/autoLaunch": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.guiding-phd2-auto-launch",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "phd2"
+          ]
+        }
+      ]
+    },
+    "/guiding/phd2/exePath": {
+      "editor": "text",
+      "help": "profile.guiding-phd2-exe-path-help",
+      "name": "profile.guiding-phd2-exe-path",
+      "nullable": true,
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "phd2"
+          ]
+        }
+      ]
+    },
+    "/guiding/phd2/host": {
+      "default": "localhost",
+      "editor": "text",
+      "name": "profile.guiding-phd2-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "phd2"
+          ]
+        }
+      ]
+    },
+    "/guiding/phd2/instance": {
+      "default": 1,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-phd2-instance",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "phd2"
+          ]
+        }
+      ]
+    },
+    "/guiding/phd2/port": {
+      "default": 4400,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.guiding-phd2-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "phd2"
+          ]
+        }
+      ]
+    },
+    "/guiding/phd2/profile": {
+      "editor": "text",
+      "help": "profile.guiding-phd2-profile-help",
+      "name": "profile.guiding-phd2-profile",
+      "nullable": true,
+      "when": [
+        {
+          "not": false,
+          "pointer": "/guiding/source",
+          "values": [
+            "phd2"
+          ]
+        }
+      ]
+    },
+    "/guiding/source": {
+      "choices": [
+        {
+          "name": "profile.guiding-source-internal",
+          "value": "internal"
+        },
+        {
+          "name": "profile.guiding-source-phd2",
+          "value": "phd2"
+        },
+        {
+          "name": "profile.guiding-source-direct",
+          "value": "direct"
+        },
+        {
+          "name": "profile.guiding-source-simulator",
+          "value": "simulator"
+        },
+        {
+          "name": "profile.guiding-source-peer",
+          "value": "peer"
+        },
+        {
+          "name": "profile.guiding-source-mgen2",
+          "value": "mgen2"
+        },
+        {
+          "name": "profile.guiding-source-mgen3",
+          "value": "mgen3"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.guiding-source"
+    },
+    "/hubs": {
+      "default": [],
+      "editor": "json",
+      "help": "profile.hubs-help",
+      "name": "profile.hubs"
+    },
+    "/imaging/directory": {
+      "editor": "directory",
+      "help": "profile.imaging-directory-help",
+      "name": "profile.imaging-directory",
+      "nullable": true
+    },
+    "/imaging/fileFormat": {
+      "choices": [
+        {
+          "name": "profile.imaging-file-format-fits",
+          "value": "fits"
+        },
+        {
+          "name": "profile.imaging-file-format-xisf",
+          "value": "xisf"
+        },
+        {
+          "name": "profile.imaging-file-format-tiff",
+          "value": "tiff"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.imaging-file-format"
+    },
+    "/imaging/fits/compression": {
+      "choices": [
+        {
+          "name": "profile.imaging-fits-compression-none",
+          "value": "none"
+        },
+        {
+          "name": "profile.imaging-fits-compression-rice",
+          "value": "rice"
+        },
+        {
+          "name": "profile.imaging-fits-compression-gzip",
+          "value": "gzip"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.imaging-fits-compression",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/imaging/fileFormat",
+          "values": [
+            "fits"
+          ]
+        }
+      ]
+    },
+    "/imaging/nameTemplates/bias": {
+      "default": "{date12}/{type}/{datetime}_{sensorTempC}_{frame:04}",
+      "editor": "fileName",
+      "name": "profile.imaging-name-templates-bias"
+    },
+    "/imaging/nameTemplates/dark": {
+      "default": "{date12}/{type}/{datetime}_{exposureS}s_{sensorTempC}_{frame:04}",
+      "editor": "fileName",
+      "name": "profile.imaging-name-templates-dark"
+    },
+    "/imaging/nameTemplates/flat": {
+      "default": "{date12}/{type}/{datetime}_{filter}_{exposureS}s_{frame:04}",
+      "editor": "fileName",
+      "name": "profile.imaging-name-templates-flat"
+    },
+    "/imaging/nameTemplates/light": {
+      "default": "{date12}/{type}/{datetime}_{filter}_{sensorTempC}_{exposureS}s_{frame:04}",
+      "editor": "fileName",
+      "name": "profile.imaging-name-templates-light"
+    },
+    "/imaging/nameTemplates/snapshot": {
+      "default": "snapshots/{datetime}_{exposureS}s",
+      "editor": "fileName",
+      "name": "profile.imaging-name-templates-snapshot"
+    },
+    "/imaging/saveQueueLength": {
+      "default": 2,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.imaging-save-queue-length",
+      "unitText": "profile.unit-frames"
+    },
+    "/imaging/xisf/checksum": {
+      "choices": [
+        {
+          "name": "profile.imaging-xisf-checksum-none",
+          "value": "none"
+        },
+        {
+          "label": "SHA-1",
+          "value": "sha1"
+        },
+        {
+          "label": "SHA-256",
+          "value": "sha256"
+        },
+        {
+          "label": "SHA-512",
+          "value": "sha512"
+        },
+        {
+          "label": "SHA3-256",
+          "value": "sha3-256"
+        },
+        {
+          "label": "SHA3-512",
+          "value": "sha3-512"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.imaging-xisf-checksum",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/imaging/fileFormat",
+          "values": [
+            "xisf"
+          ]
+        }
+      ]
+    },
+    "/imaging/xisf/compression": {
+      "choices": [
+        {
+          "name": "profile.imaging-xisf-compression-none",
+          "value": "none"
+        },
+        {
+          "name": "profile.imaging-xisf-compression-zlib",
+          "value": "zlib"
+        },
+        {
+          "name": "profile.imaging-xisf-compression-lz4",
+          "value": "lz4"
+        },
+        {
+          "name": "profile.imaging-xisf-compression-lz4hc",
+          "value": "lz4hc"
+        },
+        {
+          "name": "profile.imaging-xisf-compression-zstd",
+          "value": "zstd"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.imaging-xisf-compression",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/imaging/fileFormat",
+          "values": [
+            "xisf"
+          ]
+        }
+      ]
+    },
+    "/imaging/xisf/shuffle": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.imaging-xisf-shuffle",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/imaging/fileFormat",
+          "values": [
+            "xisf"
+          ]
+        },
+        {
+          "not": true,
+          "pointer": "/imaging/xisf/compression",
+          "values": [
+            "none"
+          ]
+        }
+      ]
+    },
+    "/planetarium/c2a/host": {
+      "editor": "text",
+      "name": "profile.planetarium-program-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "c2a"
+          ]
+        }
+      ]
+    },
+    "/planetarium/c2a/port": {
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.planetarium-program-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "c2a"
+          ]
+        }
+      ]
+    },
+    "/planetarium/cartesDuCiel/host": {
+      "editor": "text",
+      "name": "profile.planetarium-program-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "cartesDuCiel"
+          ]
+        }
+      ]
+    },
+    "/planetarium/cartesDuCiel/port": {
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.planetarium-program-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "cartesDuCiel"
+          ]
+        }
+      ]
+    },
+    "/planetarium/hnsky/host": {
+      "editor": "text",
+      "name": "profile.planetarium-program-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "hnsky"
+          ]
+        }
+      ]
+    },
+    "/planetarium/hnsky/port": {
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.planetarium-program-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "hnsky"
+          ]
+        }
+      ]
+    },
+    "/planetarium/preferred": {
+      "choices": [
+        {
+          "name": "profile.none",
+          "value": null
+        },
+        {
+          "name": "profile.planetarium-preferred-stellarium",
+          "value": "stellarium"
+        },
+        {
+          "name": "profile.planetarium-preferred-cartes-du-ciel",
+          "value": "cartesDuCiel"
+        },
+        {
+          "name": "profile.planetarium-preferred-the-sky-x",
+          "value": "theSkyX"
+        },
+        {
+          "name": "profile.planetarium-preferred-hnsky",
+          "value": "hnsky"
+        },
+        {
+          "name": "profile.planetarium-preferred-c2a",
+          "value": "c2a"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.planetarium-preferred",
+      "nullable": true
+    },
+    "/planetarium/stellarium/host": {
+      "editor": "text",
+      "name": "profile.planetarium-program-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "stellarium"
+          ]
+        }
+      ]
+    },
+    "/planetarium/stellarium/port": {
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.planetarium-program-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "stellarium"
+          ]
+        }
+      ]
+    },
+    "/planetarium/theSkyX/host": {
+      "editor": "text",
+      "name": "profile.planetarium-program-host",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "theSkyX"
+          ]
+        }
+      ]
+    },
+    "/planetarium/theSkyX/port": {
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.planetarium-program-port",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "theSkyX"
+          ]
+        }
+      ]
+    },
+    "/planetarium/theSkyXUseSelectedObject": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.planetarium-the-sky-xuse-selected-object",
+      "when": [
+        {
+          "not": false,
+          "pointer": "/planetarium/preferred",
+          "values": [
+            "theSkyX"
+          ]
+        }
+      ]
+    },
+    "/preview/debayer": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.preview-debayer"
+    },
+    "/preview/stretch/linked": {
+      "default": true,
+      "editor": "boolean",
+      "name": "profile.preview-stretch-linked"
+    },
+    "/preview/stretch/shadowClipMad": {
+      "default": -2.8,
+      "editor": "number",
+      "name": "profile.preview-stretch-shadow-clip-mad"
+    },
+    "/preview/stretch/targetMedian": {
+      "default": 0.2,
+      "editor": "number",
+      "help": "profile.preview-stretch-target-median-help",
+      "name": "profile.preview-stretch-target-median"
+    },
+    "/rotator/range": {
+      "choices": [
+        {
+          "name": "profile.rotator-range-full",
+          "value": "full"
+        },
+        {
+          "name": "profile.rotator-range-half",
+          "value": "half"
+        },
+        {
+          "name": "profile.rotator-range-quarter",
+          "value": "quarter"
+        }
+      ],
+      "editor": "text",
+      "help": "profile.rotator-range-help",
+      "name": "profile.rotator-range"
+    },
+    "/rotator/rangeStartDeg": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.rotator-range-start-deg-help",
+      "name": "profile.rotator-range-start-deg",
+      "unit": "°"
+    },
+    "/scheduler/defaultProject": {
+      "editor": "json",
+      "name": "profile.scheduler-default-project"
+    },
+    "/scheduler/exposureThrottlePercent": {
+      "default": 125,
+      "editor": "integer",
+      "help": "profile.scheduler-exposure-throttle-percent-help",
+      "min": 0,
+      "name": "profile.scheduler-exposure-throttle-percent",
+      "unit": "%"
+    },
+    "/scheduler/idleWaitMaxS": {
+      "default": 1800,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-idle-wait-max-s",
+      "unit": "s"
+    },
+    "/scheduler/overheads/autofocusS": {
+      "default": 180.0,
+      "editor": "number",
+      "name": "profile.scheduler-overheads-autofocus-s",
+      "unit": "s"
+    },
+    "/scheduler/overheads/ditherS": {
+      "default": 10.0,
+      "editor": "number",
+      "name": "profile.scheduler-overheads-dither-s",
+      "unit": "s"
+    },
+    "/scheduler/overheads/filterChangeS": {
+      "default": 10.0,
+      "editor": "number",
+      "name": "profile.scheduler-overheads-filter-change-s",
+      "unit": "s"
+    },
+    "/scheduler/overheads/flipS": {
+      "default": 300.0,
+      "editor": "number",
+      "name": "profile.scheduler-overheads-flip-s",
+      "unit": "s"
+    },
+    "/scheduler/overheads/targetChangeS": {
+      "default": 180.0,
+      "editor": "number",
+      "name": "profile.scheduler-overheads-target-change-s",
+      "unit": "s"
+    },
+    "/scheduler/parkOnWait": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.scheduler-park-on-wait"
+    },
+    "/scheduler/retainChildren": {
+      "default": 50,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-retain-children"
+    },
+    "/scheduler/weights/meridianWindow": {
+      "default": 75,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-weights-meridian-window"
+    },
+    "/scheduler/weights/moonTolerance": {
+      "default": 0,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-weights-moon-tolerance"
+    },
+    "/scheduler/weights/percentComplete": {
+      "default": 50,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-weights-percent-complete"
+    },
+    "/scheduler/weights/priority": {
+      "default": 50,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-weights-priority"
+    },
+    "/scheduler/weights/settingSoonest": {
+      "default": 50,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-weights-setting-soonest"
+    },
+    "/scheduler/weights/stickiness": {
+      "default": 67,
+      "editor": "integer",
+      "min": 0,
+      "name": "profile.scheduler-weights-stickiness"
+    },
+    "/site/elevationM": {
+      "default": 520.0,
+      "editor": "number",
+      "name": "profile.site-elevation-m",
+      "unit": "m"
+    },
+    "/site/horizon": {
+      "default": [],
+      "editor": "horizon",
+      "help": "profile.site-horizon-help",
+      "name": "profile.site-horizon"
+    },
+    "/site/latitudeDeg": {
+      "default": 48.137,
+      "editor": "number",
+      "help": "profile.site-latitude-deg-help",
+      "name": "profile.site-latitude-deg",
+      "unit": "°"
+    },
+    "/site/longitudeDeg": {
+      "default": 11.575,
+      "editor": "number",
+      "help": "profile.site-longitude-deg-help",
+      "name": "profile.site-longitude-deg",
+      "unit": "°"
+    },
+    "/site/name": {
+      "default": "Backyard",
+      "editor": "text",
+      "name": "profile.site-name"
+    },
+    "/site/observatory": {
+      "default": "",
+      "editor": "text",
+      "help": "profile.site-observatory-help",
+      "name": "profile.site-observatory"
+    },
+    "/site/observer": {
+      "default": "",
+      "editor": "text",
+      "help": "profile.site-observer-help",
+      "name": "profile.site-observer"
+    },
+    "/telescope/altitudeKnobArcminPerTurn": {
+      "editor": "number",
+      "help": "profile.telescope-altitude-knob-arcmin-per-turn-help",
+      "name": "profile.telescope-altitude-knob-arcmin-per-turn",
+      "nullable": true,
+      "unit": "′"
+    },
+    "/telescope/altitudeKnobClockwise": {
+      "choices": [
+        {
+          "name": "profile.telescope-altitude-knob-clockwise-up",
+          "value": "up"
+        },
+        {
+          "name": "profile.telescope-altitude-knob-clockwise-down",
+          "value": "down"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.telescope-altitude-knob-clockwise"
+    },
+    "/telescope/apertureMm": {
+      "default": 51.0,
+      "editor": "number",
+      "name": "profile.telescope-aperture-mm",
+      "unit": "mm"
+    },
+    "/telescope/azimuthKnobArcminPerTurn": {
+      "editor": "number",
+      "help": "profile.telescope-azimuth-knob-arcmin-per-turn-help",
+      "name": "profile.telescope-azimuth-knob-arcmin-per-turn",
+      "nullable": true,
+      "unit": "′"
+    },
+    "/telescope/azimuthKnobClockwise": {
+      "choices": [
+        {
+          "name": "profile.telescope-azimuth-knob-clockwise-left",
+          "value": "left"
+        },
+        {
+          "name": "profile.telescope-azimuth-knob-clockwise-right",
+          "value": "right"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.telescope-azimuth-knob-clockwise"
+    },
+    "/telescope/flipAutofocus": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.telescope-flip-autofocus"
+    },
+    "/telescope/flipEarliestMinutes": {
+      "editor": "number",
+      "help": "profile.telescope-flip-earliest-minutes-help",
+      "name": "profile.telescope-flip-earliest-minutes",
+      "nullable": true,
+      "unit": "min"
+    },
+    "/telescope/flipLatestMinutes": {
+      "editor": "number",
+      "help": "profile.telescope-flip-latest-minutes-help",
+      "name": "profile.telescope-flip-latest-minutes",
+      "nullable": true,
+      "unit": "min"
+    },
+    "/telescope/flipPauseMinutes": {
+      "default": 0.0,
+      "editor": "number",
+      "help": "profile.telescope-flip-pause-minutes-help",
+      "name": "profile.telescope-flip-pause-minutes",
+      "unit": "min"
+    },
+    "/telescope/flipRotateImage": {
+      "default": false,
+      "editor": "boolean",
+      "help": "profile.telescope-flip-rotate-image-help",
+      "name": "profile.telescope-flip-rotate-image"
+    },
+    "/telescope/focalLengthMm": {
+      "default": 250.0,
+      "editor": "number",
+      "help": "profile.telescope-focal-length-mm-help",
+      "name": "profile.telescope-focal-length-mm",
+      "unit": "mm"
+    },
+    "/telescope/focalRatio": {
+      "editor": "number",
+      "help": "profile.telescope-focal-ratio-help",
+      "name": "profile.telescope-focal-ratio",
+      "nullable": true
+    },
+    "/telescope/mountSiteSync": {
+      "choices": [
+        {
+          "name": "profile.telescope-mount-site-sync-ask",
+          "value": "ask"
+        },
+        {
+          "name": "profile.telescope-mount-site-sync-to-mount",
+          "value": "toMount"
+        },
+        {
+          "name": "profile.telescope-mount-site-sync-from-mount",
+          "value": "fromMount"
+        },
+        {
+          "name": "profile.telescope-mount-site-sync-never",
+          "value": "never"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.telescope-mount-site-sync"
+    },
+    "/telescope/mountTimeSync": {
+      "choices": [
+        {
+          "name": "profile.telescope-mount-time-sync-when-missing",
+          "value": "whenMissing"
+        },
+        {
+          "name": "profile.telescope-mount-time-sync-always",
+          "value": "always"
+        },
+        {
+          "name": "profile.telescope-mount-time-sync-never",
+          "value": "never"
+        }
+      ],
+      "editor": "text",
+      "name": "profile.telescope-mount-time-sync"
+    },
+    "/telescope/name": {
+      "default": "RedCat 51",
+      "editor": "text",
+      "name": "profile.telescope-name"
+    },
+    "/telescope/pierSideReversed": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.telescope-pier-side-reversed"
+    },
+    "/telescope/reverseDec": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.telescope-reverse-dec"
+    },
+    "/telescope/reverseRa": {
+      "default": false,
+      "editor": "boolean",
+      "name": "profile.telescope-reverse-ra"
+    },
+    "/webWeather/openWeatherMapApiKey": {
+      "editor": "secret",
+      "name": "profile.web-weather-open-weather-map-api-key"
+    },
+    "/webWeather/pollIntervalS": {
+      "default": 600.0,
+      "editor": "number",
+      "name": "profile.web-weather-poll-interval-s",
+      "unit": "s"
+    },
+    "/webWeather/weatherCompanyApiKey": {
+      "editor": "secret",
+      "name": "profile.web-weather-weather-company-api-key"
+    },
+    "/webWeather/weatherUndergroundApiKey": {
+      "editor": "secret",
+      "name": "profile.web-weather-weather-underground-api-key"
+    },
+    "/webWeather/weatherUndergroundStation": {
+      "default": "",
+      "editor": "text",
+      "name": "profile.web-weather-weather-underground-station"
+    }
+  }
+}

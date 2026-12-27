@@ -17,7 +17,7 @@ use crate::handle::CameraHandle;
 use crate::remote::RemoteCamera;
 use crate::state::{CameraActivity, CameraCaps, CameraStatus, ExposureProgress, TemperatureRamp};
 use crate::traits::camera::{
-    CameraConfig, CameraDriver, CameraWrap, ExposureRequest, FrameSink, StreamRequest,
+    CameraConfig, CameraDriver, CameraWrap, ExposureRequest, FrameSink, ImageRules, StreamRequest,
 };
 use crate::traits::mount::GuideDirection;
 
@@ -101,7 +101,8 @@ impl From<CommonCmd> for CameraCmd {
 /// How often the status is read while the camera streams.
 const STREAM_STATUS: Duration = Duration::from_secs(1);
 
-/// How long a camera may take to have the image ready, besides twice the exposure time.
+/// How long a camera may take to have the image ready, besides twice the exposure time, unless the
+/// rules of the camera say otherwise.
 const IMAGE_GRACE: Duration = Duration::from_secs(120);
 
 fn busy() -> DeviceError {
@@ -140,6 +141,7 @@ struct CameraActor<D: CameraDriver> {
     ramp: Option<Ramp>,
     /// The running ramp as the status shows it.
     shown_ramp: Arc<Mutex<Option<TemperatureRamp>>>,
+    rules: ImageRules,
 }
 
 /// Spawn a camera actor on the current tokio runtime. The device starts disconnected; call
@@ -170,6 +172,7 @@ pub fn spawn_camera<D: CameraDriver>(driver: D, ctx: ActorCtx) -> CameraHandle {
         ),
         ramp: None,
         shown_ramp,
+        rules: ImageRules::default(),
     };
     spawn_actor(actor, cmd_rx, &ctx, state_tx);
     handle
@@ -183,6 +186,9 @@ impl<D: CameraDriver> CameraActor<D> {
     async fn configure(&mut self, cfg: CameraConfig) -> DeviceResult<()> {
         self.core.require_connected()?;
         let caps = self.caps()?;
+        if let Some(rules) = cfg.image_rules {
+            self.rules = rules;
+        }
         if let Some(g) = cfg.gain {
             if caps.gain.can_set && !(caps.gain.min..=caps.gain.max).contains(&g) {
                 return Err(DeviceError::invalid(format!("gain {g} out of range")));
@@ -218,6 +224,13 @@ impl<D: CameraDriver> CameraActor<D> {
         }
         let _ = self.core.refresh().await;
         Ok(())
+    }
+
+    fn with_rules(&self, mut frame: RawFrame) -> RawFrame {
+        if let Some(sensor_type) = self.rules.sensor_type {
+            frame.sensor_type = sensor_type;
+        }
+        frame
     }
 
     /// Switch the cooler. Switching it off ends a running ramp.
@@ -276,7 +289,7 @@ impl<D: CameraDriver> CameraActor<D> {
         let started = tokio::time::Instant::now();
         let end = started + duration;
         // Some cameras take a dark frame of the same length after a long exposure.
-        let deadline = started + duration * 2 + IMAGE_GRACE;
+        let deadline = started + duration * 2 + self.rules.patience.unwrap_or(IMAGE_GRACE);
         let busy = self.core.ctx.busy_interval();
         let mut status_failed = false;
         loop {
@@ -332,7 +345,7 @@ impl<D: CameraDriver> CameraActor<D> {
             result = self.core.drv.0.download(&pool) => Ok(result),
         };
         match result {
-            Ok(frame) => frame,
+            Ok(frame) => frame.map(|frame| self.with_rules(frame)),
             Err(reason) => {
                 let _ = self.core.drv.0.abort_exposure().await;
                 *interrupt = Some(reason);
@@ -466,7 +479,7 @@ impl<D: CameraDriver> CameraActor<D> {
             };
             match next {
                 Next::Frame(frame) => {
-                    if !frames.hand_over(frame?) {
+                    if !frames.hand_over(self.with_rules(frame?)) {
                         return Ok(());
                     }
                 }

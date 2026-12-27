@@ -303,34 +303,45 @@ test.describe("system", () => {
     await shot(page, "events");
   });
 
-  test("settings are saved, refused at the field, and kept while away", async ({ page }) => {
+  test("settings are saved at once, undone, and refused at the field", async ({ page }) => {
+    const latitude = async () => (await daemon.api<{ latitudeDeg: number }>("GET", "/site")).latitudeDeg;
     await page.goto(`${daemon.url}/#/system/settings`);
-    const latitude = page.getByRole("textbox", { name: "Latitude (°)" });
-    await latitude.fill("52.5");
-    await latitude.press("Enter");
-    const template = page.getByRole("textbox", { name: "File name: lights" });
-    const before = await template.inputValue();
+    const field = page.getByRole("textbox", { name: "Latitude" });
+    await field.fill("52.5");
+    await field.press("Enter");
+    await expect.poll(latitude).toBe(52.5);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(latitude).toBe(48.137);
+    await expect(field).toHaveValue("48.137");
+    await field.fill("52.5");
+    await field.press("Enter");
+    await expect.poll(latitude).toBe(52.5);
+    await page.reload();
+    await expect(field).toHaveValue("52.5");
+
+    await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Saving images" }).click();
+    const template = page.getByRole("textbox", { name: /light/i }).first();
     await template.fill("{bogus}_{frame:04}");
     await template.press("Enter");
-    await expect(page.getByText("2 unsaved changes")).toBeVisible();
-    await page.goto(`${daemon.url}/#/system`);
-    await page.getByRole("link", { name: "Settings" }).click();
-    await expect(latitude).toHaveValue("52.5");
-
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("The daemon did not accept the values.")).toBeVisible();
     await expect(template).toHaveAttribute("aria-invalid", "true");
+    await expect(template).toHaveValue("{bogus}_{frame:04}");
     await shot(page, "settings-refused");
-    expect((await daemon.api<{ latitudeDeg: number }>("GET", "/site")).latitudeDeg).toBe(48.137);
+  });
 
-    await template.fill(before);
-    await template.press("Enter");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Settings saved.")).toBeVisible();
-    await expect(page.getByText(/unsaved change/)).toHaveCount(0);
-    await page.reload();
-    await expect(latitude).toHaveValue("52.5");
-    expect((await daemon.api<{ latitudeDeg: number }>("GET", "/site")).latitudeDeg).toBe(52.5);
+  test("every settings page opens at every size", async ({ page }) => {
+    const pages = ["telescope", "guiding", "solvers", "planning", "planetarium", "combined", "logging", "camera", "mount", "filterWheel"];
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      for (const name of pages) {
+        await page.goto(`${daemon.url}/#/system/settings/${name}`);
+        await expect(page.locator(".layout .page .card").first()).toBeVisible();
+        await expect(page.locator(".layout .fs-skeleton")).toHaveCount(0);
+        for (const more of await page.locator(".layout .page details:not([open]) > summary").all()) await more.click();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        expect(overflow, `${name} ${size.width}`).toBeLessThanOrEqual(0);
+        await shot(page, `settings-${name}-${size.width}`);
+      }
+    }
   });
 
   test("files are browsed, previewed and downloaded", async ({ page }) => {
@@ -618,7 +629,7 @@ test.describe("system with smaller scopes", () => {
       await shot(page, `access-${scope}`);
       await page.goto(`${daemon.url}/#/system/settings`);
       await expect(page.getByText("Changing settings needs the admin scope.")).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Latitude (°)" })).toBeDisabled();
+      await expect(page.getByRole("textbox", { name: "Latitude" })).toBeDisabled();
       await page.goto(`${daemon.url}/#/system/site`);
       // Both cards load first: a late one would move the button from under the pointer.
       await expect(page.getByText("Time zone")).toBeVisible();

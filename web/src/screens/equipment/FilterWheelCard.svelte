@@ -8,6 +8,7 @@
   import { Button, Card, ErrorState, Skeleton, Stat } from "$ui";
   import { actions, blocked, type FilterWheelState } from "./live.svelte";
   import Progress from "./Progress.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   interface Props {
     state: FilterWheelState;
@@ -59,6 +60,7 @@
   {:else}
     <Skeleton label={t("equipment.loading")} />
   {/if}
+  <DeviceSettings kind="filterWheel" />
 </Card>
 
 <style>

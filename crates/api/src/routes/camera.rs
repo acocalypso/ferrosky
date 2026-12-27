@@ -199,6 +199,7 @@ fn device_config(patch: &CameraConfigPatch, caps: &CameraCaps) -> ApiResult<Came
         usb_limit,
         dew_heater_on: patch.dew_heater_on,
         cooler_on: patch.cooler_on,
+        image_rules: None,
     })
 }
 

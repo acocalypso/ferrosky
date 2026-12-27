@@ -197,6 +197,11 @@ test.describe("sequence", () => {
   });
 
   test("night plan shows why, the plan and the progress, and loads it", async ({ page }) => {
+    // Without the filter in the profile the planner leaves the target out.
+    const { items } = await daemon.api<{ items: { id: string }[] }>("GET", "/profiles");
+    await daemon.api("PATCH", `/profiles/${items[0]!.id}/settings`, {
+      filters: [{ id: crypto.randomUUID(), name: "L" }],
+    });
     await daemon.api("POST", "/scheduler/projects", {
       name: LONG,
       targets: [
@@ -212,6 +217,8 @@ test.describe("sequence", () => {
     await expect(page.getByRole("heading", { name: LONG })).toBeVisible();
     await expect(page.getByRole("progressbar", { name: /^L/ })).toBeVisible();
     await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("listitem").filter({ hasText: "Polaris field" }).first()).toBeVisible();
+    await expect(page.getByText("Unknown target")).toHaveCount(0);
     await shot(page, "night", true);
     expect(await overflow(page)).toEqual([]);
     expect(await violations(page)).toEqual([]);

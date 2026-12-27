@@ -7,6 +7,7 @@
   import { Button, Card, NumberInput, Stat, Switch } from "$ui";
   import { actions, blocked, type FlatState } from "./live.svelte";
   import Progress from "./Progress.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   interface Props {
     state: FlatState;
@@ -56,6 +57,7 @@
   {:else}
     <p>{t("equipment.waiting")}</p>
   {/if}
+  <DeviceSettings kind="flatDevice" />
 </Card>
 
 <style>

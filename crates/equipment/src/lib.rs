@@ -45,7 +45,7 @@ pub use properties::{DeviceProperty, PropertyType};
 pub use provider::DeviceProvider;
 pub use state::*;
 pub use traits::camera::{
-    CameraConfig, CameraDriver, ExposureRequest, FrameSink, StreamRequest, SubFrame,
+    CameraConfig, CameraDriver, ExposureRequest, FrameSink, ImageRules, StreamRequest, SubFrame,
 };
 pub use traits::dome::DomeDriver;
 pub use traits::filterwheel::FilterWheelDriver;

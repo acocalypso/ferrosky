@@ -555,15 +555,11 @@ impl App {
                 });
             }
         }
-        if let Some(kind) = live.properties
+        if let Some(request) = live.properties
             && let Some(client) = self.client.clone()
         {
             self.dispatch(ctx, async move {
-                let result = client
-                    .device_properties(kind)
-                    .await
-                    .map(|page| page.items)
-                    .map_err(|error| crate::i18n::client_error_text(&error));
+                let (kind, result) = request.execute(&client).await;
                 Update::RigProperties(kind, result)
             });
         }

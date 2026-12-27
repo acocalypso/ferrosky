@@ -172,7 +172,7 @@ impl PlateSolveError {
 }
 
 #[derive(Clone, Copy)]
-enum Preemption {
+pub(crate) enum Preemption {
     Never,
     Any,
     SameKind,
@@ -802,6 +802,8 @@ impl Core {
         }));
         core.0.updates.spawn_daily(core.0.shutdown.clone());
         core.spawn_close_on_unsafe(core.0.shutdown.clone());
+        core.watch_camera_defaults();
+        core.watch_log_level();
         if peer_guider {
             // Connecting only starts the mirror; it works while the link is still down.
             let guider = core.0.guider.clone();
@@ -926,6 +928,29 @@ fn spawn_journal_pump(bus: &EventBus<Event>, journal: Arc<Journal<JournalEntry>>
             }
         }
     });
+}
+
+impl CoreHandle {
+    /// Keep the log at the level of the active profile.
+    fn watch_log_level(&self) {
+        let log = self.log().clone();
+        let mut profile = self.profiles().subscribe();
+        let shutdown = self.shutdown_token();
+        tokio::spawn(async move {
+            let mut last = String::new();
+            loop {
+                let level = profile.borrow_and_update().settings.app.log_level.clone();
+                if level != last {
+                    log.follow_profile(&level);
+                    last = level;
+                }
+                tokio::select! {
+                    () = shutdown.cancelled() => break,
+                    changed = profile.changed() => if changed.is_err() { break },
+                }
+            }
+        });
+    }
 }
 
 fn spawn_log_pump(log: &LogHandle, bus: &EventBus<Event>, shutdown: &CancellationToken) {
@@ -1457,7 +1482,7 @@ impl CoreHandle {
         self.0.bus.emit(Event::FlatFrame(Arc::new(event)));
     }
 
-    fn run_job<Fut>(
+    pub(crate) fn run_job<Fut>(
         &self,
         kind: &'static str,
         resources: Vec<ResourceId>,
@@ -1549,6 +1574,7 @@ impl CoreHandle {
                 if kind == DeviceKind::Mount {
                     core.prepare_mount().await;
                 }
+                core.prepare_camera(kind).await;
                 Ok(json!({ "kind": kind.api_path(), "deviceId": d.id, "name": d.name }))
             },
         )

@@ -10,14 +10,14 @@ under a new version heading.
 
 ## [Unreleased]
 
-## [0.2.34] - 2026-12-27
+## [0.2.35] - 2026-12-27
 
 Pre-release for testers.
 
 ### Security
 
+- The client library sends a new access password in the body of the request, never in the URL.
 - MCP excludes password setup, login and replacement from the generic API tool. Access status remains available.
-
 - **Web pages can no longer use a daemon that trusts its own computer.** Requests from the same computer need no token by
   default. So far this also held for any web page opened in a browser there: it could read events, move the mount
   and send commands. Without a token, Ferrosky now accepts only requests that are addressed to this computer and do
@@ -26,9 +26,17 @@ Pre-release for testers.
 
 ### Added
 
-- Rig and Capture offer the connected camera's readout modes. Compatible ToupTek-family
+- **Hands-on guide** in [English](docs/HANDSON.md) and [German](docs/HANDSON.de.md): from the installation to the first sequence,
+  with pictures.
+- **The browser has all settings of the desktop app**, on the same pages and under the same names, saved at once and with undo.
+  So far it had a short list of its own. The settings of a device are also below its controls. New in the browser: the star
+  catalogue for plate solving can be installed there.
+- **A clearer camera page** (desktop and browser): sensor, resolution, pixel size and what the camera is set to; the readout
+  modes by name; cooling only for a camera with a cooler; the range of gain and offset. The guide camera has the same page.
+- **Special functions of a driver can be changed** in the desktop app (Advanced mode) and in the browser. They were only listed.
+- Capture offers the connected camera's readout modes. Compatible ToupTek-family
   cameras expose low and high conversion gain, HDR and Ultra mode according to their SDK flags.
-  Rig and Capture show conversion gain choices directly alongside the Ultra switch.
+  Capture shows conversion gain choices directly alongside the Ultra switch.
 - ToupTek-family cameras report supported gain, offset, USB speed, sensor temperature,
   cooling and window heater controls. Capture now offers cooling and warming on desktop,
   web and Android. The desktop asks before closing and offers Disconnect all on partially
@@ -101,6 +109,18 @@ Pre-release for testers.
 
 ### Fixed
 
+- **The camera defaults of the profile take effect.** Gain, offset, binning, readout mode, colour pattern and the time limit
+  for an image were stored, but the camera never got them. Ferrosky now sets them when the camera connects and when you change
+  them; during an exposure it waits for the end. A value the connected camera does not have is left out. The same holds for
+  the guide camera.
+- **The log level** under Settings > Help (browser: Diagnostics) takes effect at once. It was stored, but nothing used it. A level in
+  `ferroskyd.toml` or `RUST_LOG` still comes first.
+- **Direction pad in the browser:** East is on the left, as in the desktop app and on a sky chart. It was the other way round.
+- **Night plan in the browser** names the planned targets and exposures again. The API document described the field names
+  `targetId`, `projectId`, `goalId`, `targetName`, `exposureS`, `rotationDeg`, `newVisit`, `nextTarget`, `windowMinutes` and
+  `framesPerSwitch` of the scheduler with underscores. The daemon always sent and expected them as they are now documented.
+- **Signed-in devices** appear in the browser under System → Access with their name only, as in the desktop app.
+- The address on the browser's connection page no longer jumps while Ferrosky searches the network.
 - **Phone and web** opens the default browser again. Sharing the web interface on the local
   network announces desktop and standalone daemons to phones until sharing is turned off.
   The mobile app searches again automatically and displays the computer name when available.
@@ -576,5 +596,5 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.34...HEAD
-[0.2.34]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.34
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.35...HEAD
+[0.2.35]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.35

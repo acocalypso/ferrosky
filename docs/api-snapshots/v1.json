@@ -3988,7 +3988,7 @@
                 "$ref": "#/components/schemas/J2000",
                 "description": "J2000 coordinates."
               },
-              "exposure_s": {
+              "exposureS": {
                 "description": "Exposure length in seconds.",
                 "format": "double",
                 "type": "number"
@@ -4008,7 +4008,7 @@
                   "null"
                 ]
               },
-              "goal_id": {
+              "goalId": {
                 "description": "The goal the frame counts towards.",
                 "format": "uuid",
                 "type": "string"
@@ -4019,7 +4019,7 @@
                 ],
                 "type": "string"
               },
-              "new_visit": {
+              "newVisit": {
                 "description": "The exposure starts a new visit.",
                 "type": "boolean"
               },
@@ -4031,12 +4031,12 @@
                   "null"
                 ]
               },
-              "project_id": {
+              "projectId": {
                 "description": "Project of the target.",
                 "format": "uuid",
                 "type": "string"
               },
-              "rotation_deg": {
+              "rotationDeg": {
                 "description": "Framing rotation.",
                 "format": "double",
                 "type": [
@@ -4044,12 +4044,12 @@
                   "null"
                 ]
               },
-              "target_id": {
+              "targetId": {
                 "description": "The target.",
                 "format": "uuid",
                 "type": "string"
               },
-              "target_name": {
+              "targetName": {
                 "description": "Target name, used as the frame's target name.",
                 "type": "string"
               },
@@ -4060,13 +4060,13 @@
             },
             "required": [
               "visit",
-              "project_id",
-              "target_id",
-              "goal_id",
-              "target_name",
+              "projectId",
+              "targetId",
+              "goalId",
+              "targetName",
               "coordinates",
-              "exposure_s",
-              "new_visit",
+              "exposureS",
+              "newVisit",
               "kind"
             ],
             "type": "object"
@@ -4080,7 +4080,7 @@
                 ],
                 "type": "string"
               },
-              "next_target": {
+              "nextTarget": {
                 "description": "The target that becomes possible at `until`.",
                 "format": "uuid",
                 "type": [
@@ -6516,7 +6516,7 @@
               "cycle": {
                 "description": "Each goal `framesPerSwitch` times in turn; 0 repeats the first goal until done.",
                 "properties": {
-                  "frames_per_switch": {
+                  "framesPerSwitch": {
                     "description": "Frames per switch, 0 to 100.",
                     "format": "int32",
                     "minimum": 0,
@@ -6524,7 +6524,7 @@
                   }
                 },
                 "required": [
-                  "frames_per_switch"
+                  "framesPerSwitch"
                 ],
                 "type": "object"
               }
@@ -13274,7 +13274,7 @@
               "avoid": {
                 "description": "Keep only transit plus or minus the window.",
                 "properties": {
-                  "window_minutes": {
+                  "windowMinutes": {
                     "description": "Window half width in minutes, 1 to 360.",
                     "format": "int32",
                     "minimum": 0,
@@ -13282,7 +13282,7 @@
                   }
                 },
                 "required": [
-                  "window_minutes"
+                  "windowMinutes"
                 ],
                 "type": "object"
               }
@@ -17363,7 +17363,7 @@
                 ],
                 "type": "string"
               },
-              "project_id": {
+              "projectId": {
                 "description": "Its project.",
                 "format": "uuid",
                 "type": "string"
@@ -17373,15 +17373,15 @@
                 "format": "date-time",
                 "type": "string"
               },
-              "target_id": {
+              "targetId": {
                 "description": "The target.",
                 "format": "uuid",
                 "type": "string"
               }
             },
             "required": [
-              "target_id",
-              "project_id",
+              "targetId",
+              "projectId",
               "start",
               "end",
               "frames",

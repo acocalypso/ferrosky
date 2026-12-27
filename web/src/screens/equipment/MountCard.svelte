@@ -12,6 +12,7 @@
   import { RATES, rateAvailable, rateDegS } from "./kinds";
   import { actions, blocked, fail, type MountState } from "./live.svelte";
   import Progress from "./Progress.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   interface Props {
     state: MountState;
@@ -224,6 +225,7 @@
   {:else}
     <p>{t("equipment.waiting")}</p>
   {/if}
+  <DeviceSettings kind="mount" />
 </Card>
 
 <style>

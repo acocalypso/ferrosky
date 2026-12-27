@@ -5,7 +5,7 @@
 //! [`Sheet`]: the settings most people need, then the rest behind one disclosure.
 
 use super::catalogue::{CHOICES, ROWS};
-use ferrosky_proto::DeviceKindDto as Kind;
+use ferrosky_proto::{CameraCapabilitiesDto, DeviceKindDto as Kind};
 use serde_json::Value;
 
 /// The name of a setting.
@@ -58,34 +58,48 @@ const fn titled(title: &'static str, rows: &'static [&'static str]) -> Section {
 }
 
 const CAMERA: Sheet = Sheet {
-    main: &[plain(&[
-        "/camera/gain",
-        "/camera/offset",
-        "/camera/binning",
-    ])],
+    main: &[
+        plain(&[
+            "/camera/gain",
+            "/camera/offset",
+            "/camera/binning",
+            "/camera/readoutMode",
+        ]),
+        titled(
+            "profile-section-cooling",
+            &[
+                "/camera/coolingTargetC",
+                "/camera/coolingDurationS",
+                "/camera/warmingDurationS",
+            ],
+        ),
+    ],
     more: &[plain(&[
         "/devices/camera/autoConnect",
-        "/camera/coolingTargetC",
-        "/camera/coolingDurationS",
-        "/camera/warmingDurationS",
-        "/camera/readoutMode",
         "/camera/bayerOverride",
         "/camera/downloadTimeoutS",
     ])],
 };
 
 const GUIDE_CAMERA: Sheet = Sheet {
-    main: &[plain(&[
-        "/guideCamera/gain",
-        "/guideCamera/offset",
-        "/guideCamera/binning",
-    ])],
+    main: &[
+        plain(&[
+            "/guideCamera/gain",
+            "/guideCamera/offset",
+            "/guideCamera/binning",
+            "/guideCamera/readoutMode",
+        ]),
+        titled(
+            "profile-section-cooling",
+            &[
+                "/guideCamera/coolingTargetC",
+                "/guideCamera/coolingDurationS",
+                "/guideCamera/warmingDurationS",
+            ],
+        ),
+    ],
     more: &[plain(&[
         "/devices/guideCamera/autoConnect",
-        "/guideCamera/coolingTargetC",
-        "/guideCamera/coolingDurationS",
-        "/guideCamera/warmingDurationS",
-        "/guideCamera/readoutMode",
         "/guideCamera/bayerOverride",
         "/guideCamera/downloadTimeoutS",
     ])],
@@ -228,6 +242,18 @@ pub(crate) fn device(kind: Kind) -> &'static Sheet {
         Kind::SafetyMonitor => &SAFETY_MONITOR,
         Kind::Switch => &SWITCH,
         Kind::Weather => &WEATHER,
+    }
+}
+
+/// The heading of the settings on the page of a device.
+pub(crate) fn heading(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Camera | Kind::GuideCamera => "rig-settings-camera",
+        Kind::Focuser => "rig-settings-autofocus",
+        Kind::FilterWheel => "rig-settings-filters",
+        Kind::Weather => "rig-settings-weather",
+        Kind::Dome => "rig-settings-dome",
+        _ => "rig-settings",
     }
 }
 
@@ -544,68 +570,154 @@ pub(super) fn choices(pointer: &str) -> Vec<&'static Choice> {
     }
 }
 
-/// Whether a setting has any effect with the other settings of `profile`.
-pub(super) fn applies(pointer: &str, profile: &Value) -> bool {
-    let text = |at: &str| profile.pointer(at).and_then(Value::as_str).unwrap_or("");
-    let on = |at: &str| profile.pointer(at).and_then(Value::as_bool) == Some(true);
+/// What another setting must be for a setting to have an effect.
+pub(super) struct Condition {
+    /// The other setting.
+    pub(super) pointer: String,
+    /// The values it is compared with.
+    pub(super) values: Vec<Value>,
+    /// It must be none of them.
+    pub(super) not: bool,
+}
+
+impl Condition {
+    fn met(&self, profile: &Value) -> bool {
+        let value = profile.pointer(&self.pointer).unwrap_or(&Value::Null);
+        self.values.contains(value) != self.not
+    }
+}
+
+/// The conditions under which a setting has an effect; none for most.
+pub(super) fn conditions(pointer: &str) -> Vec<Condition> {
+    let is = |pointer: &str, values: &[&str]| Condition {
+        pointer: pointer.to_owned(),
+        values: values.iter().map(|value| Value::from(*value)).collect(),
+        not: false,
+    };
+    let not = |pointer: &str, values: &[&str]| Condition {
+        not: true,
+        ..is(pointer, values)
+    };
+    let on = |pointer: &str| Condition {
+        pointer: pointer.to_owned(),
+        values: vec![Value::Bool(true)],
+        not: false,
+    };
+    let source = "/guiding/source";
     let parts: Vec<&str> = pointer.split('/').skip(1).collect();
     match parts.as_slice() {
-        ["gnss", "serialPort" | "baud"] => text("/gnss/source") == "nmeaSerial",
-        ["gnss", "gpsdHost" | "gpsdPort"] => text("/gnss/source") == "gpsd",
-        ["imaging", "fits", _] => text("/imaging/fileFormat") == "fits",
+        ["gnss", "serialPort" | "baud"] => vec![is("/gnss/source", &["nmeaSerial"])],
+        ["gnss", "gpsdHost" | "gpsdPort"] => vec![is("/gnss/source", &["gpsd"])],
+        ["imaging", "fits", _] => vec![is("/imaging/fileFormat", &["fits"])],
         ["imaging", "xisf", field] => {
-            text("/imaging/fileFormat") == "xisf"
-                && (*field != "shuffle" || text("/imaging/xisf/compression") != "none")
+            let mut all = vec![is("/imaging/fileFormat", &["xisf"])];
+            if *field == "shuffle" {
+                all.push(not("/imaging/xisf/compression", &["none"]));
+            }
+            all
         }
-        ["dome", field] => {
-            *field == "radiusMm" || profile.get("dome").is_some_and(Value::is_object)
-        }
-        ["guiding", "phd2", _] => text("/guiding/source") == "phd2",
-        ["guiding", "mgen", "focalLengthMm"] => {
-            matches!(text("/guiding/source"), "mgen2" | "mgen3")
-        }
-        ["guiding", "mgen", _] => text("/guiding/source") == "mgen2",
-        ["guiding", "internal", "simulatorScenario"] => text("/guiding/source") == "simulator",
+        ["dome", field] if *field != "radiusMm" => vec![Condition {
+            pointer: "/dome".to_owned(),
+            values: vec![Value::Null],
+            not: true,
+        }],
+        ["guiding", "phd2", _] => vec![is(source, &["phd2"])],
+        ["guiding", "mgen", "focalLengthMm"] => vec![is(source, &["mgen2", "mgen3"])],
+        ["guiding", "mgen", _] => vec![is(source, &["mgen2"])],
+        ["guiding", "internal", "simulatorScenario"] => vec![is(source, &["simulator"])],
         ["guiding", "internal", rest @ ..] => {
-            matches!(text("/guiding/source"), "internal" | "simulator")
-                && match rest {
-                    [axis @ ("ra" | "dec"), field] => {
-                        let algorithm = text(&format!("/guiding/internal/{axis}/algorithm"));
-                        match *field {
-                            "hysteresis" => algorithm == "hysteresis",
-                            "lowpass2AggressivenessPct" => algorithm == "lowpass2",
-                            "correctionPace" => algorithm == "predictive",
-                            "fastSwitch" => algorithm == "resistSwitch",
-                            "aggression" => !matches!(algorithm, "none" | "lowpass2"),
-                            _ => true,
-                        }
+            let mut all = vec![is(source, &["internal", "simulator"])];
+            let own = |field: &str| format!("/guiding/internal/{field}");
+            match rest {
+                [axis @ ("ra" | "dec"), field] => {
+                    let algorithm = own(&format!("{axis}/algorithm"));
+                    match *field {
+                        "hysteresis" => all.push(is(&algorithm, &["hysteresis"])),
+                        "lowpass2AggressivenessPct" => all.push(is(&algorithm, &["lowpass2"])),
+                        "correctionPace" => all.push(is(&algorithm, &["predictive"])),
+                        "fastSwitch" => all.push(is(&algorithm, &["resistSwitch"])),
+                        "aggression" => all.push(not(&algorithm, &["none", "lowpass2"])),
+                        _ => {}
                     }
-                    ["maxStars" | "primaryDropoutFallback"] => on("/guiding/internal/multiStar"),
-                    ["massChangeThreshold"] => on("/guiding/internal/massChangeEnabled"),
-                    ["backlashModel" | "backlashPulseMs"] => {
-                        on("/guiding/internal/backlashCompensation")
-                    }
-                    ["backlashRemeasureAfterSlewDeg"] => {
-                        on("/guiding/internal/backlashCompensation")
-                            && text("/guiding/internal/backlashModel") == "playModel"
-                    }
-                    ["wormPeriodUnit"] => on("/guiding/internal/periodicErrorPrediction"),
-                    ["wormTeeth"] => {
-                        on("/guiding/internal/periodicErrorPrediction")
-                            && text("/guiding/internal/wormPeriodUnit") != "seconds"
-                    }
-                    ["wormPeriodS"] => {
-                        on("/guiding/internal/periodicErrorPrediction")
-                            && text("/guiding/internal/wormPeriodUnit") == "seconds"
-                    }
-                    ["incidentBudgetMb"] => on("/guiding/internal/incidentRecorder"),
-                    _ => true,
                 }
+                ["maxStars" | "primaryDropoutFallback"] => all.push(on(&own("multiStar"))),
+                ["massChangeThreshold"] => all.push(on(&own("massChangeEnabled"))),
+                ["backlashModel" | "backlashPulseMs"] => {
+                    all.push(on(&own("backlashCompensation")));
+                }
+                ["backlashRemeasureAfterSlewDeg"] => {
+                    all.push(on(&own("backlashCompensation")));
+                    all.push(is(&own("backlashModel"), &["playModel"]));
+                }
+                ["wormPeriodUnit"] => all.push(on(&own("periodicErrorPrediction"))),
+                ["wormTeeth"] => {
+                    all.push(on(&own("periodicErrorPrediction")));
+                    all.push(not(&own("wormPeriodUnit"), &["seconds"]));
+                }
+                ["wormPeriodS"] => {
+                    all.push(on(&own("periodicErrorPrediction")));
+                    all.push(is(&own("wormPeriodUnit"), &["seconds"]));
+                }
+                ["incidentBudgetMb"] => all.push(on(&own("incidentRecorder"))),
+                _ => {}
+            }
+            all
         }
         // The program that is asked for the target is the only one that needs an address.
-        ["planetarium", program, _] => text("/planetarium/preferred") == *program,
-        ["planetarium", "theSkyXUseSelectedObject"] => text("/planetarium/preferred") == "theSkyX",
-        _ => true,
+        ["planetarium", program, _] => vec![is("/planetarium/preferred", &[program])],
+        ["planetarium", "theSkyXUseSelectedObject"] => {
+            vec![is("/planetarium/preferred", &["theSkyX"])]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Whether a setting has any effect with the other settings of `profile`.
+pub(super) fn applies(pointer: &str, profile: &Value) -> bool {
+    conditions(pointer)
+        .iter()
+        .all(|condition| condition.met(profile))
+}
+
+/// What a camera must have for a setting to have an effect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Need {
+    /// An adjustable gain.
+    Gain,
+    /// An adjustable offset.
+    Offset,
+    /// A cooler with a set point.
+    Cooler,
+    /// More than one readout mode, known by name while the camera is connected.
+    ReadoutModes,
+}
+
+impl Need {
+    /// Whether `camera` has it. An unknown camera has everything but names of modes.
+    pub(super) fn met(self, camera: Option<&CameraCapabilitiesDto>) -> bool {
+        let Some(camera) = camera else {
+            return self != Self::ReadoutModes;
+        };
+        match self {
+            Self::Gain => camera.gain.can_set,
+            Self::Offset => camera.offset.can_set,
+            Self::Cooler => camera.can_set_temperature,
+            Self::ReadoutModes => camera.readout_modes.len() > 1,
+        }
+    }
+}
+
+/// What the camera must have for this setting.
+pub(super) fn need(pointer: &str) -> Option<Need> {
+    let field = pointer
+        .strip_prefix("/camera/")
+        .or_else(|| pointer.strip_prefix("/guideCamera/"))?;
+    match field {
+        "gain" => Some(Need::Gain),
+        "offset" => Some(Need::Offset),
+        "readoutMode" => Some(Need::ReadoutModes),
+        "coolingTargetC" | "coolingDurationS" | "warmingDurationS" => Some(Need::Cooler),
+        _ => None,
     }
 }
 

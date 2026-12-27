@@ -1,0 +1,235 @@
+# Hands-on: your first night with Ferrosky
+
+[Deutsch](HANDSON.de.md)
+
+This guide takes you from the installation to a finished sequence. You can do all of it at your desk with
+simulated devices, and later the same way at the telescope. The pictures were taken with the simulator.
+
+**Contents:** [Install](#1-install) · [First start](#2-first-start) · [Practise with the simulator](#3-practise-with-the-simulator) ·
+[Site](#4-site-and-telescope) · [Devices](#5-connect-your-devices) · [Plate solving](#6-plate-solving) ·
+[Polar alignment](#7-polar-alignment) · [Focus](#8-focus) · [Target](#9-choose-a-target) · [Guiding](#10-guiding) ·
+[Take pictures](#11-take-pictures) · [Sequence](#12-let-a-sequence-run) · [Night plan](#13-night-plan) · [Flats](#14-flats) ·
+[Phone and browser](#15-phone-tablet-and-browser) · [End](#16-end-the-night) · [Trouble](#17-when-something-does-not-work)
+
+## Two things to know first
+
+- **STOP** at the top right is always there. It stops everything that moves or exposes. On the keyboard: `Shift+Esc`.
+- **Red light** beside it turns the whole screen red and dark. On the keyboard: `Ctrl+Shift+N`.
+
+![The interface in red light](images/handson/gui-night-en.webp)
+
+## 1. Install
+
+Take the file for your computer from the [release page](https://github.com/acocalypso/ferrosky/releases):
+
+| Computer | File |
+|---|---|
+| Windows 10 or 11 | `Ferrosky-<version>-x64.msi` |
+| Debian, Ubuntu, Raspberry Pi OS | `ferrosky_<version>_<amd64 or arm64>.deb`, with a desktop also `ferrosky-gui_...deb` |
+| Arch Linux, CachyOS | `ferrosky-<version>-1-x86_64.pkg.tar.zst`, with a desktop also `ferrosky-gui-...` |
+| Another Linux desktop | `Ferrosky-<version>-<x86_64 or aarch64>.AppImage` |
+| Android phone or tablet | `Ferrosky-<version>.apk` |
+
+Windows may warn you, because the project has no paid certificate: choose **More info**, then **Run anyway**. The steps for
+every system are in [Install Ferrosky](INSTALL.md).
+
+Your computer needs the drivers of your devices: on Windows the ASCOM Platform with the ASCOM drivers, or the drivers of the
+camera maker; on Linux an INDI server or the vendor libraries ([details](SDK.md)). Ferrosky also finds Alpaca devices in the network.
+
+## 2. First start
+
+**With a screen:** open Ferrosky and choose **Connect to this computer**. Ferrosky starts in the background by itself.
+
+**Without a screen** (a small computer at the telescope): run `sudo ferrosky setup` there once. It asks who may connect and
+shows the address and a QR code. Then, in Ferrosky on your laptop, choose **Find a computer and sign in**.
+
+The first device that connects over the network chooses the **access password** (at least 8 characters). Every other device
+signs in with it. If you forget it, run `ferrosky password` on the computer with Ferrosky.
+
+**Tonight** is the start page. **First steps** lists what is still missing, and on the right you see how long it stays
+dark and what is well placed.
+
+![Tonight with the first steps](images/handson/gui-tonight-en.webp)
+
+## 3. Practise with the simulator
+
+You need no telescope to learn Ferrosky:
+
+1. Open **Settings > Help** and choose **Run setup again**.
+2. Turn on **Select simulator devices for empty equipment slots**.
+3. Close Ferrosky and start it again.
+
+From the command line, `ferroskyd --sim` does the same.
+
+Centring and polar alignment need stars that can be plate solved. For practice, add this to the file `ferroskyd.toml` and
+restart Ferrosky:
+
+```toml
+[platesolve]
+simulator = true
+
+[sim.sky]
+starDensityPerSqDeg = 6000.0
+limitingMag = 10.0
+```
+
+| System | Folder of `ferroskyd.toml` |
+|---|---|
+| Windows | `%APPDATA%\Ferrosky\Ferrosky\config\default\` |
+| Linux | `~/.config/ferrosky/default/`, as a service `/etc/ferrosky/default/` |
+| macOS | `~/Library/Application Support/org.Ferrosky.Ferrosky/default/` |
+
+**Remove `simulator = true` before you use a real camera.** Otherwise pictures are not really solved.
+
+## 4. Site and telescope
+
+1. **Settings > Site and time:** enter latitude, longitude and height. A phone in the browser can send its own
+   position.
+2. **Settings > Telescope:** enter the focal length, including a reducer, and the aperture.
+
+Ferrosky needs both for darkness, altitudes, plate solving and the size of the picture in the atlas. Every change is saved at once.
+
+## 5. Connect your devices
+
+Open **Rig**. On the left are your devices, on the right the page of the selected one.
+
+1. Choose **Add another device**, then the kind and your device. **Rescan** searches again.
+2. **Connect all** connects everything. When a device fails, its line says why.
+3. Below the live values of a device are its settings, for example the default gain and the readout mode of the camera.
+
+![The camera in the rig](images/handson/gui-rig-en.webp)
+
+**Check the mount:** press an arrow of the direction pad briefly. If it moves the wrong way, turn on **Swap east and
+west on the direction pad** or the same for north and south in its settings.
+
+A **profile** keeps the devices and settings of one setup. With several telescopes, create one profile for each under **Manage
+profiles**.
+
+## 6. Plate solving
+
+Plate solving finds out from the stars where the telescope points. Ferrosky needs it for centring and polar alignment.
+
+Open **Settings > Plate solving**. The built-in Skyshot needs a star catalogue that is downloaded once (838 MB in full size, for
+non-commercial use). Choose **Set up**. When ASTAP or Arcsec is installed, Ferrosky can use it too ([details](PLATE-SOLVERS.md)).
+
+## 7. Polar alignment
+
+1. Point the telescope at a free part of the sky and open **Polar alignment**.
+2. Choose **Start alignment**. Ferrosky takes pictures at several positions and turns the mount in between.
+3. Turn the screws of the mount as shown. The picture and the numbers follow after every exposure.
+4. When the error is inside the tolerance, continue with **Next: focus**.
+
+![Polar alignment with direction and turns](images/handson/gui-polar-en.webp)
+
+## 8. Focus
+
+1. Open **Focus** and bring the stars roughly into focus by hand with **In** and **Out**.
+2. Choose **Run autofocus**. Ferrosky measures the stars at several positions and moves to the best one.
+
+A good curve looks like a V or a U with its lowest point in the middle. If it only falls or only rises, start closer to the
+focus or raise the step size under **Edit autofocus settings**.
+
+![Autofocus with curve and star pictures](images/handson/gui-focus-en.webp)
+
+## 9. Choose a target
+
+**Targets** searches the catalogue: enter a name such as `M 42`. You see the altitude over the night and the distance to the Moon.
+
+![A target with its course](images/handson/gui-targets-en.webp)
+
+**Atlas** shows the sky as a map. Click an object, open **Framing** and turn the camera field as you want your picture.
+
+![The atlas](images/handson/gui-atlas-en.webp)
+
+**Slew and center** moves the telescope there, takes a picture, solves it and corrects until the target is centred. **Add
+to sequence** keeps the target for the night.
+
+## 10. Guiding
+
+1. Under **Settings > Guiding** choose the built-in guider with your guide camera, or PHD2.
+2. Open **Guiding** and choose **Start guiding**. Ferrosky picks the stars and calibrates by itself the first time.
+3. Watch **Total RMS**. As a rule of thumb it should stay below the size of one pixel of your main camera in the sky.
+
+The **Coach** measures your mount and suggests settings.
+
+![Guiding live](images/handson/gui-guiding-en.webp)
+
+## 11. Take pictures
+
+Open **Capture**, set exposure and number, and choose **Capture**. A cooled camera should reach its target temperature first:
+**Cool to target**.
+
+![Capture](images/handson/gui-capture-en.webp)
+
+The pictures are in `Pictures\Ferrosky\<instance>`. Change the folder and the file names under **Settings > Saving images**.
+**Course of the night** shows how sharpness, background and guiding develop, **Tilt** compares the corners.
+
+## 12. Let a sequence run
+
+A sequence does everything one after the other: connect, cool, slew, focus, guide, expose, flip at the meridian, park.
+
+1. Open **Sequence** and choose **Templates** or **Add target**. You get a complete sequence that you only adapt.
+2. Click a step to change it on the right, for example exposure, number and filter.
+3. Choose **Start**. If something is missing, the step says what.
+
+![A sequence with one target](images/handson/gui-sequence-en.webp)
+
+You may close the window: the sequence goes on in the background. After a crash or a power cut Ferrosky offers to continue.
+
+## 13. Night plan
+
+For several targets in one night, open **Sequence > Night plan**. Ferrosky chooses what to expose and when, by altitude, Moon,
+priority and progress. **Load example plan** creates four targets that suit your site, a good start for trying it out.
+
+![The night plan in the browser](images/handson/web-night-plan-en.webp)
+
+## 14. Flats
+
+Open **Flats**, choose **Add all filters** and then **Start flats**. Ferrosky finds the exposure for every filter by itself, with a flat
+panel or with the twilight sky.
+
+## 15. Phone, tablet and browser
+
+1. Open **Settings > Phone and web** and choose **Turn web server on**.
+2. Turn on **Let other devices on the network in**. When Windows asks, allow private networks only.
+3. Scan the QR code with the phone and sign in with the access password.
+
+| Sign in | At the telescope | Take pictures |
+|---|---|---|
+| ![Choose the password](images/handson/web-setup-en.webp) | ![Home on the phone](images/handson/web-phone-home-en.webp) | ![Capture on the phone](images/handson/web-phone-capture-en.webp) |
+
+The browser can do what the desktop app can, with the same pages and settings:
+
+![The equipment in the browser](images/handson/web-equipment-en.webp)
+
+![A running sequence in the browser](images/handson/web-sequence-running-en.webp)
+
+**Android:** install the APK file. Android asks once whether your browser or file manager may install apps. The app searches the
+network for Ferrosky by itself; phone and Ferrosky must be in the same Wi-Fi. **iPhone:** use the browser for now.
+
+The connection in your network is not encrypted. Use it only in a network that you trust, never directly from the
+internet ([details](WEB.md)).
+
+## 16. End the night
+
+**End session** on the Tonight and Rig pages offers to warm the camera, park the mount and disconnect everything. Warm a cooled
+camera slowly before you switch off its power.
+
+## 17. When something does not work
+
+| Problem | Try this |
+|---|---|
+| A device is missing from the list | Does the program of its maker find it? Close that program, then **Rescan**. Most devices serve only one program. |
+| A button is grey | The line beside or below it says why. |
+| Plate solving finds nothing | Check the focal length, bring the stars into focus, expose longer. Is the star catalogue installed? |
+| Centring ends beside the target | Check time and site, turn on **Allow mount sync when centering**. |
+| Autofocus finds no curve | Focus roughly by hand first, use a longer exposure or a larger step size. |
+| The phone does not find Ferrosky | Same Wi-Fi? Is the web server on and other devices let in? A guest Wi-Fi often separates devices. Otherwise enter the address shown under **Phone and web**. |
+| Password forgotten | `ferrosky password` on the computer with Ferrosky. |
+
+**Report a problem:** choose **Settings > Help > Create diagnostics bundle** and open an
+[issue](https://github.com/acocalypso/ferrosky/issues). Look through the file before you attach it, because an issue is public. Say
+what you did, what you expected and what happened, with system, version and device.
+
+This is a pre-release: a lot has been tried only with simulated devices so far. Stay near the telescope on the first nights, and
+first try slews and the meridian flip in daylight, with the telescope covered.

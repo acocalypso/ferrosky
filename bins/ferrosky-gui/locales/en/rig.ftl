@@ -11,13 +11,8 @@ rig-state-fault = Fault
 rig-group-imaging = Imaging
 rig-group-observatory = Observatory
 rig-profile-and-session = Profile and session
-rig-driver-properties = Driver properties
-rig-properties-loading = Reading driver properties ...
-rig-properties-none = This driver exposes no properties.
-rig-properties-read-only = Values are shown read-only. Change them through the API.
+rig-driver-properties = More from the driver
 rig-properties-refresh = Refresh
-rig-property-writable = writable
-rig-property-locked = read-only
 rig-property-yes = Yes
 rig-property-no = No
 

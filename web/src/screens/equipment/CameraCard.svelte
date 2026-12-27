@@ -4,10 +4,11 @@
   import { api, unwrap } from "$core/api";
   import { formatNumber, formatTime } from "$core/format";
   import { locale, t } from "$core/i18n.svelte";
-  import { Badge, Button, Card, NumberInput, Segmented, Stat, Switch } from "$ui";
+  import { Badge, Button, Card, NumberInput, Stat, Switch } from "$ui";
   import { pathOf, type Kind } from "./kinds";
   import { actions, blocked, type CameraState } from "./live.svelte";
-  import Readout from "./Readout.svelte";
+  import CameraFacts from "./CameraFacts.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
   import Progress from "./Progress.svelte";
   import type { Job } from "$core/jobs.svelte";
 
@@ -38,11 +39,8 @@
       (j) => (j.kind === "camera.cooling" || j.kind === "camera.warming") && j.resources.includes(`${kind}Cooler`),
     ),
   );
-  const exposing = $derived(status?.state === "exposing" || status?.state === "reading" || status?.state === "download");
-  const readoutReason = $derived(reason ?? (exposing ? t("equipment.exposing") : undefined));
 
-  type Patch = Partial<Record<"gain" | "offset" | "binning" | "readoutMode" | "usbLimit", number>> &
-    Partial<Record<"dewHeaterOn" | "coolerOn", boolean>>;
+  type Patch = { usbLimit?: number; dewHeaterOn?: boolean; coolerOn?: boolean };
   function patch(key: string, body: Patch) {
     void act.run(key, () => unwrap(api.PATCH(`/devices/${path}/config`, { body })));
   }
@@ -62,12 +60,14 @@
 <Card title={t(`equipment.kind.${kind}`)}>
   <p class="name">{device.device?.displayName}</p>
   {#if status && caps}
+    {#if status.temperatureC != null || caps.canSetTemperature}
     <div class="stats">
       <Stat label={t("equipment.sensorTemperature")} value={status.temperatureC == null ? null : formatNumber(status.temperatureC, 1)} unit="°C" missingText={t("equipment.noValue")} />
       {#if caps.canSetTemperature}
         <Stat label={t("equipment.coolerPower")} value={status.coolerPowerPct == null ? null : formatNumber(status.coolerPowerPct, 0)} unit="%" missingText={t("equipment.noValue")} />
       {/if}
     </div>
+    {/if}
     <div class="badges">
       <Badge label={t(`equipment.cameraState.${status.state}`)} tone={status.state === "error" ? "danger" : "neutral"} />
       {#if caps.canSetTemperature}
@@ -92,42 +92,23 @@
           <Button busy={act.busy("coolerOff")} {...extra} onclick={() => patch("coolerOff", { coolerOn: false })}>{t("equipment.coolerSwitchOff")}</Button>
         {/if}
       </div>
-    {:else}
-      <p class="muted">{t("equipment.noCooler")}</p>
     {/if}
     {#if caps.hasDewHeater}
       <Switch label={t("equipment.dewHeater")} checked={status.dewHeaterOn === true} onLabel={t("equipment.on")} offLabel={t("equipment.off")} busy={act.busy("dew")} {...extra} onchange={(on) => patch("dew", { dewHeaterOn: on })} />
     {/if}
-    {#if !thermalOnly && caps.readoutModes.length > 1}
-      <Readout modes={caps.readoutModes} value={status.readoutMode} disabledReason={readoutReason} onchange={(mode) => patch("readout", { readoutMode: mode })} />
-    {/if}
-    {#if !thermalOnly && (caps.gain.canSet || caps.offset.canSet || caps.usbLimit.canSet || caps.binningModes.length > 1)}
-    <details>
-      <summary>{t("equipment.cameraSettings")}</summary>
-      <div class="fields">
-        {#if caps.gain.canSet}
-          <NumberInput label={t("equipment.gain")} value={status.gain ?? null} min={caps.gain.min} max={caps.gain.max} decimals={0} invalidText={t("equipment.invalidNumber")} rangeText={t("equipment.range", { min: caps.gain.min, max: caps.gain.max })} help={t("equipment.range", { min: caps.gain.min, max: caps.gain.max })} {...extra} onchange={(v) => v !== null && patch("gain", { gain: Math.round(v) })} />
-        {/if}
-        {#if caps.offset.canSet}
-          <NumberInput label={t("equipment.offset")} value={status.offset ?? null} min={caps.offset.min} max={caps.offset.max} decimals={0} invalidText={t("equipment.invalidNumber")} rangeText={t("equipment.range", { min: caps.offset.min, max: caps.offset.max })} help={t("equipment.range", { min: caps.offset.min, max: caps.offset.max })} {...extra} onchange={(v) => v !== null && patch("offset", { offset: Math.round(v) })} />
-        {/if}
-        {#if caps.usbLimit.canSet}
-          <NumberInput label={t("equipment.usbLimit")} value={status.usbLimit ?? null} min={caps.usbLimit.min} max={caps.usbLimit.max} decimals={0} invalidText={t("equipment.invalidNumber")} rangeText={t("equipment.range", { min: caps.usbLimit.min, max: caps.usbLimit.max })} {...extra} onchange={(v) => v !== null && patch("usb", { usbLimit: Math.round(v) })} />
-        {/if}
-        {#if caps.binningModes.length > 1}
-          <Segmented label={t("equipment.binning")} value={String(status.binning)} options={caps.binningModes.map((b) => ({ value: String(b), label: `${b}×${b}` }))} {...readoutReason ? { disabledReason: readoutReason } : {}} onchange={(v) => patch("binning", { binning: Number(v) })} />
-        {/if}
-      </div>
-    </details>
+    {#if !thermalOnly}<CameraFacts {caps} {status} />{/if}
+    {#if !thermalOnly && caps.usbLimit.canSet}
+      {const range = $derived(t("equipment.range", { min: caps.usbLimit.min, max: caps.usbLimit.max }))}
+      <NumberInput label={t("equipment.usbLimit")} value={status.usbLimit ?? null} min={caps.usbLimit.min} max={caps.usbLimit.max} decimals={0} invalidText={t("equipment.invalidNumber")} rangeText={range} help={range} {...extra} onchange={(v) => v !== null && patch("usb", { usbLimit: Math.round(v) })} />
     {/if}
   {:else}
     <p>{t("equipment.waiting")}</p>
   {/if}
+  {#if !thermalOnly}<DeviceSettings {kind} camera={caps ?? undefined} />{/if}
 </Card>
 
 <style>
-  .name,
-  .muted {
+  .name {
     color: var(--color-ink-muted);
     overflow-wrap: anywhere;
   }
@@ -144,11 +125,5 @@
   }
   .row > :global(.fs-btn) {
     flex: 1 1 10rem;
-  }
-  .fields {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-stack);
-    padding-top: var(--space-2);
   }
 </style>

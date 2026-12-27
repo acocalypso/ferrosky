@@ -237,6 +237,7 @@ impl CoreHandle {
             if kind == DeviceKind::Mount {
                 self.prepare_mount().await;
             }
+            self.prepare_camera(kind).await;
             Ok(())
         } else {
             self.0.equipment.disconnect(kind).await

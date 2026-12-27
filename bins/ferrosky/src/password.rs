@@ -8,8 +8,7 @@ use std::io::{BufRead, IsTerminal as _};
 
 use anyhow::{Context as _, bail, ensure};
 use clap::Args;
-use ferrosky_client::Client;
-use ferrosky_proto::access::{AccessPasswordRequest, valid_password};
+use ferrosky_proto::access::valid_password;
 
 use crate::daemon::{Host, block_on};
 use crate::i18n::{Language, say};
@@ -61,19 +60,6 @@ fn ask_twice(
     }
 }
 
-/// Set or replace the password. `Client::set_access_password` sends it in the query of the URL,
-/// which the daemon refuses and a proxy could log, so the body is sent here.
-pub(super) async fn set(client: &Client, password: &str) -> anyhow::Result<()> {
-    let body = serde_json::to_vec(&AccessPasswordRequest {
-        password: password.to_owned(),
-    })?;
-    let body = Some(("application/json", body.into()));
-    client
-        .raw(reqwest::Method::PUT, "/system/access/password", &[], body)
-        .await?;
-    Ok(())
-}
-
 /// Ask on the terminal, without showing what is typed.
 pub(super) fn ask(language: Language) -> anyhow::Result<String> {
     ask_twice(language, |text| {
@@ -94,7 +80,8 @@ pub(super) fn run(args: &Password) -> anyhow::Result<String> {
     } else {
         ask(language)?
     };
-    block_on(set(&client, &password)).with_context(|| say!(language, "cli-asking", url = url))?;
+    block_on(async { Ok(client.set_access_password(&password).await?) })
+        .with_context(|| say!(language, "cli-asking", url = url))?;
     Ok(say!(language, "cli-password-saved"))
 }
 

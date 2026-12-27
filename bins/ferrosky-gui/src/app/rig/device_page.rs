@@ -5,12 +5,12 @@
 //! a device.
 
 use super::device_list::{IMAGING, OBSERVATORY};
-use super::{Facts, Page, slot};
+use super::{Facts, Page, properties, slot};
 use crate::app::App;
 use crate::devices;
 use crate::equipment;
 use crate::equipment_discovery;
-use crate::settings_panel::{PAGE_WIDTH, sheet};
+use crate::settings_panel::{Context, PAGE_WIDTH, sheet};
 use crate::theme::{
     self,
     components::{Button, Chip, Glyph, Status, TitleLevel, title},
@@ -41,8 +41,8 @@ pub(in crate::app) struct Output {
     pub(super) open_guiding: bool,
     /// Go to the Focus view.
     pub(super) run_autofocus: bool,
-    /// Read the driver properties of this slot.
-    pub(super) properties: Option<Kind>,
+    /// Read or change the driver properties of a slot.
+    pub(super) properties: Option<properties::Request>,
 }
 
 impl App {
@@ -130,20 +130,19 @@ impl App {
         language: Language,
         output: &mut Output,
     ) {
-        if matches!(kind, Kind::GuideCamera | Kind::Guider) {
-            if ui
-                .add(Button::secondary(language.t("rig-open-guiding")))
-                .clicked()
-            {
-                output.open_guiding = true;
-            }
-        } else if self.rig_devices.has_page(kind) {
+        if self.rig_devices.has_page(kind) {
             let page = self
                 .rig_devices
                 .show_kind(ui, kind, language, &facts.controls);
             output.devices = page.requests;
             output.jog_rate = page.jog_rate;
             output.run_autofocus = page.run_autofocus;
+        }
+        if matches!(kind, Kind::GuideCamera | Kind::Guider) {
+            ui.add_space(theme::space(ui).inline);
+            output.open_guiding = ui
+                .add(Button::secondary(language.t("rig-open-guiding")))
+                .clicked();
         }
     }
 
@@ -155,18 +154,7 @@ impl App {
         language: Language,
         output: &mut Output,
     ) {
-        title(
-            ui,
-            TitleLevel::Section,
-            language.t(match kind {
-                Kind::Camera => "rig-settings-camera",
-                Kind::Focuser => "rig-settings-autofocus",
-                Kind::FilterWheel => "rig-settings-filters",
-                Kind::Weather => "rig-settings-weather",
-                Kind::Dome => "rig-settings-dome",
-                _ => "rig-settings",
-            }),
-        );
+        title(ui, TitleLevel::Section, language.t(sheet::heading(kind)));
         if kind == Kind::Guider
             && ui
                 .add(Button::secondary(language.t("rig-guiding-settings")))
@@ -174,7 +162,10 @@ impl App {
         {
             output.guiding_settings = true;
         }
-        let context = self.settings_context();
+        let context = Context {
+            camera: self.rig_devices.camera_caps(kind),
+            ..self.settings_context()
+        };
         ui.push_id(("rig-settings", kind), |ui| {
             self.settings.show(ui, sheet::device(kind), context);
         });
@@ -257,7 +248,7 @@ impl App {
         }
     }
 
-    /// The collapsed driver properties, for a connected device in Advanced mode.
+    /// What only the driver knows, for a connected device in Advanced mode.
     fn properties_section(
         &mut self,
         ui: &mut egui::Ui,
@@ -269,8 +260,10 @@ impl App {
         if !connected || !self.advanced() {
             return;
         }
-        ui.add_space(theme::tokens(ui.ctx()).space.stack);
-        output.properties = self.rig_state.properties.show(ui, kind, language);
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(PAGE_WIDTH));
+            output.properties = self.rig_state.properties.show(ui, kind, language);
+        });
     }
 
     /// The device's name and state on the left; choose, connect and disconnect on the right.

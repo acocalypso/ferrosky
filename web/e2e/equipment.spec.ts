@@ -115,7 +115,8 @@ test.describe("equipment", () => {
     await camera.getByRole("button", { name: "Cancel ramp" }).click();
     await expect(camera.getByText(/Temperature ramp to/)).toBeHidden();
 
-    await camera.getByText("Camera settings").click();
+    // A default of the profile reaches the connected camera.
+    await camera.getByText("Defaults for exposures").click();
     await camera.getByRole("textbox", { name: "Gain" }).fill("120");
     await camera.getByRole("textbox", { name: "Gain" }).press("Enter");
     await expect

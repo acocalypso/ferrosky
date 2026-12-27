@@ -110,6 +110,7 @@ async fn serve(mock: Mock) -> (Arc<Mock>, Client, reqwest::Url) {
         .route("/api/v1/images/{id}/preview", get(preview))
         .route("/api/v1/images/{id}/pixels", get(pixels))
         .route("/api/v1/images/{id}/file", get(file))
+        .route("/api/v1/system/access/password", put(set_password))
         .route("/api/v1/ws", get(ws))
         .with_state(mock.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -132,6 +133,21 @@ async fn star_selection_can_outlast_the_normal_request_timeout() {
         .await
         .unwrap();
     assert!(result.is_none());
+}
+
+/// Accepts the password in the body only: a URL ends up in logs.
+async fn set_password(uri: axum::http::Uri, Json(body): Json<Value>) -> StatusCode {
+    if uri.query().is_none() && body == json!({"password": "clear night"}) {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::BAD_REQUEST
+    }
+}
+
+#[tokio::test]
+async fn the_access_password_is_never_part_of_the_url() {
+    let (_, client, _) = serve(Mock::default()).await;
+    client.set_access_password("clear night").await.unwrap();
 }
 
 async fn system_info(h: HeaderMap) -> Response {

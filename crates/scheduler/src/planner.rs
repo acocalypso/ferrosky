@@ -155,6 +155,7 @@ pub struct Snapshot<'a> {
 )]
 pub enum Decision {
     /// Take one exposure.
+    #[schema(rename_all = "camelCase")]
     Exposure {
         /// The visit this exposure belongs to.
         visit: Visit,
@@ -184,6 +185,7 @@ pub enum Decision {
         new_visit: bool,
     },
     /// Nothing can run now.
+    #[schema(rename_all = "camelCase")]
     Wait {
         /// The next possible time (unsafe: now plus the longest wait).
         until: Timestamp,

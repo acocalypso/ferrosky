@@ -209,7 +209,7 @@ pub(super) const ROWS: &[Row] = &[
         pointer: "/camera/readoutMode",
         name: "profile-camera-readout-mode",
         unit: None,
-        help: Some("profile-camera-readout-mode-help"),
+        help: None,
     },
     Row {
         pointer: "/camera/coolingTargetC",
@@ -233,13 +233,13 @@ pub(super) const ROWS: &[Row] = &[
         pointer: "/camera/bayerOverride",
         name: "profile-camera-bayer-override",
         unit: None,
-        help: None,
+        help: Some("profile-camera-bayer-override-help"),
     },
     Row {
         pointer: "/camera/downloadTimeoutS",
         name: "profile-camera-download-timeout-s",
         unit: Some("s"),
-        help: None,
+        help: Some("profile-camera-download-timeout-s-help"),
     },
     Row {
         pointer: "/devices/autoConnect",

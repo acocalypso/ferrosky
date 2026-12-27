@@ -32,7 +32,7 @@ use std::{
 };
 
 const POLL: Duration = Duration::from_secs(2);
-const N: usize = 10;
+const N: usize = 11;
 /// How long a refused `mount.jog` stays on the page.
 const REFUSAL_SHOWN: Duration = Duration::from_secs(6);
 
@@ -56,6 +56,7 @@ enum Slot {
     Switch,
     Weather,
     Safety,
+    GuideCamera,
 }
 
 type Reading<T> = Option<Result<T, String>>;
@@ -73,6 +74,7 @@ fn sources(devices: &DevicesSummaryDto) -> Sources {
         &devices.switch,
         &devices.weather,
         &devices.safety_monitor,
+        &devices.guide_camera,
     ]
     .map(|device| {
         device
@@ -93,11 +95,24 @@ struct Readings {
     switch: Reading<SwitchStateDto>,
     weather: Reading<WeatherStateDto>,
     safety: Reading<SafetyMonitorStateDto>,
+    guide_camera: Reading<CameraStateDto>,
 }
 
 impl Readings {
     async fn fetch(client: &Client, selected: &Sources) -> Self {
-        let (camera, mount, focuser, filters, rotator, dome, flat_panel, switch, weather, safety) = tokio::join!(
+        let (
+            camera,
+            mount,
+            focuser,
+            filters,
+            rotator,
+            dome,
+            flat_panel,
+            switch,
+            weather,
+            safety,
+            guide_camera,
+        ) = tokio::join!(
             read(selected, Slot::Camera, client.camera_state()),
             read(selected, Slot::Mount, client.mount_state()),
             read(selected, Slot::Focuser, client.focuser_state()),
@@ -108,6 +123,7 @@ impl Readings {
             read(selected, Slot::Switch, client.switch_state()),
             read(selected, Slot::Weather, client.weather_state()),
             read(selected, Slot::Safety, client.safety_monitor_state()),
+            read(selected, Slot::GuideCamera, client.guide_camera_state()),
         );
         Self {
             camera,
@@ -120,6 +136,7 @@ impl Readings {
             switch,
             weather,
             safety,
+            guide_camera,
         }
     }
 }
@@ -146,6 +163,7 @@ fn filter_slice(reading: Option<&Result<Vec<FilterDto>, String>>) -> Option<&[Fi
 
 enum Command {
     Camera(camera::Request),
+    GuideCamera(camera::Request),
     Mount(mount::Request),
     Focuser(focuser::Request),
     FilterWheel(filter_wheel::Request),
@@ -158,7 +176,8 @@ enum Command {
 impl Command {
     async fn execute(self, client: &Client) -> Result<(), String> {
         match self {
-            Self::Camera(command) => command.execute(client).await,
+            Self::Camera(command) => command.execute(client, false).await,
+            Self::GuideCamera(command) => command.execute(client, true).await,
             Self::Mount(command) => command.execute(client).await,
             Self::Focuser(command) => command.execute(client).await,
             Self::FilterWheel(command) => command.execute(client).await,
@@ -182,7 +201,7 @@ impl Command {
 }
 
 enum Work {
-    Poll(Sources, u64),
+    Poll(Box<Sources>, u64),
     Command {
         index: usize,
         ticket: u64,
@@ -264,6 +283,7 @@ pub(super) struct Panel {
     errors: [Option<String>; N],
     readings: Readings,
     camera: camera::Panel,
+    guide_camera: camera::Panel,
     mount: mount::Panel,
     focuser: focuser::Panel,
     filter_wheel: filter_wheel::Panel,
@@ -338,6 +358,7 @@ impl Panel {
             };
         }
         reset_draft!(Camera, camera);
+        reset_draft!(GuideCamera, guide_camera);
         if self.selected[Slot::Mount as usize] != selected[Slot::Mount as usize] {
             // A held direction ends with the mount; the daemon stops it on its own as well.
             let _ = self.release_jog();
@@ -372,6 +393,9 @@ impl Panel {
                 if version == self.version {
                     if let Some(state) = value(readings.camera.as_ref()) {
                         self.camera.observe(state);
+                    }
+                    if let Some(state) = value(readings.guide_camera.as_ref()) {
+                        self.guide_camera.observe(state);
                     }
                     self.readings = *readings;
                     self.next_poll = Some(Instant::now() + POLL);
@@ -408,7 +432,10 @@ impl Panel {
         }
         if online && !self.polling && self.next_poll.is_none_or(|next| Instant::now() >= next) {
             self.polling = true;
-            return Some(Request(Work::Poll(self.selected.clone(), self.version)));
+            return Some(Request(Work::Poll(
+                Box::new(self.selected.clone()),
+                self.version,
+            )));
         }
         None
     }
@@ -478,6 +505,22 @@ impl Panel {
         request.and_then(|request| self.start(index, Command::Camera(request)))
     }
 
+    /// What the connected camera in this slot can do.
+    pub(super) fn camera_caps(
+        &self,
+        kind: DeviceKindDto,
+    ) -> Option<&ferrosky_proto::CameraCapabilitiesDto> {
+        let reading = match kind {
+            DeviceKindDto::Camera => &self.readings.camera,
+            DeviceKindDto::GuideCamera => &self.readings.guide_camera,
+            _ => return None,
+        };
+        value(reading.as_ref())
+            .filter(|state| state.connected)?
+            .capabilities
+            .as_ref()
+    }
+
     /// Whether the device of `kind` is connected and has a body to draw.
     pub(super) fn has_page(&self, kind: DeviceKindDto) -> bool {
         slot_of(kind).is_some_and(|slot| self.selected[slot as usize].is_some())
@@ -490,6 +533,11 @@ impl Panel {
         let readings = &self.readings;
         match slot_of(kind)? {
             Slot::Camera => value(readings.camera.as_ref())?
+                .status
+                .as_ref()?
+                .temperature_c
+                .map(celsius),
+            Slot::GuideCamera => value(readings.guide_camera.as_ref())?
                 .status
                 .as_ref()?
                 .temperature_c
@@ -603,6 +651,7 @@ impl Panel {
         }
         match slot {
             Slot::Camera => body!(Camera, camera, camera, value),
+            Slot::GuideCamera => body!(GuideCamera, guide_camera, guide_camera, value),
             Slot::Mount => {
                 let block = if let Some(job) = &controls.mount_job {
                     Some(mount::Block::Job(job.clone()))
@@ -691,6 +740,13 @@ impl Panel {
                 pending,
                 language,
             ),
+            Slot::GuideCamera => feedback(
+                ui,
+                self.readings.guide_camera.as_ref(),
+                reading_error,
+                pending,
+                language,
+            ),
             Slot::Mount => feedback(
                 ui,
                 self.readings.mount.as_ref(),
@@ -760,6 +816,7 @@ impl Panel {
             value(self.readings.switch.as_ref()).is_some(),
             value(self.readings.weather.as_ref()).is_some(),
             value(self.readings.safety.as_ref()).is_some(),
+            value(self.readings.guide_camera.as_ref()).is_some(),
         ]
         .into_iter()
         .zip(&self.selected)
@@ -767,7 +824,7 @@ impl Panel {
     }
 }
 
-/// The poll slot of a device kind; the guide camera and the guider have no live page body.
+/// The poll slot of a device kind; the guider has no live page body.
 fn slot_of(kind: DeviceKindDto) -> Option<Slot> {
     Some(match kind {
         DeviceKindDto::Camera => Slot::Camera,
@@ -780,7 +837,8 @@ fn slot_of(kind: DeviceKindDto) -> Option<Slot> {
         DeviceKindDto::Switch => Slot::Switch,
         DeviceKindDto::Weather => Slot::Weather,
         DeviceKindDto::SafetyMonitor => Slot::Safety,
-        DeviceKindDto::GuideCamera | DeviceKindDto::Guider => return None,
+        DeviceKindDto::GuideCamera => Slot::GuideCamera,
+        DeviceKindDto::Guider => return None,
     })
 }
 

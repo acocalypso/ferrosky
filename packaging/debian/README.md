@@ -12,7 +12,7 @@ binaries' runtime libraries. Build the web interface first; the package contains
 cargo build --release --locked --offline -p ferroskyd -p ferrosky -p ferrosky-gui
 export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 export DEBEMAIL='packager@example.org'
-sh packaging/debian/build.sh --split "$(dpkg --print-architecture)" 0.2.32 \
+sh packaging/debian/build.sh --split "$(dpkg --print-architecture)" 0.2.35 \
   target/release/ferroskyd target/debian target/release/ferrosky target/release/ferrosky-gui
 ```
 

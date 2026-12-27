@@ -408,3 +408,50 @@ async fn filter_select_applies_focus_offset() {
         .unwrap();
     assert_eq!(done(core, &bad).await.state, JobStateKind::Failed);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn camera_defaults_apply_on_connect_and_after_a_change() {
+    let r = rig(Duration::from_millis(400)).await;
+    let core = &r.core;
+    let id = core.profiles().active().id;
+    core.profiles()
+        .update_settings(id, |s| {
+            s.camera.gain = Some(120);
+            s.camera.binning = 2;
+        })
+        .unwrap();
+    connect(core, DeviceKind::Camera).await;
+    let camera = core.equipment().camera().unwrap();
+    let status = camera.state().status.unwrap();
+    assert_eq!((status.gain, status.binning), (Some(120), 2));
+
+    core.profiles()
+        .update_settings(id, |s| {
+            s.camera.gain = Some(130);
+            s.camera.bayer_override = Some("gbrg".into());
+        })
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while camera.state().status.unwrap().gain != Some(130) {
+        assert!(Instant::now() < deadline, "the change did not arrive");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let mut req = CaptureRequest::new(Duration::from_millis(50), ImageType::Light);
+    req.save = false;
+    let capture = core.capture_job(req, 1, false).unwrap();
+    let result = done(core, &capture).await;
+    assert_eq!(
+        result.state,
+        JobStateKind::Succeeded,
+        "{:?}",
+        result.outcome
+    );
+    let last = core.imaging().state().borrow().last_image.unwrap();
+    let image = core.imaging().frame(last).await.unwrap();
+    assert_eq!(
+        image.frame.sensor_type,
+        ferrosky_core::frame::SensorType::Gbrg
+    );
+    shutdown(core, Duration::from_secs(5)).await;
+}

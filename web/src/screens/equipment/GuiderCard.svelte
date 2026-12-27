@@ -5,6 +5,7 @@
   import { formatNumber } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { Badge, Card, Stat } from "$ui";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   let { state: guider }: { state: Schemas["GuiderStateDto"] } = $props();
 </script>
@@ -17,6 +18,7 @@
   <Stat label={t("equipment.rms")} value={guider.rms ? formatNumber(guider.rms.totalArcsec, 2) : null} unit="″" missingText={t("equipment.noValue")} />
   {#if guider.lastError}<p>{guider.lastError}</p>{/if}
   <p><a href="#/guiding">{t("equipment.openGuiding")}</a></p>
+  <DeviceSettings kind="guider" />
 </Card>
 
 <style>

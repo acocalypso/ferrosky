@@ -9,15 +9,17 @@ mod editor;
 pub(crate) mod form;
 pub(crate) mod patch;
 pub(crate) mod sheet;
+#[cfg(test)]
+mod web;
 
-pub(crate) use editor::PAGE_WIDTH;
+pub(crate) use editor::{PAGE_WIDTH, choose, labelled};
 
 use crate::theme::components::{Banner, Button, Severity};
 use crate::ui_preferences::Language;
 use editor::{Edit, Editor};
 use eframe::egui;
 use ferrosky_client::{Client, ClientError};
-use ferrosky_proto::{ProblemCode, Uuid};
+use ferrosky_proto::{CameraCapabilitiesDto, ProblemCode, Uuid};
 use patch::{difference, merge, set_path};
 use serde_json::Value;
 use sheet::Sheet;
@@ -167,12 +169,14 @@ struct Profile {
 
 /// Where a page of settings is shown.
 #[derive(Clone, Copy)]
-pub(super) struct Context {
+pub(super) struct Context<'a> {
     /// There is a live connection to the daemon.
     pub(super) connected: bool,
     /// The daemon runs on this computer, so the folder chooser shows its folders.
     pub(super) local: bool,
     pub(super) language: Language,
+    /// What the connected camera can do, on its own page.
+    pub(super) camera: Option<&'a CameraCapabilitiesDto>,
 }
 
 /// The live profile and its edits.
@@ -310,7 +314,7 @@ impl Panel {
 
     /// Once per frame, after the pages are drawn: take the texts of pages that were left and
     /// return the request that is due.
-    pub(super) fn poll(&mut self, ctx: &egui::Context, context: Context) -> Option<Request> {
+    pub(super) fn poll(&mut self, ctx: &egui::Context, context: Context<'_>) -> Option<Request> {
         let left = self.profile.as_mut().map(|profile| {
             profile
                 .editor
@@ -347,7 +351,7 @@ impl Panel {
     }
 
     /// Draw one page of settings.
-    pub(super) fn show(&mut self, ui: &mut egui::Ui, sheet: &Sheet, context: Context) {
+    pub(super) fn show(&mut self, ui: &mut egui::Ui, sheet: &Sheet, context: Context<'_>) {
         let language = context.language;
         self.wanted = true;
         if !context.connected {
@@ -365,7 +369,7 @@ impl Panel {
             }
         }
         let edits = if let Some(profile) = self.profile.as_mut() {
-            profile.editor.show(ui, sheet, context.local, language)
+            profile.editor.show(ui, sheet, context)
         } else {
             if self.error.is_none() {
                 ui.spinner();

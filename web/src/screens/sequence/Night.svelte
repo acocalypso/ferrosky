@@ -56,9 +56,9 @@
       });
     }
     return t("sequence.night.exposing", {
-      target: decision.target_name,
+      target: decision.targetName,
       filter: decision.filter ?? t("sequence.night.noFilter"),
-      time: formatDuration(decision.exposure_s),
+      time: formatDuration(decision.exposureS),
     });
   });
   const rejected = $derived(
@@ -202,7 +202,7 @@
             <li>
               <span class="tabular">{formatTime(block.start)} - {formatTime(block.end)}</span>
               {#if block.kind === "visit"}
-                <span class="strong">{targetName(block.target_id)}</span>
+                <span class="strong">{targetName(block.targetId)}</span>
                 <span class="muted">{t("sequence.night.frames", { count: block.frames.reduce((sum, frame) => sum + Number(frame[1]), 0) })}</span>
               {:else}
                 <span>{t(`sequence.night.wait.${block.reason}`)}</span>

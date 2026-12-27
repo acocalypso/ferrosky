@@ -4,6 +4,7 @@
 //! Composition root: config, paths, logging, core, events, prompts, jobs, journal, tokens, guider,
 //! shutdown.
 
+mod camera_defaults;
 pub mod client_data;
 pub mod config;
 pub mod coord;

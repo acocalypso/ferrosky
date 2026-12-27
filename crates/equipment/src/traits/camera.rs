@@ -4,7 +4,7 @@
 //! Camera driver trait (also used for the guide camera slot).
 
 use ferrosky_core::error::{DeviceError, DeviceResult};
-use ferrosky_core::frame::{FramePool, RawFrame};
+use ferrosky_core::frame::{FramePool, RawFrame, SensorType};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -131,6 +131,15 @@ impl FrameSink {
     }
 }
 
+/// How the images of a camera are treated, whatever its driver says.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct ImageRules {
+    /// How long an image may take after the exposure; `None` is the time of the actor.
+    pub patience: Option<Duration>,
+    /// Colour pattern of the images; `None` is the one of the driver.
+    pub sensor_type: Option<SensorType>,
+}
+
 /// Merge-style camera configuration; `None` leaves a value unchanged. Applied in field order.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CameraConfig {
@@ -148,6 +157,8 @@ pub struct CameraConfig {
     pub dew_heater_on: Option<bool>,
     /// Cooler.
     pub cooler_on: Option<bool>,
+    /// Treatment of the images. It replaces the earlier rules as a whole.
+    pub image_rules: Option<ImageRules>,
 }
 
 /// Driver of a camera. Required: connect/disconnect, capabilities, status and the exposure

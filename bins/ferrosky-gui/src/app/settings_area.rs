@@ -73,7 +73,7 @@ impl SettingsTab {
 
 impl App {
     /// How the settings of the profile are shown.
-    pub(super) fn settings_context(&self) -> Context {
+    pub(super) fn settings_context(&self) -> Context<'static> {
         Context {
             connected: self.client.is_some() && self.connection_error.is_none(),
             local: self
@@ -81,6 +81,7 @@ impl App {
                 .as_ref()
                 .is_some_and(|client| crate::network::is_local(client.base_url())),
             language: self.interface.language,
+            camera: None,
         }
     }
 

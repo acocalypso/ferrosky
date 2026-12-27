@@ -6,6 +6,7 @@
   import { t } from "$core/i18n.svelte";
   import { Card, NumberInput, Stat, Switch } from "$ui";
   import { actions, blocked, type SwitchState } from "./live.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   interface Props {
     state: SwitchState;
@@ -41,6 +42,7 @@
       {/if}
     {/each}
   {/if}
+  <DeviceSettings kind="switch" />
 </Card>
 
 <style>

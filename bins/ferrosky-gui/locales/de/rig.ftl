@@ -11,13 +11,8 @@ rig-state-fault = Fehler
 rig-group-imaging = Aufnahme
 rig-group-observatory = Sternwarte
 rig-profile-and-session = Profil und Sitzung
-rig-driver-properties = Treiber-Eigenschaften
-rig-properties-loading = Treiber-Eigenschaften werden gelesen ...
-rig-properties-none = Dieser Treiber stellt keine Eigenschaften bereit.
-rig-properties-read-only = Die Werte werden nur angezeigt. Ändere sie über die API.
+rig-driver-properties = Mehr vom Treiber
 rig-properties-refresh = Aktualisieren
-rig-property-writable = schreibbar
-rig-property-locked = schreibgeschützt
 rig-property-yes = Ja
 rig-property-no = Nein
 

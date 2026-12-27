@@ -9,6 +9,7 @@
   import { Badge, Button, Card, confirm, TextInput } from "$ui";
   import { passwordProblem } from "../../shell/password";
   import { blocked, done, fail } from "./common";
+  import { shownToken } from "./logic";
   import Load from "./Load.svelte";
 
   type Token = Schemas["TokenDto"];
@@ -23,7 +24,7 @@
     const self = me.data?.kind === "token" && me.data.name === token.name;
     const ok = await confirm({
       title: t("system.access.revokeTitle"),
-      message: t(self ? "system.access.revokeSelf" : "system.access.revokeBody", { name: token.name }),
+      message: t(self ? "system.access.revokeSelf" : "system.access.revokeBody", { name: shownToken(token.name) }),
       confirmLabel: t("system.access.revoke"),
       cancelLabel: t("system.cancel"),
       closeLabel: t("system.close"),
@@ -33,7 +34,7 @@
     revoking[token.name] = true;
     try {
       await unwrap(api.DELETE("/system/tokens/{name}", { params: { path: { name: token.name } } }));
-      done(t("system.access.revoked", { name: token.name }));
+      done(t("system.access.revoked", { name: shownToken(token.name) }));
       await tokens.reload();
     } catch (error) {
       fail(error);
@@ -100,7 +101,7 @@
           {#each data as token (token.name)}
             <li>
               <div class="head">
-                <strong>{token.name}</strong>
+                <strong>{shownToken(token.name)}</strong>
                 <Badge label={t(`system.scope.${token.scope}`)} />
                 {#if me.data?.kind === "token" && me.data.name === token.name}<Badge label={t("system.access.you")} tone="info" />{/if}
               </div>
@@ -108,7 +109,7 @@
                 {t("system.access.created", { at: formatDateTime(token.createdAt) })}{#if token.expiresAt}, {t("system.access.until", { at: formatDateTime(token.expiresAt) })}{/if}
               </p>
               <Button busy={revoking[token.name] ?? false} disabledReason={blocked("admin")} onclick={() => void revoke(token)}>
-                {t("system.access.revokeName", { name: token.name })}
+                {t("system.access.revokeName", { name: shownToken(token.name) })}
               </Button>
             </li>
           {:else}

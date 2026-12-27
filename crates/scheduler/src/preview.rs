@@ -84,6 +84,7 @@ pub enum PlanEvent {
 )]
 pub enum PreviewBlock {
     /// A visit with its frames per goal (first-seen goal order) and events.
+    #[schema(rename_all = "camelCase")]
     Visit {
         /// The target.
         target_id: Uuid,

@@ -14,15 +14,15 @@ the daemon. The desktop app and CLI work with web hosting disabled.
 
 In the desktop app open **Settings > Phone and web** (Settings is at the bottom
 of the left rail) and select **Turn web server on**. The
-daemon remembers the choice. **Open in browser** opens the page and signs
-the browser in. **Turn web server off** stops the page at once and
+daemon remembers the choice. When no access password is set yet, the page
+asks for one first. **Open in browser** opens the page; on the computer
+Ferrosky runs on it needs no password. **Turn web server off** stops the page at once and
 disconnects every device that came in through it.
 
 A daemon started by the desktop app listens on this computer only. Select
 **Let other devices on the network in** to open the port on the local
 network while the web server is on. Then scan the QR code with a phone:
-it opens the page and signs in one device. The code expires, and a new
-code replaces the old one. Windows can ask whether `ferroskyd` may be
+it opens the page, where you sign in with the password. Windows can ask whether `ferroskyd` may be
 reached. Allow it for private networks only. This connection uses plain
 HTTP. Use it only in a network that you trust.
 
@@ -152,3 +152,8 @@ Open **System** for daemon and disk information, safety, jobs, alerts,
 site and time, settings, files, notifications, access and plugins.
 Available actions depend on permissions and daemon capabilities. Under
 **System > Plugins** you find, install, update and remove plugins, like in the desktop app.
+
+**System > Settings** has the same pages and names as the settings of the desktop app. A value is saved
+as soon as you leave its field, and **Undo** takes the last change back. The settings of a device are also
+below its controls under **Equipment**. Only what belongs to the computer itself stays in the desktop app:
+its appearance and the paths of the plate solving programs.

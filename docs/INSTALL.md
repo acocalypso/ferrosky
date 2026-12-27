@@ -74,6 +74,7 @@ Windows: **Settings > Apps**. macOS: drag the app into the bin. Debian: `sudo ap
 
 ## More
 
+- Hands-on guide: your first night with Ferrosky, [English](HANDSON.md) or [Deutsch](HANDSON.de.md)
 - [Several instances, start at boot, settings of the service](SERVICES.md)
 - [Updates](UPDATES.md)
 - [Web interface for phones and tablets](WEB.md)

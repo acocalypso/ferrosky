@@ -5,6 +5,7 @@
   import { t } from "$core/i18n.svelte";
   import { Card, Stat } from "$ui";
   import type { WeatherState } from "./live.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   let { state: device }: { state: WeatherState } = $props();
   const readings = $derived(device.status?.readings);
@@ -23,6 +24,7 @@
       {/each}
     </div>
   {/if}
+  <DeviceSettings kind="weather" />
 </Card>
 
 <style>

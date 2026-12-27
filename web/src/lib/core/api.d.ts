@@ -8058,7 +8058,7 @@ export interface components {
              * Format: double
              * @description Exposure length in seconds.
              */
-            exposure_s: number;
+            exposureS: number;
             /** @description Filter. */
             filter?: string | null;
             /**
@@ -8070,11 +8070,11 @@ export interface components {
              * Format: uuid
              * @description The goal the frame counts towards.
              */
-            goal_id: string;
+            goalId: string;
             /** @enum {string} */
             kind: "exposure";
             /** @description The exposure starts a new visit. */
-            new_visit: boolean;
+            newVisit: boolean;
             /**
              * Format: int32
              * @description Offset.
@@ -8084,19 +8084,19 @@ export interface components {
              * Format: uuid
              * @description Project of the target.
              */
-            project_id: string;
+            projectId: string;
             /**
              * Format: double
              * @description Framing rotation.
              */
-            rotation_deg?: number | null;
+            rotationDeg?: number | null;
             /**
              * Format: uuid
              * @description The target.
              */
-            target_id: string;
+            targetId: string;
             /** @description Target name, used as the frame's target name. */
-            target_name: string;
+            targetName: string;
             /** @description The visit this exposure belongs to. */
             visit: components["schemas"]["Visit"];
         } | {
@@ -8106,7 +8106,7 @@ export interface components {
              * Format: uuid
              * @description The target that becomes possible at `until`.
              */
-            next_target?: string | null;
+            nextTarget?: string | null;
             /** @description Why. */
             reason: components["schemas"]["WaitReason"];
             /**
@@ -9141,7 +9141,7 @@ export interface components {
                  * Format: int32
                  * @description Frames per switch, 0 to 100.
                  */
-                frames_per_switch: number;
+                framesPerSwitch: number;
             };
         } | "moonTolerantFirst";
         /** @description Reusable list of plan rows, also the data of a stored plan preset. */
@@ -13148,7 +13148,7 @@ export interface components {
                  * Format: int32
                  * @description Window half width in minutes, 1 to 360.
                  */
-                window_minutes: number;
+                windowMinutes: number;
             };
         };
         /**
@@ -16263,7 +16263,7 @@ export interface components {
              * Format: uuid
              * @description Its project.
              */
-            project_id: string;
+            projectId: string;
             /**
              * Format: date-time
              * @description Start, including the overheads of the first frame.
@@ -16273,7 +16273,7 @@ export interface components {
              * Format: uuid
              * @description The target.
              */
-            target_id: string;
+            targetId: string;
         } | {
             /**
              * Format: date-time

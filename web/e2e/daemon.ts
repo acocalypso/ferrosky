@@ -59,6 +59,8 @@ const toml = (path: string) => JSON.stringify(path.replaceAll("\\", "/"));
 export async function startDaemon(
   options: {
     login?: boolean;
+    /** A fixed instance name, for pictures; tests get a random one. */
+    instance?: string;
     /** Pixels of the simulated camera; the default is small and fast, but may show only a few stars. */
     sensor?: readonly [number, number];
     /** An empty catalogue folder, so that a debug build does not take the packs of the checkout. */
@@ -69,7 +71,7 @@ export async function startDaemon(
 ): Promise<Daemon> {
   if (!existsSync(join(DIST, "index.html"))) throw new Error("run `npm run build` first");
   const root = await mkdtemp(join(tmpdir(), "ferrosky-web-"));
-  const instance = `web-e2e-${Math.random().toString(36).slice(2, 8)}`;
+  const instance = options.instance ?? `web-e2e-${Math.random().toString(36).slice(2, 8)}`;
   if (options.noCatalog) await mkdir(join(root, instance, "catalog"), { recursive: true });
   const port = await freePort();
   const config = join(root, "ferroskyd.toml");
@@ -163,7 +165,10 @@ export async function startDaemon(
     async api<T>(method: string, path: string, body?: unknown): Promise<T> {
       const response = await fetch(`${url}/api/v1${path}`, {
         method,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": path.endsWith("/settings") && method === "PATCH" ? "application/merge-patch+json" : "application/json",
+        },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const text = await response.text();

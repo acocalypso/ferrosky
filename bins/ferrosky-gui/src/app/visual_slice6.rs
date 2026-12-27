@@ -183,22 +183,6 @@ fn walk_all(app: &mut App, walk: &mut Walk) {
         open(&mut h, Area::Calibration);
         walk.view(&mut h, "calibration", None);
         settings(&mut h, walk);
-        reset(&mut h);
-        let label = Language::English.t("settings-find");
-        let field = h
-            .query_all_by_label(label)
-            .find(|node| node.accesskit_node().role() == Role::TextInput)
-            .map(|node| point_of(&node));
-        if let Some(position) = field {
-            click_at(&mut h, position);
-            h.event(egui::Event::Text("gain".into()));
-            h.run_steps(8);
-            walk.view(&mut h, "settings-search", None);
-            reset(&mut h);
-            assert!(press(&mut h, "settings-reset-search"));
-        } else {
-            walk.missing("settings-search (no field)");
-        }
         return;
     }
     if std::env::var_os("FERROSKY_WALKTHROUGH_AREAS_ONLY").is_some() {

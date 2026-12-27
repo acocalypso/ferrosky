@@ -109,7 +109,7 @@ describe("DirectionPad", () => {
     await fireEvent.keyDown(north, { key: "ArrowLeft" });
     await fireEvent.keyDown(north, { key: "ArrowRight" });
     await fireEvent.keyUp(north, { key: "ArrowRight" });
-    expect(onstart).toHaveBeenCalledExactlyOnceWith("west");
+    expect(onstart).toHaveBeenCalledExactlyOnceWith("east");
     expect(onstop).not.toHaveBeenCalled();
     await fireEvent.keyUp(window, { key: "ArrowLeft" });
     expect(onstop).toHaveBeenCalledOnce();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! The imaging camera's cooling controls and recent sensor temperature.
+//! What a camera is, what it is set to, its cooling controls and recent sensor temperature.
 
 use super::{device_card, finish_within};
 use crate::i18n::tr;
@@ -24,10 +24,10 @@ const MAX_SAMPLES: usize = 180;
 const RAMP_TIMEOUT: Duration = Duration::from_secs(3_630);
 const TARGET_RANGE: std::ops::RangeInclusive<f64> = -80.0..=40.0;
 
-/// A control operation for the imaging camera.
+/// A control operation for a camera.
 pub(crate) enum Request {
-    /// Apply a mode reported by this camera.
-    Readout(i32),
+    /// How much of the USB bandwidth the camera uses.
+    Usb(i32),
     /// Toggle the window heater independently of sensor cooling.
     Dew(bool),
     /// Turn on the cooler and ramp to the chosen temperature.
@@ -38,22 +38,26 @@ pub(crate) enum Request {
 
 impl Request {
     /// Dispatch the operation and wait for its daemon job to complete.
-    pub(crate) async fn execute(self, client: &Client) -> Result<(), String> {
+    pub(crate) async fn execute(self, client: &Client, guide: bool) -> Result<(), String> {
         let job = match self {
-            Self::Readout(_) | Self::Dew(_) => {
+            Self::Usb(_) | Self::Dew(_) => {
                 let mut patch = ferrosky_proto::CameraConfigPatch::default();
-                if let Self::Readout(mode) = self {
-                    patch.readout_mode = Some(mode);
+                if let Self::Usb(limit) = self {
+                    patch.usb_limit = Some(limit);
                 } else if let Self::Dew(on) = self {
                     patch.dew_heater_on = Some(on);
                 }
-                return client
-                    .camera_config(&patch)
-                    .await
-                    .map(|_| ())
-                    .map_err(|error| crate::i18n::client_error_text(&error));
+                return if guide {
+                    client.guide_camera_config(&patch).await
+                } else {
+                    client.camera_config(&patch).await
+                }
+                .map(|_| ())
+                .map_err(|error| crate::i18n::client_error_text(&error));
             }
+            Self::Cool(request) if guide => client.guide_camera_cooling(&request).await,
             Self::Cool(request) => client.camera_cooling(&request).await,
+            Self::Warm(request) if guide => client.guide_camera_warming(&request).await,
             Self::Warm(request) => client.camera_warming(&request).await,
         }
         .map_err(|error| crate::i18n::client_error_text(&error))?;
@@ -66,11 +70,9 @@ impl Request {
 pub(crate) struct Panel {
     device_id: Option<String>,
     target_override: Option<f64>,
+    usb_override: Option<f64>,
     samples: VecDeque<(Instant, f64)>,
 }
-
-/// Live column width from which the camera page uses two columns.
-const TWO_COLUMNS_FROM: f32 = 640.0;
 
 impl Panel {
     /// Append the reading from a new daemon snapshot. Repainting never creates samples.
@@ -79,6 +81,7 @@ impl Panel {
         if !state.connected || device_id != self.device_id.as_deref() {
             self.samples.clear();
             self.target_override = None;
+            self.usb_override = None;
             self.device_id = device_id.map(str::to_owned);
         }
         if let Some(temperature) = state
@@ -106,42 +109,67 @@ impl Panel {
         device_card(ui, state, language, |ui, caps, status| {
             let ready =
                 enabled && status.state == CameraStateKind::Idle && !status.temperature_ramp.active;
-            let mut mode = status.readout_mode;
-            ui.add_enabled_ui(ready, |ui| {
-                crate::capture::readout_selector(
-                    ui,
-                    language,
-                    &caps.readout_modes,
-                    &mut mode,
-                    false,
-                );
-            });
-            if !ready && !caps.readout_modes.is_empty() {
-                ui.weak(language.t("capture-mode-busy"));
+            // What changes during the night comes first, then what the camera is.
+            let has_temperature = status.temperature_c.is_some() || caps.can_set_temperature;
+            let mut request = None;
+            if has_temperature || caps.has_dew_heater {
+                if has_temperature {
+                    temperature(ui, caps, status, language);
+                }
+                if caps.can_set_temperature {
+                    self.trend(ui, language);
+                }
+                request = self.thermal(ui, (caps, status), language, ready);
+                if !ready && caps.can_set_temperature && !status.temperature_ramp.active {
+                    ui.weak(language.t("capture-mode-busy"));
+                }
+                ui.add_space(theme::space(ui).stack);
             }
-            let thermal = if ui.available_width() >= TWO_COLUMNS_FROM {
-                // Readings and the trend on the left, the controls on the right.
-                let mut request = None;
-                ui.columns(2, |columns| {
-                    temperature(&mut columns[0], status, language);
-                    self.trend(&mut columns[0], language);
-                    request = self.thermal(&mut columns[1], (caps, status), language, ready);
-                });
-                request
-            } else {
-                temperature(ui, status, language);
-                self.trend(ui, language);
-                self.thermal(ui, (caps, status), language, ready)
-            };
-            thermal.or_else(|| {
-                mode.filter(|m| Some(*m) != status.readout_mode)
-                    .map(Request::Readout)
-            })
+            facts(ui, caps, status, language);
+            let usb = self.usb_limit(ui, caps, status, language, ready);
+            request.or(usb)
         })
         .flatten()
     }
 
-    /// Cooling controls, or why there are none.
+    /// The USB limit, sent when the user is done with the field.
+    fn usb_limit(
+        &mut self,
+        ui: &mut egui::Ui,
+        caps: &CameraCapabilitiesDto,
+        status: &CameraStatusDto,
+        language: Language,
+        ready: bool,
+    ) -> Option<Request> {
+        let range = &caps.usb_limit;
+        if !range.can_set || range.min >= range.max {
+            return None;
+        }
+        let current = f64::from(status.usb_limit.unwrap_or(range.default));
+        let mut limit = self.usb_override.unwrap_or(current);
+        let response = Field::new(language.t("devices-usb-limit"))
+            .read_only(!ready)
+            .number(
+                ui,
+                &mut limit,
+                f64::from(range.min)..=f64::from(range.max),
+                None,
+            );
+        if response.changed() {
+            self.usb_override = Some(limit);
+        }
+        if !(response.lost_focus() || response.drag_stopped()) {
+            return None;
+        }
+        let limit = self.usb_override.take()?.round();
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "inside the range of an i32"
+        )]
+        ((limit - current).abs() > 0.5).then_some(Request::Usb(limit as i32))
+    }
+
+    /// Cooling controls and the dew heater, as far as the camera has them.
     pub(super) fn thermal(
         &mut self,
         ui: &mut egui::Ui,
@@ -152,7 +180,6 @@ impl Panel {
         let cooling = if caps.can_set_temperature {
             self.controls(ui, status, language, ready)
         } else {
-            ui.label(language.t("devices-this-camera-has-no-adjustable-cooler"));
             None
         };
         if caps.has_dew_heater {
@@ -244,11 +271,111 @@ impl Panel {
     }
 }
 
-fn temperature(ui: &mut egui::Ui, status: &CameraStatusDto, language: Language) {
-    let value = status
-        .temperature_c
-        .map_or_else(|| "-".to_owned(), |value| language.decimal(value, 1));
-    ui.add(Readout::new(language.t("devices-sensor-temperature"), &value).unit("°C"));
+/// The data sheet of the sensor and what the camera is set to now.
+fn facts(
+    ui: &mut egui::Ui,
+    caps: &CameraCapabilitiesDto,
+    status: &CameraStatusDto,
+    language: Language,
+) {
+    let mut rows = Vec::new();
+    if let Some(sensor) = caps.sensor_name.as_ref().filter(|name| !name.is_empty()) {
+        rows.push(("devices-camera-sensor", sensor.clone()));
+    }
+    rows.push((
+        "devices-camera-resolution",
+        format!("{} x {} px", caps.width_px, caps.height_px),
+    ));
+    if let Some(size) = caps.pixel_size_um.filter(|size| *size > 0.0) {
+        rows.push((
+            "devices-camera-pixel-size",
+            format!("{} µm", language.decimal(size, 2)),
+        ));
+    }
+    rows.push((
+        "devices-camera-colour",
+        match caps.sensor_type.as_str() {
+            "mono" => language.t("devices-camera-mono").to_owned(),
+            "color" | "colour" => language.t("devices-camera-one-shot").to_owned(),
+            pattern => format!(
+                "{} ({})",
+                language.t("devices-camera-one-shot"),
+                pattern.to_uppercase()
+            ),
+        },
+    ));
+    if caps.bit_depth > 0 {
+        rows.push(("devices-camera-depth", format!("{} bit", caps.bit_depth)));
+    }
+    if caps.exposure_max_s > 0.0 {
+        rows.push((
+            "devices-camera-exposure",
+            tr!(
+                language,
+                "devices-camera-exposure-range",
+                min = seconds(caps.exposure_min_s, language),
+                max = seconds(caps.exposure_max_s, language)
+            ),
+        ));
+    }
+    let mut now = Vec::new();
+    if let Some(gain) = status.gain.filter(|_| caps.gain.can_set) {
+        now.push(format!("{} {gain}", language.t("profile-camera-gain")));
+    }
+    if let Some(offset) = status.offset.filter(|_| caps.offset.can_set) {
+        now.push(format!("{} {offset}", language.t("profile-camera-offset")));
+    }
+    now.push(format!("{0}x{0}", status.binning));
+    if let Some(mode) = status
+        .readout_mode
+        .filter(|_| caps.readout_modes.len() > 1)
+        .and_then(|mode| caps.readout_modes.get(usize::try_from(mode).ok()?))
+    {
+        now.push(crate::capture::readout_name(mode, language).to_owned());
+    }
+    rows.push(("devices-camera-now", now.join(", ")));
+    let ink = theme::tokens(ui.ctx()).color.ink_muted;
+    egui::Grid::new("camera-facts")
+        .num_columns(2)
+        .min_row_height(0.0)
+        .spacing([theme::space(ui).stack, theme::space(ui).inline])
+        .show(ui, |ui| {
+            for (name, value) in rows {
+                ui.label(egui::RichText::new(language.t(name)).color(ink));
+                ui.add(egui::Label::new(value).wrap());
+                ui.end_row();
+            }
+        });
+}
+
+/// A length of time as people write it: 32 µs, 1.5 ms, 30 s, 60 min.
+fn seconds(value: f64, language: Language) -> String {
+    let (value, unit) = if value >= 120.0 {
+        (value / 60.0, "min")
+    } else if value >= 1.0 || value <= 0.0 {
+        (value, "s")
+    } else if value >= 1e-3 {
+        (value * 1e3, "ms")
+    } else {
+        (value * 1e6, "µs")
+    };
+    let digits = usize::from((value - value.round()).abs() > 0.05);
+    format!("{} {unit}", language.decimal(value, digits))
+}
+
+fn temperature(
+    ui: &mut egui::Ui,
+    caps: &CameraCapabilitiesDto,
+    status: &CameraStatusDto,
+    language: Language,
+) {
+    if let Some(value) = status.temperature_c {
+        let value = language.decimal(value, 1);
+        ui.add(Readout::new(language.t("devices-sensor-temperature"), &value).unit("°C"));
+    }
+    if !caps.can_set_temperature {
+        return;
+    }
     if status.temperature_ramp.active {
         ui.label(status.temperature_ramp.target_c.map_or_else(
             || language.t("devices-temperature-ramp-running").to_owned(),
@@ -406,7 +533,7 @@ mod tests {
             target_c,
             duration_s: Some(0.5),
         })
-        .execute(client)
+        .execute(client, false)
         .await
         .unwrap();
         tokio::time::timeout(Duration::from_secs(8), async {
@@ -428,7 +555,7 @@ mod tests {
         Request::Warm(WarmingRequest {
             duration_s: Some(0.5),
         })
-        .execute(client)
+        .execute(client, false)
         .await
         .unwrap();
         assert_eq!(

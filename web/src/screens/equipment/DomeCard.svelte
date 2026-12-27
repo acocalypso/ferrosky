@@ -8,6 +8,7 @@
   import { Badge, Button, Card, NumberInput, Stat, Switch, confirm } from "$ui";
   import { actions, blocked, type DomeState } from "./live.svelte";
   import Progress from "./Progress.svelte";
+  import DeviceSettings from "./DeviceSettings.svelte";
 
   interface Props {
     state: DomeState;
@@ -102,6 +103,7 @@
   {:else}
     <p>{t("equipment.waiting")}</p>
   {/if}
+  <DeviceSettings kind="dome" />
 </Card>
 
 <style>

@@ -24,11 +24,13 @@
   let mounted = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
-  async function look() {
-    if (!mounted || document.hidden || inFlight) return;
+  /** Repeated searches are quiet: a changing text would move the address field under the finger. */
+  async function look(quiet = false) {
+    if (!mounted || document.hidden) return;
+    if (!quiet) search = "running";
+    if (inFlight) return;
     clearTimeout(retry);
     inFlight = true;
-    search = "running";
     try {
       if (!(await allowLocalNetwork())) {
         search = "denied";
@@ -41,7 +43,7 @@
     } finally {
       inFlight = false;
       if (mounted && !document.hidden && search !== "denied") {
-        retry = setTimeout(() => void look(), found.length ? 30000 : 4000);
+        retry = setTimeout(() => void look(true), found.length ? 30000 : 4000);
       }
     }
   }
@@ -49,7 +51,7 @@
     mounted = true;
     const resume = () => {
       clearTimeout(retry);
-      if (!document.hidden && search !== "denied") void look();
+      if (!document.hidden && search !== "denied") void look(true);
     };
     document.addEventListener("visibilitychange", resume);
     void look();

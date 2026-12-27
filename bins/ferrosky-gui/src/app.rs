@@ -118,7 +118,6 @@ enum Update {
     Remote(Box<remote::Update>),
     InterfaceSaved(Result<(), String>),
     Settings(Box<settings_panel::Update>),
-    /// The Rig page's device settings drawer.
     /// The Rig page's driver properties of one slot.
     RigProperties(
         ferrosky_proto::DeviceKindDto,

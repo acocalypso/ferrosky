@@ -340,7 +340,7 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     block_on(async {
         // The password comes first: from then on the web server lets nobody in without it.
         if let Some(password) = &new_password {
-            password::set(&client, password).await?;
+            client.set_access_password(password).await?;
             access = client.access_status().await?;
         }
         if let Some(on) = web_on {

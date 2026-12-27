@@ -5,6 +5,7 @@
 //! and one control on the right. A text is taken when its field loses the focus or on Enter,
 //! everything else as soon as it is chosen.
 
+use super::Context;
 use super::form::{resolve, validate};
 use super::patch::set_path;
 use super::sheet::{self, Section, Sheet};
@@ -18,6 +19,7 @@ use crate::theme::{
 };
 use crate::ui_preferences::Language;
 use eframe::egui::{self, Align, Layout, RichText, vec2};
+use ferrosky_proto::{CameraCapabilitiesDto, NumericCapsDto};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -117,31 +119,37 @@ impl Editor {
         &mut self,
         ui: &mut egui::Ui,
         sheet: &Sheet,
-        local: bool,
-        language: Language,
+        context: Context<'_>,
     ) -> Vec<Edit> {
+        let language = context.language;
         let mut edits = Vec::new();
         for section in sheet.main {
-            self.section(ui, section, local, language, &mut edits);
+            self.section(ui, section, context, &mut edits);
         }
-        if sheet.more.iter().any(|section| self.used(section)) {
+        if sheet.more.iter().any(|section| self.used(section, context)) {
             ui.add_space(theme::space(ui).inline);
             egui::CollapsingHeader::new(language.t("profile-more"))
                 .id_salt("profile-more")
-                .show(ui, |ui| {
+                .show_unindented(ui, |ui| {
                     for section in sheet.more {
-                        self.section(ui, section, local, language, &mut edits);
+                        self.section(ui, section, context, &mut edits);
                     }
                 });
         }
         edits
     }
 
-    fn used(&self, section: &Section) -> bool {
+    fn used(&self, section: &Section, context: Context<'_>) -> bool {
         section
             .rows
             .iter()
-            .any(|pointer| sheet::applies(pointer, &self.document))
+            .any(|pointer| self.shown(pointer, context))
+    }
+
+    /// Whether the setting has an effect with the other settings and the connected camera.
+    fn shown(&self, pointer: &str, context: Context<'_>) -> bool {
+        sheet::applies(pointer, &self.document)
+            && sheet::need(pointer).is_none_or(|need| need.met(context.camera))
     }
 
     /// Take the texts whose field left the screen while it had the focus.
@@ -180,20 +188,19 @@ impl Editor {
         &mut self,
         ui: &mut egui::Ui,
         section: &Section,
-        local: bool,
-        language: Language,
+        context: Context<'_>,
         edits: &mut Vec<Edit>,
     ) {
-        if !self.used(section) {
+        if !self.used(section, context) {
             return;
         }
         if let Some(heading) = section.title {
             ui.add_space(theme::space(ui).stack);
-            title(ui, TitleLevel::Section, language.t(heading));
+            title(ui, TitleLevel::Section, context.language.t(heading));
         }
         let mut first = true;
         for pointer in section.rows {
-            if !sheet::applies(pointer, &self.document) {
+            if !self.shown(pointer, context) {
                 continue;
             }
             if !std::mem::take(&mut first) {
@@ -201,7 +208,7 @@ impl Editor {
             }
             let edit = ui
                 .push_id(egui::Id::unique(*pointer), |ui| {
-                    self.row(ui, pointer, local, language)
+                    self.row(ui, pointer, context)
                 })
                 .inner;
             edits.extend(edit);
@@ -209,13 +216,8 @@ impl Editor {
     }
 
     /// One setting.
-    fn row(
-        &mut self,
-        ui: &mut egui::Ui,
-        pointer: &str,
-        local: bool,
-        language: Language,
-    ) -> Option<Edit> {
+    fn row(&mut self, ui: &mut egui::Ui, pointer: &str, context: Context<'_>) -> Option<Edit> {
+        let language = context.language;
         let row = sheet::row(pointer);
         let name = row.map_or(pointer, |row| language.t(row.name));
         let help = row.and_then(|row| row.help).map(|help| language.t(help));
@@ -229,7 +231,7 @@ impl Editor {
         let edit = match pointer {
             "/filters" => self.filters(ui, language),
             "/autofocus/backlash" => self.backlash(ui, name, language),
-            "/imaging/directory" => self.directory(ui, name, help, local, language),
+            "/imaging/directory" => self.directory(ui, name, help, context.local, language),
             _ if pointer.starts_with("/imaging/nameTemplates/") => {
                 self.file_name(ui, pointer, name, language)
             }
@@ -246,7 +248,7 @@ impl Editor {
             "/hubs" | "/scheduler/defaultProject" => {
                 self.block(ui, pointer, (name, help), Lines::Json, language)
             }
-            _ => self.simple(ui, pointer, name, help, unit, language),
+            _ => self.simple(ui, pointer, name, help, unit, context),
         };
         if let Some(error) = self.errors.get(pointer) {
             status_text(ui, Severity::Danger, error);
@@ -263,10 +265,25 @@ impl Editor {
         name: &str,
         help: Option<&str>,
         unit: Option<&str>,
-        language: Language,
+        context: Context<'_>,
     ) -> Option<Edit> {
+        let language = context.language;
         let (definition, nullable) = definition(&self.schema, pointer)?;
-        let definition = definition.clone();
+        let mut definition = definition.clone();
+        let range = range(pointer, context.camera);
+        if let Some(range) = range {
+            definition["minimum"] = range.min.into();
+            definition["maximum"] = range.max.into();
+        }
+        let range = range.map(|range| {
+            tr!(
+                language,
+                "profile-camera-range",
+                min = range.min.to_string(),
+                max = range.max.to_string()
+            )
+        });
+        let help = range.as_deref().or(help);
         let current = self
             .document
             .pointer(pointer)
@@ -286,7 +303,7 @@ impl Editor {
                 value: on.into(),
             });
         }
-        let options = options(pointer, &definition, nullable, &current, language);
+        let options = options(pointer, &definition, nullable, &current, context);
         let value = labelled(ui, name, help, |ui, label| {
             if options.is_empty() {
                 let entry = Entry {
@@ -978,7 +995,7 @@ fn plain_text(value: &Value, language: Language) -> Option<String> {
     }
 }
 
-fn has(definition: &Value, name: &str) -> bool {
+pub(super) fn has(definition: &Value, name: &str) -> bool {
     let kind = &definition["type"];
     kind == name
         || kind
@@ -991,7 +1008,7 @@ fn is_numeric(definition: &Value) -> bool {
 }
 
 /// The schema of `pointer` and whether the setting can be left empty.
-fn definition<'a>(schema: &'a Value, pointer: &str) -> Option<(&'a Value, bool)> {
+pub(super) fn definition<'a>(schema: &'a Value, pointer: &str) -> Option<(&'a Value, bool)> {
     let mut at = schema;
     let mut nullable = false;
     for key in pointer.split('/').skip(1) {
@@ -1005,17 +1022,39 @@ fn definition<'a>(schema: &'a Value, pointer: &str) -> Option<(&'a Value, bool)>
 }
 
 /// The options of a setting with a fixed list, else nothing.
-fn options<'a>(
+pub(super) fn options<'a>(
     pointer: &str,
     definition: &Value,
     nullable: bool,
     current: &Value,
-    language: Language,
+    context: Context<'a>,
 ) -> Vec<(Value, &'a str)> {
+    let language = context.language;
+    if pointer.ends_with("amera/readoutMode") {
+        let modes = context.camera.map(|camera| camera.readout_modes.as_slice());
+        return std::iter::once((Value::Null, language.t("capture-camera-default")))
+            .chain(
+                modes
+                    .unwrap_or_default()
+                    .iter()
+                    .enumerate()
+                    .map(|(at, mode)| (json!(at), crate::capture::readout_name(mode, language))),
+            )
+            .collect();
+    }
     if pointer.ends_with("amera/binning") || pointer.ends_with("internal/binning") {
         return BINNING
             .iter()
-            .filter(|(factor, _)| *factor <= 4 || current == factor)
+            .filter(|(factor, _)| {
+                current == factor
+                    || match context.camera {
+                        Some(camera) => camera
+                            .binning_modes
+                            .iter()
+                            .any(|b| u64::from(*b) == *factor),
+                        None => *factor <= 4,
+                    }
+            })
             .map(|(factor, name)| (json!(factor), *name))
             .collect();
     }
@@ -1045,6 +1084,19 @@ fn options<'a>(
     options
 }
 
+/// The values the connected camera takes for `pointer`.
+fn range<'a>(
+    pointer: &str,
+    camera: Option<&'a CameraCapabilitiesDto>,
+) -> Option<&'a NumericCapsDto> {
+    let camera = camera?;
+    match sheet::need(pointer)? {
+        sheet::Need::Gain => Some(&camera.gain),
+        sheet::Need::Offset => Some(&camera.offset),
+        _ => None,
+    }
+}
+
 const BINNING: &[(u64, &str)] = &[
     (1, "1x1"),
     (2, "2x2"),
@@ -1066,7 +1118,7 @@ const HASHES: &[(&str, &str)] = &[
 ];
 
 /// The blocks of a file name: the text they add, their message id and an example.
-const BLOCKS: &[(&str, &str, &str)] = &[
+pub(super) const BLOCKS: &[(&str, &str, &str)] = &[
     ("{date12}", "profile-block-night", "2026-12-22"),
     ("{target}", "profile-block-target", "M31"),
     ("{type}", "profile-block-type", "LIGHT"),
@@ -1101,7 +1153,7 @@ fn example(template: &str, pointer: &str) -> String {
 }
 
 /// A list to choose from. Returns the new choice.
-fn choose(
+pub(crate) fn choose(
     ui: &mut egui::Ui,
     id: &str,
     options: &[(Value, &str)],
@@ -1135,7 +1187,7 @@ fn choose(
 }
 
 /// A name with its explanation on the left and a control on the right.
-fn labelled<R>(
+pub(crate) fn labelled<R>(
     ui: &mut egui::Ui,
     name: &str,
     help: Option<&str>,
@@ -1163,6 +1215,11 @@ fn labelled<R>(
                 vec2(ui.available_width(), height),
                 Layout::top_down(Align::Min),
                 |ui| {
+                    if help.is_none() {
+                        // A name alone stands on the line of its control.
+                        let line = ui.text_style_height(&egui::TextStyle::Body);
+                        ui.add_space(((height - line) / 2.0).max(0.0));
+                    }
                     let label = ui.add(egui::Label::new(name).wrap()).id;
                     ui.ctx().data_mut(|data| data.insert_temp(id, label));
                     if let Some(help) = help {

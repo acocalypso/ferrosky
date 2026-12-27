@@ -1581,6 +1581,18 @@ fn binning_text(mode: u32) -> String {
     format!("{mode} x {mode}")
 }
 
+/// The name of a readout mode: the modes Ferrosky names itself are translated.
+pub(crate) fn readout_name(mode: &str, language: Language) -> &str {
+    match mode {
+        "Low conversion gain" => language.t("capture-low-conversion"),
+        "High conversion gain" => language.t("capture-high-conversion"),
+        "Ultra mode" => language.t("capture-ultra"),
+        "Low conversion gain + Ultra mode" => language.t("capture-low-conversion-ultra"),
+        "High conversion gain + Ultra mode" => language.t("capture-high-conversion-ultra"),
+        _ => mode,
+    }
+}
+
 /// Present driver-supplied modes without assuming that all cameras have gain switches.
 /// A paired Ultra bank uses the same indices as its normal bank, offset by its size.
 pub(crate) fn readout_selector(

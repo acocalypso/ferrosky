@@ -283,6 +283,7 @@ pub enum MeridianMode {
     #[default]
     Flip,
     /// Keep only transit plus or minus the window.
+    #[schema(rename_all = "camelCase")]
     Avoid {
         /// Window half width in minutes, 1 to 360.
         window_minutes: u32,
@@ -297,6 +298,7 @@ pub enum ExposureOrder {
     #[default]
     Batch,
     /// Each goal `framesPerSwitch` times in turn; 0 repeats the first goal until done.
+    #[schema(rename_all = "camelCase")]
     Cycle {
         /// Frames per switch, 0 to 100.
         frames_per_switch: u32,

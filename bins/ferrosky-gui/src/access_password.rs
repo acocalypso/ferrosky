@@ -38,15 +38,9 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-/// Set or replace the access password of the daemon. `Client::set_access_password` sends it in the
-/// query of the URL, which the daemon refuses and a proxy could log, so the body is sent here.
+/// Set or replace the access password of the daemon.
 pub(crate) async fn set(client: &Client, password: Secret) -> Result<(), ClientError> {
-    let body = serde_json::json!({ "password": password.into_text() });
-    let body = Some(("application/json", body.to_string().into()));
-    client
-        .raw(reqwest::Method::PUT, "/system/access/password", &[], body)
-        .await?;
-    Ok(())
+    client.set_access_password(&password.into_text()).await
 }
 
 /// One password input. egui would keep the typed text for undo, also after the form is gone.

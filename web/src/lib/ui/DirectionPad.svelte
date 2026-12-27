@@ -48,17 +48,18 @@
     (direction) => (active = direction),
   );
 
+  // North up and East left, as on a sky chart and in the desktop app.
   const pads: ReadonlyArray<{ direction: Direction; icon: IconName }> = [
     { direction: "north", icon: "chevron-up" },
-    { direction: "west", icon: "chevron-left" },
-    { direction: "east", icon: "chevron-right" },
+    { direction: "east", icon: "chevron-left" },
+    { direction: "west", icon: "chevron-right" },
     { direction: "south", icon: "chevron-down" },
   ];
   const arrows: Record<string, Direction> = {
     ArrowUp: "north",
     ArrowDown: "south",
-    ArrowLeft: "west",
-    ArrowRight: "east",
+    ArrowLeft: "east",
+    ArrowRight: "west",
   };
 
   $effect(() => {
@@ -166,7 +167,7 @@
     grid-template-rows: repeat(3, var(--dpad-cell));
     grid-template-areas:
       ". north ."
-      "west center east"
+      "east center west"
       ". south .";
     gap: var(--space-2);
     touch-action: none;
