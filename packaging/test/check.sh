@@ -55,7 +55,14 @@ if [ $kind = deb ]; then
   cat /etc/ferrosky/setup.toml
 else
   t "install" put $new
-  (for a in j j n j j; do sleep 3; echo $a; done) | LANG=de_DE.UTF-8 script -qec "ferrosky setup" /dev/null 2>&1 | grep -v '47m' | head -40
+  # First web setup asks for the password twice before the MCP question.
+  # Keep the one-use answer inside this disposable container and out of logs.
+  password=$(cat /proc/sys/kernel/random/uuid)
+  (for a in j j "$password" "$password" n j j; do sleep 3; echo "$a"; done) |
+    LANG=de_DE.UTF-8 script -qec "ferrosky setup" /dev/null 2>&1 |
+    grep -vF "$password" | grep -v '47m' | head -40
+  unset password
+  LANG=C ferrosky setup --status | grep -q '^Access password: set' && ok "password set" || no "password missing"
   [ "$(web)" = 200 ] && ok "web on after the questions" || no "web on after the questions: $(web)"
 fi
 ferrosky setup --status
