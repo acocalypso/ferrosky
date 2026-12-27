@@ -44,6 +44,22 @@ impl Plan {
         let config = config::load(Some(&config_file)).map_err(|error| error.to_string())?;
         let paths = Roots::resolve(data_dir.as_deref(), &config.paths, false).paths(&instance);
         let candidates = desktop::local_addresses(&instance, data_dir.as_deref())?;
+        // A temporary test rig must never attach to a user's live workstation.
+        // The service discovery test supplies its own explicit loopback port.
+        #[cfg(test)]
+        let candidates = if data_dir.is_some() {
+            candidates
+                .into_iter()
+                .filter(|address| {
+                    config
+                        .api
+                        .explicit_port()
+                        .is_some_and(|port| address == &format!("http://127.0.0.1:{port}"))
+                })
+                .collect()
+        } else {
+            candidates
+        };
         Ok(Self {
             instance,
             runtime: paths.runtime,

@@ -159,6 +159,15 @@ fn every_operation_is_classified_and_the_class_is_true() {
 }
 
 #[test]
+fn password_operations_are_never_callable_through_the_generic_tool() {
+    let catalogue = Catalogue::from_openapi(&document());
+    for id in ["loginWithPassword", "setAccessPassword", "setUpAccess"] {
+        assert!(catalogue.operation(id).is_none(), "{id}");
+    }
+    assert!(catalogue.operation("getAccessStatus").is_some());
+}
+
+#[test]
 fn the_livestack_and_observatory_routes_are_classified() {
     let doc = document();
     let paths = all_operations(&doc);

@@ -10,11 +10,13 @@ under a new version heading.
 
 ## [Unreleased]
 
-## [0.2.33] - 2026-12-26
+## [0.2.34] - 2026-12-27
 
 Pre-release for testers.
 
 ### Security
+
+- MCP excludes password setup, login and replacement from the generic API tool. Access status remains available.
 
 - **Web pages can no longer use a daemon that trusts its own computer.** Requests from the same computer need no token by
   default. So far this also held for any web page opened in a browser there: it could read events, move the mount
@@ -574,5 +576,5 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.33...HEAD
-[0.2.33]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.33
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.34...HEAD
+[0.2.34]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.34

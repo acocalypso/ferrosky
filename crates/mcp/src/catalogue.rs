@@ -30,8 +30,11 @@ const PARAM_PREFIX: &str = "#/components/parameters/";
 const METHODS: [&str; 5] = ["get", "put", "post", "delete", "patch"];
 /// Operations that are never tools, with the reason (the coverage table's waiver text): the
 /// WebSocket upgrade, the plugin administration (supply chain: an admin installs plugins, not an
-/// agent) and the proxy to plugin-defined routes.
-pub const EXCLUDED_OPERATIONS: [(&str, &str); 15] = [
+/// agent), password handling and the proxy to plugin-defined routes.
+pub const EXCLUDED_OPERATIONS: [(&str, &str); 18] = [
+    ("loginWithPassword", ACCESS_PASSWORD),
+    ("setAccessPassword", ACCESS_PASSWORD),
+    ("setUpAccess", ACCESS_PASSWORD),
     (
         "eventStream",
         "WebSocket upgrade; MCP has resources and notifications instead",
@@ -51,6 +54,7 @@ pub const EXCLUDED_OPERATIONS: [(&str, &str); 15] = [
     ("set_mcp_server", MCP_SWITCH),
     ("install_update", UPDATE),
 ];
+const ACCESS_PASSWORD: &str = "the access password is for people; an AI program must not handle it";
 const UPDATE: &str =
     "replaces the program and restarts it: a person confirms an update; use REST or the app";
 const MCP_SWITCH: &str =
