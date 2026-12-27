@@ -68,12 +68,10 @@ impl OasisProvider {
         if !sdk_dir.is_absolute() {
             return Err(DeviceError::invalid("Oasis SDK directory must be absolute"));
         }
-        let wheel = sdk_dir.join(WHEEL_LIBRARY);
-        let mut focuser = sdk_dir;
-        focuser.push(FOCUSER_LIBRARY);
+        let wheels = sdk_dir.clone();
         Self::with_loaders(
-            Box::new(move || load_focuser(&focuser)),
-            Box::new(move || load_wheel(&wheel)),
+            Box::new(move || load_focuser(&library(&sdk_dir, FOCUSER_LIBRARY))),
+            Box::new(move || load_wheel(&library(&wheels, WHEEL_LIBRARY))),
             Timing::default(),
         )
     }
@@ -94,6 +92,10 @@ impl OasisProvider {
             tokens: AtomicU64::new(0),
         })
     }
+}
+
+fn library(directory: &Path, file: &str) -> PathBuf {
+    ferrosky_core::library::installed(directory, file).unwrap_or_else(|| directory.join(file))
 }
 
 fn load_focuser(path: &Path) -> DeviceResult<Box<dyn FocuserApi>> {

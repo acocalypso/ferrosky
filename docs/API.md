@@ -290,7 +290,7 @@ Reason ids (arguments in braces):
 | Notifications | `notification-channel-invalid`, `notification-channel-not-found` {id}, `notification-channel-limit`, `notification-delivery-failed` {channel, detail}, `notification-report-not-found` {id}, `notification-report-no-session` |
 | Plugins | `plugin-unknown`, `plugin-already-installed`, `plugin-incompatible`, `plugin-signature-invalid`, `plugin-hash-mismatch`, `plugin-in-use`, `plugin-busy`, `plugin-unavailable`, `plugin-permission-denied`, `plugin-invalid`, `plugin-no-previous-version` (all {plugin}), `plugin-catalog-unavailable`, `plugin-catalog-invalid`, `plugin-download-failed`, `plugin-stream-failed` |
 | INDI jobs | `indi-operation-cancelled`, `indi-operation-running` (a failed INDI server job keeps the reason of the job) |
-| INDI setup | `indi-server-not-configured`, `indi-restart-to-apply`, `indi-managed-unsupported`, `indi-driver-not-installed` {driver}, `indi-server-not-started`, `indi-host-timeout`, `indi-host-unresolved` {host}, `indi-host-no-address` {host} |
+| INDI setup | `indi-server-not-configured`, `indi-restart-to-apply`, `indi-managed-unsupported`, `indi-server-missing`, `indi-port-in-use` {port}, `indi-device-unreachable` {device}, `indi-driver-not-installed` {driver}, `indi-server-not-started`, `indi-host-timeout`, `indi-host-unresolved` {host}, `indi-host-no-address` {host} |
 
 ## 6. Jobs
 
@@ -447,7 +447,7 @@ Every capture produces an image resource. Saved and unsaved captures both get on
 | `GET /images?type=&target=&filter=&savedOnly=&cursor=&limit=` | list of `ImageSummary` |
 | `GET /images/{id}` | `Image` (metadata, statistics, star metrics when computed, file info) |
 | `GET /images/{id}/file` | the stored FITS (`application/fits`) or TIFF (`image/tiff`), with `Content-Disposition` and byte ranges. Unsaved images are streamed as FITS. |
-| `GET /images/{id}/preview?width=1280&format=jpeg&quality=85&stretch=auto&targetMedian=0.2&shadowClipMad=-2.8&linked=true&debayer=auto` | `image/jpeg` or `image/png`. `width` is clamped to [64, native], aspect kept; `stretch=auto\|none`; `debayer=auto\|none\|<pattern>`. Responses are cacheable (`ETag` = hash of id + params) |
+| `GET /images/{id}/preview?width=1280&format=jpeg&quality=85&stretch=auto&targetMedian=0.2&shadowClipMad=-2.8&linked=false&debayer=auto` | `image/jpeg` or `image/png`. `width` is clamped to [64, native], aspect kept; `stretch=auto\|none`; stretch values that are left out come from the `preview` settings of the profile; `debayer=auto\|none\|<pattern>`. Responses are cacheable (`ETag` = hash of id + params) |
 | `GET /images/{id}/thumbnail` | `image/jpeg`, 256 px wide, cached |
 | `GET /images/{id}/pixels` | `application/vnd.ferrosky.pixels`: headers `X-Width`, `X-Height`, `X-Bit-Depth`, `X-Sensor-Type`, `X-Bayer-Offset` (two comma-separated integers in `x,y` order, e.g. `0,1`); body is raw little-endian u16 rows. For GPU stretching in rich clients |
 | `GET /images/{id}/stats` | `ImageStatistics` incl. histogram (`?bins=256`, default 256, max 65536) |
@@ -649,7 +649,7 @@ An exposure that fails to solve (or times out) is repeated and uses up an attemp
 | `target` | Required. J2000 `Coordinates` (`raDeg` in [0, 360), `decDeg` in [-90, 90]) |
 | `capture` | Required. Exposure settings for each iteration |
 | `toleranceArcsec` | 30; [1, 3600] |
-| `maxAttempts` | 5; [1, 10] exposures before giving up |
+| `maxAttempts` | [1, 10] exposures before giving up; left out, 5 and up to 10 while every correction leaves at most three quarters of the error |
 | `sync` | `true`. Sync the mount to each solution, then slew to the target again. When `false`, or when the mount cannot or does not accept the sync, the slew target is offset by the measured error instead |
 | `positionAngleDeg` | Required for center-and-rotate, [0, 360); rejected by center. East of north, increasing FITS Y |
 | `rotationToleranceDeg` | 1; [0.01, 45]. Center-and-rotate only |
@@ -1064,9 +1064,9 @@ broker.
 | `PUT /devices/alpaca/hosts` | `admin` | Store explicit Alpaca servers for the specified active profile |
 | `POST /profiles/active/equipment/connect` | `control` | Connect saved slots in dependency order and report a job |
 | `POST /profiles/active/equipment/disconnect` | `control` | Disconnect the rig in reverse dependency order and report a job |
-| `GET /indi/drivers` | `read` | Local driver catalogue with family, manufacturer, version and executable availability |
-| `GET /indi/server` | `read` | Configured endpoint, active session and managed server support |
-| `PUT /indi/server` | `admin` | Save the endpoint and driver selection in the active profile |
+| `GET /indi/drivers` | `read` | Installed and described drivers, those of other makers too: family, manufacturer, version, all `models`, whether the program is installed, and `suggestedFor` with the attached USB devices that need it |
+| `GET /indi/server` | `read` | Configured endpoint, active session and managed server support; `setup` says whether `indiserver` is installed, how to install it, whether another server answers on port 7624, which running drivers found no device (`silentDrivers`) and which settings fit |
+| `PUT /indi/server` | `admin` | Save the endpoint, the drivers and optional serial `ports` per driver in the active profile |
 | `POST /indi/server/start` | `control` | Open the saved endpoint |
 | `POST /indi/server/stop` | `control` | Disconnect INDI slots and close the session |
 | `POST /indi/server/restart` | `control` | Close the current session and apply the saved settings |

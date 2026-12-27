@@ -19,7 +19,9 @@ The dew heater can operate independently of cooling. Switching it on retains an 
 positive setting or starts at level one. The public camera switch does not expose a level
 selector or an independent fan speed.
 
-Ferrosky loads the SDK libraries configured in `ferroskyd.toml`. Install the vendor's
+Ferrosky finds the vendor libraries that are installed in the search directories below, also as a service. Set a key
+in `[sdk]` only for a library elsewhere or to prefer another one. With `isolate = false` or
+simulated devices only the configured libraries are used. Install the vendor's
 library for the daemon's operating system and architecture. Vendor SDK libraries are
 installed separately from Ferrosky. [ZWO SDKs](https://www.zwoastro.com/software/product-sdk/), [QHYCCD drivers](https://www.qhyccd.com/download/), [Player One SDKs](https://www.player-one-astronomy.com/service/software/)
 
@@ -42,7 +44,9 @@ installed separately from Ferrosky. [ZWO SDKs](https://www.zwoastro.com/software
 
 Use an absolute path or a name relative to a trusted SDK directory. Relative paths
 are searched in `FERROSKY_SDK_PATH`, the `sdk/<os>-<arch>` directory beside
-`ferroskyd`, then the platform library directories. ToupTek family names are
+`ferroskyd`, then the platform library directories: on Linux `lib`, `lib64` and the architecture's own directory below
+`/usr/local` and `/usr`, and the directories in `/etc/ld.so.conf`. A name with a version such as `libASICamera2.so.1` counts
+too. Restart Ferrosky after installing a library. ToupTek family names are
 `touptek`, `altair`, `mallincam`, `ogma`, `omegon`, `risingcam`, and `svbony`.
 Use only one entry for a given family.
 

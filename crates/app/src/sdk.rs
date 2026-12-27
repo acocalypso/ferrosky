@@ -11,6 +11,7 @@ use std::sync::Arc;
 use anyhow::{Context, bail};
 use ferrosky_core::error::DeviceResult;
 use ferrosky_core::kind::DeviceKind;
+use ferrosky_core::library::installed;
 use ferrosky_equipment::{DeviceManager, DeviceProvider};
 use ferrosky_sdk_host::{IsolatedProvider, Isolation, VendorLibrary};
 use ferrosky_sdk_touptek::{ToupTekFamily, ToupTekProvider};
@@ -62,8 +63,8 @@ pub struct ToupTekConfig {
 }
 
 impl SdkConfig {
-    /// Fill missing camera drivers from the desktop user's trusted SDK locations.
-    pub fn detect_desktop_cameras(&mut self) {
+    /// Fill missing drivers from the SDK locations that only an administrator can change.
+    pub fn detect_installed(&mut self) {
         let roots = library_roots();
         #[cfg(all(windows, target_arch = "x86_64"))]
         let roots = {
@@ -76,10 +77,10 @@ impl SdkConfig {
             }
             roots
         };
-        self.add_cameras(&roots, env::consts::DLL_SUFFIX);
+        self.add_installed(&roots, env::consts::DLL_SUFFIX);
     }
 
-    fn add_cameras(&mut self, roots: &[PathBuf], suffix: &str) {
+    fn add_installed(&mut self, roots: &[PathBuf], suffix: &str) {
         let windows = suffix == ".dll";
         let find = |folder: &str, names: &[&str]| {
             roots.iter().find_map(|root| {
@@ -90,9 +91,7 @@ impl SdkConfig {
                         "lib"
                     };
                     let file = format!("{prefix}{name}{suffix}");
-                    [root.join(&file), root.join(folder).join(&file)]
-                        .into_iter()
-                        .find(|path| path.is_file())
+                    installed(root, &file).or_else(|| installed(&root.join(folder), &file))
                 })
             })
         };
@@ -100,6 +99,7 @@ impl SdkConfig {
             (&mut self.asi, "ASI", "ASICamera2"),
             (&mut self.qhy, "QHYCCD", "qhyccd"),
             (&mut self.player_one, "PlayerOne", "PlayerOneCamera"),
+            (&mut self.player_one_wheel, "PlayerOne", "PlayerOnePW"),
             (&mut self.svbony, "SVBony", "SVBCameraSDK"),
             (
                 &mut self.atik,
@@ -110,9 +110,35 @@ impl SdkConfig {
                     "atikcameras"
                 },
             ),
+            (&mut self.mgen3, "MGEN", "MG3lib"),
         ] {
             if slot.is_none() {
                 *slot = find(folder, &[name]);
+            }
+        }
+        // These two are directories: focuser and filter wheel each have a library of their own.
+        for (slot, folder, names) in [
+            (
+                &mut self.zwo,
+                "ASI",
+                if windows {
+                    ["EAF_focuser", "EFW_filter"]
+                } else {
+                    ["EAFFocuser", "EFWFilter"]
+                },
+            ),
+            (
+                &mut self.oasis,
+                "Oasis",
+                if windows {
+                    ["OasisFocuser", "OasisFilterWheel"]
+                } else {
+                    ["oasisfocuser", "oasisfilterwheel"]
+                },
+            ),
+        ] {
+            if slot.is_none() {
+                *slot = find(folder, &names).and_then(|path| path.parent().map(Path::to_owned));
             }
         }
         if self.fli.is_none() {
@@ -371,11 +397,39 @@ pub(crate) fn library_roots() -> Vec<PathBuf> {
         )));
     }
     #[cfg(target_os = "linux")]
-    roots.extend([
-        PathBuf::from("/usr/local/lib"),
-        PathBuf::from(format!("/usr/lib/{}-linux-gnu", env::consts::ARCH)),
-        PathBuf::from("/usr/lib"),
-    ]);
+    {
+        let triplet = match env::consts::ARCH {
+            "x86" => "i386-linux-gnu".to_owned(),
+            "arm" => "arm-linux-gnueabihf".to_owned(),
+            arch => format!("{arch}-linux-gnu"),
+        };
+        for prefix in ["/usr/local", "/usr"] {
+            roots.extend(
+                [
+                    format!("lib/{triplet}"),
+                    "lib64".to_owned(),
+                    "lib".to_owned(),
+                ]
+                .map(|directory| Path::new(prefix).join(directory)),
+            );
+        }
+        // Where the administrator told the system's own loader to look, for example below /opt.
+        let mut files = vec![PathBuf::from("/etc/ld.so.conf")];
+        files.extend(
+            std::fs::read_dir("/etc/ld.so.conf.d")
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| Some(entry.ok()?.path())),
+        );
+        for file in files {
+            for directory in loader_directories(&std::fs::read_to_string(file).unwrap_or_default())
+            {
+                if !roots.contains(&directory) {
+                    roots.push(directory);
+                }
+            }
+        }
+    }
     #[cfg(target_os = "macos")]
     roots.extend([
         PathBuf::from("/opt/homebrew/lib"),
@@ -391,6 +445,16 @@ pub(crate) fn library_roots() -> Vec<PathBuf> {
     roots
 }
 
+/// The directories that a file of `ld.so.conf` lists.
+#[cfg(any(target_os = "linux", test))]
+fn loader_directories(text: &str) -> Vec<PathBuf> {
+    text.lines()
+        .map(|line| line.split('#').next().unwrap_or_default().trim())
+        .filter(|line| line.starts_with('/'))
+        .map(PathBuf::from)
+        .collect()
+}
+
 pub(crate) fn resolve_path(path: &Path, roots: &[PathBuf]) -> anyhow::Result<PathBuf> {
     if path.is_absolute() {
         return Ok(path.to_path_buf());
@@ -402,11 +466,13 @@ pub(crate) fn resolve_path(path: &Path, roots: &[PathBuf]) -> anyhow::Result<Pat
     {
         bail!("SDK path must be absolute or relative to an SDK search directory");
     }
-    if let Some(found) = roots
-        .iter()
-        .map(|root| root.join(path))
-        .find(|path| path.exists())
-    {
+    if let Some(found) = roots.iter().find_map(|root| {
+        let found = root.join(path);
+        if found.exists() {
+            return Some(found);
+        }
+        installed(found.parent()?, path.file_name()?.to_str()?)
+    }) {
         return Ok(found);
     }
     // Keep a missing configured library unavailable rather than preventing daemon startup.
@@ -425,14 +491,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let roots = [dir.path().to_owned()];
         let mut found = SdkConfig::default();
-        found.add_cameras(&roots, ".dll");
+        found.add_installed(&roots, ".dll");
         assert_eq!(found, SdkConfig::default());
         std::fs::create_dir(dir.path().join("Omegon")).unwrap();
         for path in ["Omegon/omegonprocam.dll", "omegonprocam.dll", "toupcam.dll"] {
             std::fs::write(dir.path().join(path), []).unwrap();
         }
-        found.add_cameras(&roots, ".dll");
-        found.add_cameras(&roots, ".dll");
+        found.add_installed(&roots, ".dll");
+        found.add_installed(&roots, ".dll");
         assert_eq!(found.touptek.len(), 2);
         assert_eq!(found.touptek[0].family, ToupTekFamily::Omegon);
         assert_eq!(
@@ -453,6 +519,7 @@ mod tests {
             "SVBCameraSDK",
             "AtikCameras",
             "libfli64",
+            "MG3lib",
             "cxusb",
             "EDSDK",
             "SBIGUDrv",
@@ -474,20 +541,39 @@ mod tests {
             }],
             ..SdkConfig::default()
         };
-        config.add_cameras(&roots, ".dll");
+        config.add_installed(&roots, ".dll");
         assert_eq!(config.asi.as_deref(), Some(Path::new("preferred")));
         assert!(config.qhy.is_some() && config.player_one.is_some() && config.svbony.is_some());
         assert!(config.atik.is_some() && config.fli.is_some() && config.sbig.is_some());
-        assert!(config.canon.is_some());
+        assert!(config.canon.is_some() && config.mgen3.is_some());
         assert_eq!(config.moravian.as_deref(), Some(dir.path()));
         assert_eq!(config.touptek.len(), 7);
         assert_eq!(config.touptek[0].library, Path::new("manual"));
         for suffix in [".so", ".dylib"] {
             let mut unix = SdkConfig::default();
             std::fs::write(dir.path().join(format!("libASICamera2{suffix}")), []).unwrap();
-            unix.add_cameras(&roots, suffix);
+            unix.add_installed(&roots, suffix);
+            assert_eq!(unix.zwo, None);
+            for file in ["libEAFFocuser", "libPlayerOnePW", "liboasisfilterwheel"] {
+                std::fs::write(dir.path().join(format!("{file}{suffix}")), []).unwrap();
+            }
+            unix.add_installed(&roots, suffix);
+            assert_eq!(unix.zwo.as_deref(), Some(dir.path()));
+            assert_eq!(unix.oasis.as_deref(), Some(dir.path()));
+            assert!(unix.player_one_wheel.is_some());
+            if suffix == ".so" {
+                std::fs::write(dir.path().join("libqhyccd.so.25"), []).unwrap();
+                unix.add_installed(&roots, suffix);
+                assert_eq!(unix.qhy, Some(dir.path().join("libqhyccd.so.25")));
+            }
             assert!(unix.asi.is_some() && unix.canon.is_none() && unix.touptek.is_empty());
         }
+    }
+
+    #[test]
+    fn the_loader_configuration_names_further_directories() {
+        let text = "# vendor\ninclude /etc/ld.so.conf.d/*.conf\n/opt/vendor/lib # cameras\n\n";
+        assert_eq!(loader_directories(text), [Path::new("/opt/vendor/lib")]);
     }
 
     #[test]

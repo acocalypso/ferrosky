@@ -142,8 +142,33 @@ mod platform {
 
     use super::{CStr, NonNull, Path, c_void, io};
 
+    /// System libraries that some vendor libraries use without naming them: ZWO's for the EAF and
+    /// EFW need libudev, Astroasis' for the Oasis devices the C++ runtime and hidapi.
+    #[cfg(target_os = "linux")]
+    const UNNAMED: [&CStr; 5] = [
+        c"libstdc++.so.6",
+        c"libudev.so.1",
+        c"libusb-1.0.so.0",
+        c"libhidapi-hidraw.so.0",
+        c"libhidapi-libusb.so.0",
+    ];
+
     pub(super) fn open(path: &Path) -> io::Result<NonNull<c_void>> {
         let path = CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other)?;
+        let opened = open_named(&path);
+        #[cfg(target_os = "linux")]
+        if opened.is_err() {
+            for library in UNNAMED {
+                // SAFETY: a valid C string that only the system's own loader resolves. The
+                // libraries stay loaded for the rest of the process, as their users expect.
+                unsafe { libc::dlopen(library.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL) };
+            }
+            return open_named(&path);
+        }
+        opened
+    }
+
+    fn open_named(path: &CStr) -> io::Result<NonNull<c_void>> {
         // SAFETY: path is a valid C string for the duration of the call. RTLD_LOCAL keeps
         // the vendor symbols from being used to resolve another library's symbols.
         let handle = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };

@@ -256,7 +256,7 @@
   "preview": {
     "debayer": true,
     "stretch": {
-      "linked": true,
+      "linked": false,
       "shadowClipMad": -2.8,
       "targetMedian": 0.2
     }

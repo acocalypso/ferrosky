@@ -51,7 +51,8 @@ pub struct CenterRequest {
     pub position_angle_deg: Option<f64>,
     /// Position-angle tolerance in degrees for center-and-rotate, default 1.
     pub rotation_tolerance_deg: Option<f64>,
-    /// Exposures to solve before giving up, 1 to 10, default 5.
+    /// Exposures to solve before giving up, 1 to 10. Default 5, and up to 10 while every correction
+    /// still brings the target clearly closer.
     pub max_attempts: Option<u8>,
     /// Sync the mount to each solution before re-slewing, default true. When false, or when
     /// the mount rejects the sync, the next slew target is offset by the measured error.

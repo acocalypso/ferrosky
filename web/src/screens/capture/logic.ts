@@ -144,14 +144,14 @@ export interface Stretch {
   /** `null`: the daemon's default. */
   targetMedian: number | null;
   shadowClipMad: number | null;
-  linked: boolean;
+  linked: boolean | null;
 }
 
 export const STRETCH: Stretch = {
   mode: "auto",
   targetMedian: null,
   shadowClipMad: null,
-  linked: true,
+  linked: null,
 };
 
 export function stretchQuery(width: number, stretch: Stretch): string {
@@ -159,7 +159,7 @@ export function stretchQuery(width: number, stretch: Stretch): string {
   if (stretch.mode === "auto") {
     if (stretch.targetMedian !== null) query.set("targetMedian", String(stretch.targetMedian));
     if (stretch.shadowClipMad !== null) query.set("shadowClipMad", String(stretch.shadowClipMad));
-    if (!stretch.linked) query.set("linked", "false");
+    if (stretch.linked !== null) query.set("linked", String(stretch.linked));
   }
   return query.toString();
 }

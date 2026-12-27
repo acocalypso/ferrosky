@@ -323,6 +323,7 @@ fn daemon_reason_ids() -> BTreeSet<String> {
         "core",
         "autofocus",
         "dev-gphoto",
+        "indi",
         "polar",
         "polar-adjust",
         "sequencer",

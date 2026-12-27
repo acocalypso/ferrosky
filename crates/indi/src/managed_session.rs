@@ -98,10 +98,11 @@ mod linux {
     use tokio::net::{TcpSocket, TcpStream};
     use tokio::time::{sleep, timeout};
 
-    use crate::managed::{ManagedServer, ManagedServerError};
+    use crate::discovery::device_for_driver;
+    use crate::managed::{DriverAction, ManagedServer, ManagedServerError};
     use crate::property::{MemberValue, PropertyKey, PropertyStore};
     use crate::recovery::{Generation, OperationError, RecoveryEvent};
-    use crate::session::{ControlSession, PendingWrite};
+    use crate::session::{ControlSession, DriverDiscoveryError, PendingWrite};
     use crate::transport::ReceiveError;
 
     use super::{
@@ -123,7 +124,7 @@ mod linux {
     ///
     /// Drive recovery with [`Self::next_event`]. The property store becomes unavailable as soon
     /// as the process or control connection is lost. A new generation is published only after
-    /// the requested drivers reappear. Equipment must be explicitly reconnected by its caller.
+    /// the requested drivers had time to reappear. Equipment must be explicitly reconnected by its caller.
     pub struct ManagedSession {
         plan: Arc<Plan>,
         active: Option<Active>,
@@ -133,9 +134,10 @@ mod linux {
     }
 
     impl ManagedSession {
-        /// Starts a private Linux server and waits for the requested drivers to advertise themselves.
+        /// Starts a private Linux server and gives the requested drivers time to advertise themselves.
         ///
-        /// The timeout applies to opening the socket and separately to discovery of each driver.
+        /// The timeout applies to opening the socket and separately to the discovery of all drivers.
+        /// A driver without an attached device advertises nothing; the session starts without it.
         pub async fn start(
             config: ServerConfig,
             drivers: Vec<String>,
@@ -299,9 +301,25 @@ mod linux {
             .await
             .map_err(|_| ConnectError::Timeout)??;
         for driver in &plan.drivers {
-            server
-                .load_driver(&mut control, driver, plan.timeout)
-                .await?;
+            if device_for_driver(control.properties(), driver).is_none() {
+                server
+                    .send(DriverAction::Start, driver, plan.timeout)
+                    .await?;
+            }
+        }
+        // Most camera drivers advertise nothing while their camera is not attached. Such a
+        // driver must not take the others down.
+        let deadline = Instant::now() + plan.timeout;
+        for driver in &plan.drivers {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match server.load_driver(&mut control, driver, left).await {
+                Err(ManagedServerError::Discovery(DriverDiscoveryError::Timeout)) => {
+                    tracing::warn!(driver, "the INDI driver found no device");
+                }
+                result => {
+                    result?;
+                }
+            }
         }
         if let Some(status) = server.try_wait()? {
             return Err(ManagedServerError::Exited(status).into());

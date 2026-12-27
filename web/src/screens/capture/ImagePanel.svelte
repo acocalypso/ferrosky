@@ -374,7 +374,7 @@
         onchange={(v) => (stretch = { ...stretch, shadowClipMad: v })}
       />
       {#if colour}
-        <Switch label={t("capture.stretch.linked")} bind:checked={() => stretch.linked, (v) => (stretch = { ...stretch, linked: v })} />
+        <Switch label={t("capture.stretch.linked")} bind:checked={() => stretch.linked ?? false, (v) => (stretch = { ...stretch, linked: v })} />
       {/if}
       <Button variant="ghost" onclick={() => (stretch = { ...STRETCH })}>{t("capture.stretch.reset")}</Button>
     {:else}

@@ -10,6 +10,7 @@ pub mod error;
 pub mod frame;
 pub mod fsx;
 pub mod kind;
+pub mod library;
 pub mod meta;
 pub mod units;
 

@@ -9,6 +9,7 @@
   import { Button, ErrorState, ProgressBar, Skeleton, confirm } from "$ui";
   import PluginPanels from "../plugins/PluginPanels.svelte";
   import CameraCard from "./CameraCard.svelte";
+  import DriverSetup from "./DriverSetup.svelte";
   import DomeCard from "./DomeCard.svelte";
   import FilterWheelCard from "./FilterWheelCard.svelte";
   import FlatCard from "./FlatCard.svelte";
@@ -238,6 +239,8 @@
       </Button>
     </div>
   {/if}
+
+  <DriverSetup />
 
   <div class="cards">
     {#each connected as slot (slot.kind)}

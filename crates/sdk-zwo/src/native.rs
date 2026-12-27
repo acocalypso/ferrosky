@@ -142,7 +142,10 @@ macro_rules! require {
 
 impl Sdk {
     pub(crate) fn load(directory: &Path, family: Family) -> DeviceResult<Self> {
-        let library = Library::load(&directory.join(family.filename()?))?;
+        let file = family.filename()?;
+        let path = ferrosky_core::library::installed(directory, file)
+            .unwrap_or_else(|| directory.join(file));
+        let library = Library::load(&path)?;
         let common = match family {
             Family::Eaf => CommonFns {
                 count: require!(library, c"EAFGetNum", Count),

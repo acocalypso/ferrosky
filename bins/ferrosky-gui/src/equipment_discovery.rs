@@ -6,16 +6,24 @@
 use eframe::egui;
 use ferrosky_client::Client;
 use ferrosky_proto::usb::{UsbDeviceDto, UsbDriverBackend};
-use ferrosky_proto::{IndiDriverDto, IndiServerConfigDto, IndiServerDto, IndiServerMode};
+use ferrosky_proto::{IndiServerConfigDto, IndiServerDto};
 
 use crate::alpaca_hosts;
 use crate::i18n::tr;
+use crate::theme::components::{Severity, status_text};
 use crate::ui_preferences::Language;
+
+mod indi;
+#[cfg(test)]
+mod visual;
+
+use indi::{IndiPanel, Loaded};
 
 #[derive(Default)]
 pub(super) struct Panel {
     usb: Option<Vec<UsbDeviceDto>>,
     usb_dirty: bool,
+    usb_loading: bool,
     usb_error: Option<String>,
     indi: IndiPanel,
     alpaca: alpaca_hosts::Panel,
@@ -23,28 +31,19 @@ pub(super) struct Panel {
     profile_generation: u64,
 }
 
-#[derive(Default)]
-struct IndiPanel {
-    status: Option<IndiServerDto>,
-    draft: Option<IndiServerConfigDto>,
-    drivers: Vec<IndiDriverDto>,
-    error: Option<String>,
-}
-
 enum Command {
     Usb,
     Indi,
-    SaveIndi(IndiServerConfigDto),
-    StartIndi,
+    /// Save the settings and start INDI with them.
+    ApplyIndi(IndiServerConfigDto),
     StopIndi,
-    RestartIndi,
     Alpaca(alpaca_hosts::Request),
 }
 
 enum Response {
     Usb(Result<Vec<UsbDeviceDto>, String>),
-    Indi(Result<(IndiServerDto, Vec<IndiDriverDto>), String>),
-    ConfigureIndi(Result<IndiServerDto, String>, bool),
+    Indi(Result<Box<Loaded>, String>),
+    ConfigureIndi(Result<Box<IndiServerDto>, String>, bool),
     Alpaca(alpaca_hosts::Update),
 }
 
@@ -79,36 +78,36 @@ impl Command {
                     .map_err(|e| crate::i18n::client_error_text(&e)),
             ),
             Self::Indi => {
-                let result = tokio::try_join!(client.indi_server(), client.indi_drivers())
-                    .map(|(state, page)| (state, page.items))
+                // Without the list of ports the drivers still search by themselves.
+                let ports = async { Ok(client.serial_ports().await.unwrap_or_default()) };
+                let result = tokio::try_join!(client.indi_server(), client.indi_drivers(), ports)
+                    .map(|(status, drivers, ports)| {
+                        Box::new(Loaded {
+                            status,
+                            drivers: drivers.items,
+                            ports: ports.items.unwrap_or_default(),
+                        })
+                    })
                     .map_err(|e| crate::i18n::client_error_text(&e));
                 Response::Indi(result)
             }
-            Self::SaveIndi(config) => Response::ConfigureIndi(
-                client
-                    .configure_indi_server(&config)
-                    .await
-                    .map_err(|e| crate::i18n::client_error_text(&e)),
-                false,
-            ),
-            Self::StartIndi => Response::ConfigureIndi(
-                client
-                    .start_indi_server()
-                    .await
-                    .map_err(|e| crate::i18n::client_error_text(&e)),
-                true,
-            ),
+            Self::ApplyIndi(config) => {
+                let result = match client.configure_indi_server(&config).await {
+                    Ok(_) => client.restart_indi_server().await,
+                    Err(error) => Err(error),
+                };
+                Response::ConfigureIndi(
+                    result
+                        .map(Box::new)
+                        .map_err(|e| crate::i18n::client_error_text(&e)),
+                    true,
+                )
+            }
             Self::StopIndi => Response::ConfigureIndi(
                 client
                     .stop_indi_server()
                     .await
-                    .map_err(|e| crate::i18n::client_error_text(&e)),
-                true,
-            ),
-            Self::RestartIndi => Response::ConfigureIndi(
-                client
-                    .restart_indi_server()
-                    .await
+                    .map(Box::new)
                     .map_err(|e| crate::i18n::client_error_text(&e)),
                 true,
             ),
@@ -133,7 +132,11 @@ impl Panel {
     }
 
     pub(super) fn apply(&mut self, update: Update) -> bool {
-        self.pending = false;
+        if matches!(update.response, Response::Usb(_)) {
+            self.usb_loading = false;
+        } else {
+            self.pending = false;
+        }
         if update.profile_generation != self.profile_generation
             && !matches!(update.response, Response::Usb(_))
         {
@@ -145,16 +148,13 @@ impl Panel {
                 Err(error) => self.usb_error = Some(error),
             },
             Response::Indi(result) => match result {
-                Ok((status, drivers)) => {
-                    self.indi.drivers = drivers;
-                    self.indi.set_status(status);
-                }
+                Ok(loaded) => self.indi.load(*loaded),
                 Err(error) => self.indi.error = Some(error),
             },
             Response::ConfigureIndi(result, rescan) => match result {
                 Ok(status) => {
                     let running = status.running;
-                    self.indi.set_status(status);
+                    self.indi.set_status(*status);
                     return rescan && running;
                 }
                 Err(error) => self.indi.error = Some(error),
@@ -162,6 +162,38 @@ impl Panel {
             Response::Alpaca(update) => self.alpaca.apply(update),
         }
         false
+    }
+
+    /// The next read of the attached USB devices, when it is due.
+    pub(super) fn refresh_usb(&mut self) -> Option<Request> {
+        let due = self.usb_dirty || (self.usb.is_none() && self.usb_error.is_none());
+        if self.usb_loading || !due {
+            return None;
+        }
+        self.usb_dirty = false;
+        self.usb_loading = true;
+        self.usb_error = None;
+        Some(Request {
+            profile_generation: self.profile_generation,
+            command: Command::Usb,
+        })
+    }
+
+    /// Name the attached devices that no installed driver can use.
+    pub(super) fn notices(&self, ui: &mut egui::Ui, language: Language) {
+        for device in self.usb.iter().flatten() {
+            if !device.candidates.is_empty() && !device.candidates.iter().any(|c| c.installed) {
+                status_text(
+                    ui,
+                    Severity::Warning,
+                    tr!(
+                        language,
+                        "equipment-usb-notice",
+                        device = usb_name(device, language)
+                    ),
+                );
+            }
+        }
     }
 
     /// `alpaca_found` names the Alpaca devices found automatically in the last scan.
@@ -173,26 +205,19 @@ impl Panel {
         language: Language,
     ) -> Option<Request> {
         let enabled = enabled && !self.pending;
-        let usb = egui::CollapsingHeader::new(language.t("equipment-usb-hardware"))
-            .show(ui, |ui| self.usb_ui(ui, enabled, language))
-            .body_returned
-            .flatten();
-        let indi = egui::CollapsingHeader::new(language.t("equipment-indi-server"))
-            .show(ui, |ui| {
-                self.indi.show(ui, enabled && usb.is_none(), language)
-            })
+        egui::CollapsingHeader::new(language.t("equipment-setup-title"))
+            .default_open(true)
+            .show(ui, |ui| self.usb_ui(ui, enabled, language));
+        let indi = egui::CollapsingHeader::new(language.t("equipment-indi-title"))
+            .default_open(true)
+            .show(ui, |ui| self.indi.show(ui, enabled, language))
             .body_returned
             .flatten();
         let alpaca = self
             .alpaca
-            .show(
-                ui,
-                enabled && usb.is_none() && indi.is_none(),
-                alpaca_found,
-                language,
-            )
+            .show(ui, enabled && indi.is_none(), alpaca_found, language)
             .map(Command::Alpaca);
-        let request = usb.or(indi).or(alpaca);
+        let request = indi.or(alpaca);
         self.pending |= request.is_some();
         request.map(|command| Request {
             profile_generation: self.profile_generation,
@@ -200,257 +225,63 @@ impl Panel {
         })
     }
 
-    fn usb_ui(&mut self, ui: &mut egui::Ui, enabled: bool, language: Language) -> Option<Command> {
+    fn usb_ui(&mut self, ui: &mut egui::Ui, enabled: bool, language: Language) {
         if let Some(error) = &self.usb_error {
-            crate::theme::components::status_text(
-                ui,
-                crate::theme::components::Severity::Danger,
-                error.as_str(),
-            );
+            status_text(ui, Severity::Danger, error.as_str());
         }
-        let refresh = ui
-            .add_enabled(
-                enabled,
-                egui::Button::new(language.t("equipment-refresh-usb")),
-            )
+        ui.weak(language.t("equipment-setup-hint"));
+        let button = egui::Button::new(language.t("equipment-search-again"));
+        self.usb_dirty |= ui
+            .push_id("usb", |ui| ui.add_enabled(enabled, button))
+            .inner
             .clicked();
-        if enabled
-            && (refresh || self.usb_dirty || (self.usb.is_none() && self.usb_error.is_none()))
-        {
-            self.usb_dirty = false;
-            self.usb_error = None;
-            return Some(Command::Usb);
+        let Some(devices) = &self.usb else { return };
+        let mut known = devices
+            .iter()
+            .filter(|device| !device.candidates.is_empty())
+            .peekable();
+        if known.peek().is_none() {
+            ui.label(language.t("equipment-setup-usb-none"));
         }
-        if let Some(devices) = &self.usb {
-            if devices.is_empty() {
-                ui.label(language.t("equipment-no-usb-hardware"));
-            }
-            for device in devices {
-                ui.strong(
-                    device
-                        .product
-                        .as_deref()
-                        .or(device.manufacturer.as_deref())
-                        .unwrap_or(language.t("equipment-usb-device")),
-                );
-                ui.weak(format!(
-                    "{:04X}:{:04X}",
-                    device.vendor_id, device.product_id
-                ));
-                for candidate in &device.candidates {
-                    let backend = match candidate.backend {
-                        UsbDriverBackend::Native => language.t("equipment-backend-native"),
-                        UsbDriverBackend::Indi => "INDI",
-                        UsbDriverBackend::Ascom => "ASCOM",
-                    };
-                    ui.label(if candidate.installed {
-                        tr!(
-                            language,
-                            "equipment-usb-driver-installed",
-                            backend = backend,
-                            name = candidate.name.as_str()
-                        )
-                    } else {
-                        tr!(
-                            language,
-                            "equipment-usb-driver-suggested",
-                            backend = backend,
-                            name = candidate.name.as_str()
-                        )
-                    });
-                    if !candidate.installed {
-                        ui.weak(&candidate.install);
-                    }
-                }
-                ui.separator();
-            }
-        }
-        None
-    }
-}
-
-impl IndiPanel {
-    fn set_status(&mut self, status: IndiServerDto) {
-        self.draft = Some(
-            status
-                .configured
-                .clone()
-                .unwrap_or_else(|| IndiServerConfigDto {
-                    mode: IndiServerMode::Remote,
-                    host: "127.0.0.1".into(),
-                    port: 7624,
-                    drivers: Vec::new(),
-                }),
-        );
-        self.status = Some(status);
-        self.error = None;
-    }
-
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one INDI server panel: status, drivers and the start form"
-    )]
-    fn show(&mut self, ui: &mut egui::Ui, enabled: bool, language: Language) -> Option<Command> {
-        if let Some(error) = &self.error {
-            crate::theme::components::status_text(
-                ui,
-                crate::theme::components::Severity::Danger,
-                error.as_str(),
-            );
-        }
-        if enabled
-            && (ui.button(language.t("equipment-refresh-indi")).clicked()
-                || (self.status.is_none() && self.error.is_none()))
-        {
-            return Some(Command::Indi);
-        }
-        let status = self.status.as_ref()?;
-        let draft = self.draft.as_mut()?;
-        if let Some(active) = &status.active
-            && status.running
-        {
-            ui.label(tr!(
-                language,
-                "equipment-indi-running-at",
-                host = active.host.as_str(),
-                port = active.port
-            ));
-        } else {
-            ui.label(if status.running {
-                language.t("equipment-indi-running")
-            } else {
-                language.t("equipment-indi-stopped")
-            });
-        }
-        ui.add_enabled_ui(enabled, |ui| {
-            ui.horizontal(|ui| {
-                ui.selectable_value(
-                    &mut draft.mode,
-                    IndiServerMode::Remote,
-                    language.t("equipment-indi-remote"),
-                );
-                ui.add_enabled_ui(status.managed_supported, |ui| {
-                    ui.selectable_value(
-                        &mut draft.mode,
-                        IndiServerMode::Managed,
-                        language.t("equipment-indi-managed"),
-                    );
-                });
-            });
-            if draft.mode == IndiServerMode::Remote {
-                ui.add(crate::theme::components::input(
-                    ui,
-                    &mut draft.host,
-                    crate::theme::components::FieldWidth::Default,
-                    language.t("equipment-indi-server-host"),
-                ));
-            } else {
-                drivers_ui(ui, &self.drivers, &mut draft.drivers, language);
-            }
-            ui.horizontal(|ui| {
-                ui.label(language.t("equipment-indi-port"));
-                ui.add(crate::theme::components::number_drag(&mut draft.port).range(1..=u16::MAX));
-            });
-
-            let config = IndiServerConfigDto {
-                host: if draft.mode == IndiServerMode::Managed {
-                    "127.0.0.1".into()
-                } else {
-                    draft.host.trim().into()
-                },
-                drivers: if draft.mode == IndiServerMode::Managed {
-                    draft.drivers.clone()
-                } else {
-                    Vec::new()
-                },
-                ..draft.clone()
+        for device in known {
+            ui.strong(usb_name(device, language));
+            let installed = |indi: bool| {
+                device
+                    .candidates
+                    .iter()
+                    .find(|c| c.installed && (c.backend == UsbDriverBackend::Indi) == indi)
             };
-            let changed = status.configured.as_ref() != Some(&config);
-            let valid = !config.host.is_empty()
-                && (config.mode == IndiServerMode::Remote
-                    || (status.managed_supported && !config.drivers.is_empty()));
-            let mut request = None;
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(
-                        changed && valid,
-                        egui::Button::new(language.t("equipment-save")),
-                    )
-                    .clicked()
-                {
-                    request = Some(Command::SaveIndi(config));
+            if let Some(driver) = installed(false) {
+                ui.label(tr!(
+                    language,
+                    "equipment-setup-usb-ready",
+                    name = driver.name.as_str()
+                ));
+            } else if let Some(indi) = installed(true) {
+                ui.label(tr!(
+                    language,
+                    "equipment-setup-usb-indi",
+                    driver = indi.driver.as_deref().unwrap_or(&indi.name)
+                ));
+            } else {
+                status_text(
+                    ui,
+                    Severity::Warning,
+                    language.t("equipment-setup-usb-missing"),
+                );
+                for candidate in &device.candidates {
+                    ui.label(format!("{}: {}", candidate.name, candidate.install));
                 }
-                if ui
-                    .add_enabled(
-                        !changed && status.configured.is_some(),
-                        egui::Button::new(if status.running {
-                            language.t("equipment-indi-restart")
-                        } else {
-                            language.t("equipment-indi-start")
-                        }),
-                    )
-                    .clicked()
-                {
-                    request = Some(if status.running {
-                        Command::RestartIndi
-                    } else {
-                        Command::StartIndi
-                    });
-                }
-                if ui
-                    .add_enabled(
-                        status.running,
-                        egui::Button::new(language.t("equipment-indi-stop")),
-                    )
-                    .clicked()
-                {
-                    request = Some(Command::StopIndi);
-                }
-            });
-            request
-        })
-        .inner
+            }
+            ui.separator();
+        }
     }
 }
 
-fn drivers_ui(
-    ui: &mut egui::Ui,
-    drivers: &[IndiDriverDto],
-    selected: &mut Vec<String>,
-    language: Language,
-) {
-    if drivers.is_empty() {
-        ui.weak(language.t("equipment-no-indi-catalogue"));
-        return;
-    }
-    egui::ScrollArea::vertical()
-        .max_height(170.0)
-        .id_salt("indi-driver-list")
-        .show(ui, |ui| {
-            let mut family = None;
-            for driver in drivers {
-                if family != Some(driver.family.as_str()) {
-                    family = Some(driver.family.as_str());
-                    ui.strong(&driver.family);
-                }
-                let mut checked = selected.contains(&driver.id);
-                let name = match &driver.manufacturer {
-                    Some(manufacturer) => format!("{}, {manufacturer}", driver.name),
-                    None => driver.name.clone(),
-                };
-                if ui
-                    .add_enabled(
-                        driver.installed || checked,
-                        egui::Checkbox::new(&mut checked, name),
-                    )
-                    .changed()
-                {
-                    if checked {
-                        selected.push(driver.id.clone());
-                    } else {
-                        selected.retain(|id| *id != driver.id);
-                    }
-                }
-            }
-        });
+fn usb_name(device: &UsbDeviceDto, language: Language) -> &str {
+    device
+        .product
+        .as_deref()
+        .or(device.manufacturer.as_deref())
+        .unwrap_or(language.t("equipment-usb-device"))
 }

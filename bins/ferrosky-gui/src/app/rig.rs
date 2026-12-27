@@ -353,6 +353,7 @@ impl App {
             )
             .show(ui);
         }
+        self.equipment_discovery.notices(ui, language);
         let poll = self.rig_devices.tick(&facts.devices, facts.controls.online);
         let Some(page) = self.rig_state.page else {
             ui.spinner();
@@ -537,9 +538,15 @@ impl App {
         for request in requests {
             self.equipment_request(ctx, request);
         }
-        if let Some(request) = live.discovery
-            && let Some(client) = self.client.clone()
-        {
+        let usb = self
+            .client
+            .is_some()
+            .then(|| self.equipment_discovery.refresh_usb())
+            .flatten();
+        for request in live.discovery.into_iter().chain(usb) {
+            let Some(client) = self.client.clone() else {
+                break;
+            };
             self.dispatch(ctx, async move {
                 Update::EquipmentDiscovery(Box::new(request.execute(&client).await))
             });

@@ -3212,7 +3212,7 @@
       "name": "profile.preview-debayer"
     },
     "/preview/stretch/linked": {
-      "default": true,
+      "default": false,
       "editor": "boolean",
       "name": "profile.preview-stretch-linked"
     },

@@ -34,7 +34,7 @@ Windows may warn you, because the project has no paid certificate: choose **More
 every system are in [Install Ferrosky](INSTALL.md).
 
 Your computer needs the drivers of your devices: on Windows the ASCOM Platform with the ASCOM drivers, or the drivers of the
-camera maker; on Linux an INDI server or the vendor libraries ([details](SDK.md)). Ferrosky also finds Alpaca devices in the network.
+camera maker; on Linux INDI or the vendor libraries ([details](SDK.md)). Ferrosky finds what is installed by itself. Ferrosky also finds Alpaca devices in the network.
 
 ## 2. First start
 
@@ -101,6 +101,18 @@ Open **Rig**. On the left are your devices, on the right the page of the selecte
 
 **Check the mount:** press an arrow of the direction pad briefly. If it moves the wrong way, turn on **Swap east and
 west on the direction pad** or the same for north and south in its settings.
+
+**A device does not appear?** Open **Device not found? INDI and Alpaca servers** in the same place. It shows the devices attached
+over USB, whether a driver for them is installed and otherwise what to install.
+
+On Linux many mounts and accessories work through **INDI**:
+
+1. If `indiserver` is missing, Ferrosky shows the command that installs it. Then choose **Search again**.
+2. Keep **Started by Ferrosky**. Suggested drivers for your USB devices are at the top. For all others type the model, for example
+   `GEM28`, and choose **Add**. Drivers of other makers (INDI 3rd party) appear as soon as their package is installed.
+3. **Save and start**, then choose the device above. If a driver does not find its device, choose the serial port yourself.
+
+If Ekos or another program already runs an INDI server, choose **Already running** instead.
 
 A **profile** keeps the devices and settings of one setup. With several telescopes, create one profile for each under **Manage
 profiles**.

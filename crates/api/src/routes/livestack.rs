@@ -144,11 +144,11 @@ fn stretch(
     target_median: Option<f64>,
     shadow_clip_mad: Option<f64>,
     linked: Option<bool>,
+    defaults: StretchParams,
 ) -> ApiResult<Option<StretchParams>> {
     match mode.unwrap_or("auto") {
         "none" => Ok(None),
         "auto" => {
-            let defaults = StretchParams::default();
             if let Some(median) = target_median
                 && !(median > 0.0 && median < 1.0)
             {
@@ -343,6 +343,10 @@ async fn get_preview(
         q.target_median,
         q.shadow_clip_mad,
         q.linked,
+        core.imaging()
+            .default_preview_params()
+            .stretch
+            .unwrap_or_default(),
     )?;
     let options = preview_options(q.width, png, q.quality, stretch);
     let service = core.livestack().clone();
@@ -466,6 +470,7 @@ async fn get_composite(
         q.target_median,
         q.shadow_clip_mad,
         Some(false),
+        StretchParams::default(),
     )?;
     let options = preview_options(q.width, true, None, stretch);
     let service = core.livestack().clone();

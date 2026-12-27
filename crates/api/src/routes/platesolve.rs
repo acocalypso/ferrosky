@@ -320,6 +320,7 @@ pub(super) fn center_job(
         position_angle,
         rotation_tolerance: Angle::from_deg(rotation_tolerance),
         max_attempts,
+        extend: request.max_attempts.is_none(),
         sync: request.sync.unwrap_or(true),
         ..CenterOptions::new(target, build_preview_request(core, request.capture)?)
     };

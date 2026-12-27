@@ -105,7 +105,7 @@
     <div class="info">{@render info()}</div>
     <Button
       variant={chosen ? "ghost" : "secondary"}
-      aria-label={t("equipment.chooseDevice", { device: label })}
+      aria-label={t(chosen ? "equipment.changeDevice" : "equipment.chooseDevice", { device: label })}
       {...extra}
       onclick={() => (choosing = true)}
     >

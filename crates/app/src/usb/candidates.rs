@@ -11,6 +11,8 @@ use ferrosky_proto::usb::{UsbDeviceDto, UsbDriverBackend, UsbDriverCandidateDto}
 use ferrosky_sdk_touptek::ToupTekFamily;
 use ferrosky_usb::UsbDevice;
 
+use ferrosky_core::library::installed;
+
 use crate::sdk::{SdkConfig, library_roots, resolve_path};
 
 #[derive(Clone, Copy)]
@@ -208,6 +210,12 @@ fn match_device(device: &UsbDevice) -> Option<Hardware> {
                 "https://www.wch-ic.com/downloads/CH341SER_EXE.html",
             ));
         }
+        (0x067b, 0x2303 | 0x23a3 | 0x23c3 | 0x23d3) => {
+            return Some(Hardware::Serial(
+                "Prolific USB serial",
+                "https://www.prolific.com.tw/",
+            ));
+        }
         (0x10c4, 0xea60 | 0xea70 | 0xea71) => {
             return Some(Hardware::Serial(
                 "CP210x USB serial",
@@ -363,15 +371,18 @@ impl Drivers {
                     .to_owned(),
             ));
         }
-        items.push(candidate(
-            format!("{} INDI", self.brand),
-            UsbDriverBackend::Indi,
-            indi_installed(self.indi),
-            format!(
-                "Install the {} package on the INDI host (driver {}).",
-                self.package, self.indi
-            ),
-        ));
+        items.push(UsbDriverCandidateDto {
+            driver: Some(self.indi.to_owned()),
+            ..candidate(
+                format!("{} INDI", self.brand),
+                UsbDriverBackend::Indi,
+                crate::indi::catalogue::installed(self.indi),
+                format!(
+                    "Install the {} package on the INDI host (driver {}).",
+                    self.package, self.indi
+                ),
+            )
+        });
         items
     }
 
@@ -407,41 +418,26 @@ fn candidate(
         backend,
         installed,
         install,
-    }
-}
-
-fn indi_installed(driver: &str) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        let path = std::env::var_os("PATH").unwrap_or_default();
-        std::env::split_paths(&path)
-            .filter(|path| path.is_absolute())
-            .chain(["/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"].map(PathBuf::from))
-            .any(|directory| {
-                std::fs::metadata(directory.join(driver))
-                    .is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
-            })
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = driver;
-        false
+        driver: None,
     }
 }
 
 impl Native {
     fn install(self, vendor: &str) -> String {
         match self {
-            Self::Atik => format!("Install the software from {vendor} and set sdk.atik."),
-            Self::Moravian => format!("Install the drivers from {vendor} and set sdk.moravian."),
+            Self::Atik => {
+                format!("Install the software from {vendor}. Ferrosky finds it after a restart.")
+            }
+            Self::Moravian => {
+                format!("Install the drivers from {vendor}. Ferrosky finds them after a restart.")
+            }
             Self::Canon => {
                 "Set sdk.canon to the file EDSDK.dll of Canon's EOS Digital SDK, which Canon \
                             gives to registered developers."
                     .to_owned()
             }
             _ => format!(
-                "Use ferrosky sdk fetch with the archive from {vendor} and configure the SDK path."
+                "Install the vendor's library, for example with ferrosky sdk fetch and the archive from {vendor}. Ferrosky finds it after a restart."
             ),
         }
     }
@@ -496,12 +492,12 @@ impl Native {
         path.and_then(|path| resolve_path(path, roots).ok())
             .is_some_and(|path| {
                 if matches!(self, Self::Eaf | Self::Efw | Self::Moravian) {
-                    path.join(&name).is_file()
+                    installed(&path, &name).is_some()
                 } else {
                     path.is_file()
                 }
             })
-            || roots.iter().any(|root| root.join(&name).is_file())
+            || roots.iter().any(|root| installed(root, &name).is_some())
     }
 }
 

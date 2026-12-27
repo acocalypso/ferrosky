@@ -3,6 +3,7 @@
 
 //! Ferrosky equipment provider for a remote INDI server.
 
+use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -23,7 +24,7 @@ use crate::camera::IndiCamera;
 use crate::capture::CameraChannel;
 use crate::client::ControlClient;
 use crate::connection::TransportSettings;
-use crate::discovery::{DeviceInfo, devices};
+use crate::discovery::{DeviceInfo, device_for_driver, devices};
 use crate::mount::IndiMount;
 use crate::observatory::{FlatDevice, SafetyMonitor, SwitchHub, Weather};
 use crate::optics::{FilterWheel, Focuser};
@@ -48,6 +49,8 @@ pub struct IndiConfig {
     pub discovery_ms: u64,
     /// Start a private Linux INDI server with these drivers.
     pub managed: Option<IndiManagedConfig>,
+    /// Serial port per driver executable, instead of the port the driver finds by itself.
+    pub ports: BTreeMap<String, String>,
 }
 
 /// Configuration for an instance-managed Linux INDI server.
@@ -76,6 +79,7 @@ impl Default for IndiConfig {
             timeout_ms: 5000,
             discovery_ms: 350,
             managed: None,
+            ports: BTreeMap::new(),
         }
     }
 }
@@ -169,6 +173,24 @@ impl IndiProvider {
         Ok(snapshot.map_or_else(PropertyStore::new, |snapshot| snapshot.properties))
     }
 
+    /// Drivers of a running private server that have not announced a device, for example because
+    /// it is not attached.
+    pub async fn silent_drivers(&self) -> DeviceResult<Vec<String>> {
+        let Some(managed) = &self.config.managed else {
+            return Ok(Vec::new());
+        };
+        if !self.is_running().await {
+            return Ok(Vec::new());
+        }
+        let properties = self.cached_properties(None).await?;
+        Ok(managed
+            .drivers
+            .iter()
+            .filter(|driver| device_for_driver(&properties, driver).is_none())
+            .cloned()
+            .collect())
+    }
+
     async fn control(&self) -> DeviceResult<ControlClient> {
         let mut session = self.session.lock().await;
         if let Some(control) = session.as_ref().filter(|control| !control.is_stopped()) {
@@ -248,6 +270,36 @@ impl IndiProvider {
         format!("indi:{}/", self.config.server)
     }
 
+    /// The serial port the user chose for the driver of `device`, if any.
+    async fn transport(
+        &self,
+        control: &ControlClient,
+        device: &str,
+    ) -> DeviceResult<TransportSettings> {
+        if self.config.ports.is_empty() {
+            return Ok(TransportSettings::Current);
+        }
+        let snapshot = control
+            .snapshot(Some(device))
+            .await
+            .map_err(control_error)?;
+        Ok(snapshot
+            .and_then(|snapshot| {
+                self.config
+                    .ports
+                    .iter()
+                    .find(|(driver, _)| {
+                        crate::discovery::device_for_driver(&snapshot.properties, driver).is_some()
+                    })
+                    .map(|(_, port)| TransportSettings::Serial {
+                        port: Some(port.clone()),
+                        baud: None,
+                        auto_search: false,
+                    })
+            })
+            .unwrap_or_default())
+    }
+
     async fn open_actor(&self, ctx: ActorCtx) -> DeviceResult<AnyHandle> {
         let prefix = self.prefix();
         let device = ctx
@@ -258,7 +310,7 @@ impl IndiProvider {
             .ok_or_else(|| DeviceError::invalid("INDI descriptor belongs to another server"))?
             .to_owned();
         let control = self.control().await?;
-        let settings = TransportSettings::Current;
+        let settings = self.transport(&control, &device).await?;
         Ok(match ctx.kind {
             DeviceKind::Mount => AnyHandle::Mount(spawn_mount(
                 IndiMount::new(control, device, ctx.clock.clone(), settings),

@@ -16,7 +16,8 @@ pub struct StretchSettings {
     pub target_median: f64,
     /// Shadow clipping point in MADs from the median (negative).
     pub shadow_clip_mad: f64,
-    /// Stretch colour channels together.
+    /// Stretch colour channels together. Off, each channel gets its own stretch, which removes the
+    /// green cast of colour sensors.
     pub linked: bool,
 }
 
@@ -25,7 +26,7 @@ impl Default for StretchSettings {
         Self {
             target_median: 0.2,
             shadow_clip_mad: -2.8,
-            linked: true,
+            linked: false,
         }
     }
 }

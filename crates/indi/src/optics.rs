@@ -403,15 +403,24 @@ impl Link {
                 };
             }
             if let Some(command) = command {
-                self.send(generation, command, CONNECT_TIMEOUT).await?;
+                self.send(generation, command, CONNECT_TIMEOUT)
+                    .await
+                    .map_err(|error| {
+                        if error.kind == ErrorKind::Driver {
+                            unreachable_device(&self.name).with_source(error)
+                        } else {
+                            error
+                        }
+                    })?;
             }
         }
+        let name = self.name.clone();
         self.wait_for(generation, move |view| {
             let state = view
                 .vector(CONNECTION, VectorKind::Switch)
                 .map(|vector| vector.state);
             if state == Some(PropertyState::Alert) {
-                return Err(driver_error("INDI device rejected the connection"));
+                return Err(unreachable_device(&name));
             }
             Ok(view.switch(CONNECT) == Some(true)
                 && state != Some(PropertyState::Busy)
@@ -894,6 +903,13 @@ fn disconnected() -> DeviceError {
         ErrorKind::Disconnected,
         "INDI connection was lost. Reconnect the equipment.",
     )
+}
+
+/// The driver runs but got no answer from the device. The driver itself only signals an alert.
+fn unreachable_device(name: &str) -> DeviceError {
+    driver_error("the INDI driver could not reach the device")
+        .with_reason("indi-device-unreachable")
+        .with_arg("device", name)
 }
 
 fn driver_error(message: impl Into<String>) -> DeviceError {

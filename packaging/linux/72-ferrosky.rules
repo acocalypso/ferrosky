@@ -2,5 +2,8 @@
 # Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 #
 # Cameras, filter wheels and focusers whose vendor SDKs Ferrosky drives over USB: access for the
-# daemon and for the user at the desk. In this order: ZWO, QHYCCD, Player One, SVBONY, ToupTek.
-SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03c3|1618|a0a0|f266|0547", GROUP="ferrosky", MODE="0660", TAG+="uaccess"
+# daemon and for the user at the desk. In this order: ZWO, QHYCCD, Player One, SVBONY, ToupTek,
+# Astroasis, Atik (two numbers).
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03c3|1618|a0a0|f266|0547|338f|20e7|1e10", GROUP="ferrosky", MODE="0660", TAG+="uaccess"
+# The ZWO focuser EAF and filter wheel EFW and the Astroasis Oasis devices speak HID.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03c3|338f", GROUP="ferrosky", MODE="0660", TAG+="uaccess"

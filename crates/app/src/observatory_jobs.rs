@@ -16,6 +16,8 @@ use ferrosky_proto::platesolve::{
 
 /// Default number of exposures a centering job may solve.
 pub const DEFAULT_CENTER_ATTEMPTS: u8 = 5;
+/// Most exposures of one centering run.
+pub const MOST_CENTER_ATTEMPTS: u8 = 10;
 /// Search radius around the mount position for hinted solves.
 const HINT_RADIUS_DEG: f64 = 5.0;
 
@@ -40,6 +42,9 @@ pub struct CenterOptions {
     pub rotation_tolerance: Angle,
     /// Exposures to solve before giving up, at least one.
     pub max_attempts: u8,
+    /// Go on after `max_attempts`, up to [`MOST_CENTER_ATTEMPTS`], while every correction still
+    /// brings the target clearly closer.
+    pub extend: bool,
     /// Correct by syncing the mount; false always uses the offset correction.
     pub sync: bool,
 }
@@ -55,6 +60,7 @@ impl CenterOptions {
             position_angle: None,
             rotation_tolerance: Angle::from_deg(1.0),
             max_attempts: DEFAULT_CENTER_ATTEMPTS,
+            extend: true,
             sync: true,
         }
     }
@@ -468,7 +474,8 @@ impl CoreHandle {
         } else {
             None
         };
-        let attempts = options.max_attempts.max(1);
+        let mut attempts = options.max_attempts.max(1);
+        let mut attempt = 0;
         let mut use_offset = !options.sync
             || mount
                 .state()
@@ -478,7 +485,8 @@ impl CoreHandle {
         let mut history: Vec<CenterIteration> = Vec::new();
         ctx.progress(Some(0.0), Some("Slewing to the target"));
         dev(mount.slew(command, &ctx.token).await)?;
-        for attempt in 1..=attempts {
+        while attempt < attempts {
+            attempt += 1;
             ctx.progress(
                 Some(f64::from(attempt - 1) / f64::from(attempts)),
                 Some(&format!("Centering exposure {attempt} of {attempts}")),
@@ -535,8 +543,15 @@ impl CoreHandle {
                 });
             }
             if attempt == attempts {
-                history.push(iteration);
-                break;
+                let before = history
+                    .iter()
+                    .rev()
+                    .find_map(|earlier| earlier.error_arcsec);
+                if !options.extend || !still_closing(before, error.arcsec(), attempt) {
+                    history.push(iteration);
+                    break;
+                }
+                attempts += 1;
             }
             if let (Some(rotator), Some(desired), false) = (&rotator, desired_angle, rotated) {
                 rotate_to_measured(rotator, position_angle, desired, ctx).await?;
@@ -589,6 +604,12 @@ impl CoreHandle {
         }
         Err(outcome)
     }
+}
+
+/// Whether another correction is worth an exposure beyond the usual number of attempts: a mount
+/// that points badly still gets there when each step leaves at most three quarters of the error.
+fn still_closing(before: Option<f64>, now: f64, attempt: u8) -> bool {
+    attempt < MOST_CENTER_ATTEMPTS && before.is_some_and(|before| now <= before * 0.75)
 }
 
 async fn rotate_to_measured(
@@ -834,6 +855,16 @@ pub(super) fn solution_value(solution: &Solution, image_id: Option<Uuid>) -> Job
 mod tests {
     use super::*;
     use ferrosky_imageio::CardValue;
+
+    /// The errors a real alt-azimuth mount on an uneven tripod left after each correction.
+    #[test]
+    fn centering_goes_on_while_the_target_comes_closer() {
+        let errors = [11396.1, 1942.0, 346.4, 113.3, 52.2];
+        assert!(still_closing(Some(errors[3]), errors[4], 5));
+        assert!(!still_closing(Some(52.2), 48.0, 6), "no longer improving");
+        assert!(!still_closing(None, 52.2, 5), "nothing to compare with");
+        assert!(!still_closing(Some(100.0), 40.0, MOST_CENTER_ATTEMPTS));
+    }
 
     fn equatorial(ra: f64, dec: f64) -> Equatorial {
         Equatorial {

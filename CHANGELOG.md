@@ -10,6 +10,34 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.36] - 2026-12-27
+
+### Added
+
+- **Ferrosky helps with missing drivers** (desktop and browser, under **Device not found?**). It lists the devices attached over USB
+  and whether a driver for them is installed. On Linux it checks whether `indiserver` is there and shows the command that installs it.
+- **The right INDI driver by model.** A search finds a driver by maker or any of its models, for example `GEM28`. Drivers of other makers
+  (INDI 3rd party) are listed too, even those without a description file. For attached USB devices the driver is suggested, and
+  a serial port can be chosen per driver. The browser had no INDI and Alpaca settings at all so far.
+
+### Fixed
+
+- **A Ferrosky without a screen finds the installed camera libraries by itself.** So far only the desktop app did; as a service each
+  library needed an entry in `ferroskyd.toml`. The search now also covers ZWO focusers and filter wheels, Player One filter
+  wheels, Oasis devices and the MGEN-3 library, on Linux also `lib64`, the directories of `/etc/ld.so.conf` and libraries that only exist
+  with a version number in their name.
+- **The Linux packages give access to more USB devices:** the ZWO focuser EAF, Astroasis Oasis and Atik.
+- **ZWO focusers (EAF) and filter wheels (EFW) and Oasis devices work on Linux with the library of the maker.** These libraries use
+  system libraries without naming them, so loading them failed.
+- Centring no longer gives up after five pictures while each correction still brings the target closer. Mounts that point
+  badly, such as an alt-azimuth mount on an uneven tripod, now get there.
+- Pictures and live stacks of colour cameras no longer look green: each colour now gets its own stretch. In a profile
+  from an earlier version, switch off "Stretch colours together" in the preview settings.
+- A failed INDI connection says that the device does not answer and what to check, instead of "rejected the write".
+- INDI names a port that another program already uses instead of failing without a reason.
+- An INDI driver whose device is not attached no longer stops all other INDI drivers. The other devices work, and the
+  equipment page names the driver that found nothing.
+
 ## [0.2.35] - 2026-12-27
 
 Pre-release for testers.
@@ -596,5 +624,6 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.35...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.36...HEAD
+[0.2.36]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.36
 [0.2.35]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.35

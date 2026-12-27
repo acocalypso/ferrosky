@@ -343,8 +343,9 @@ async fn a_tracking_mount_moves_a_little_between_sky_flats() {
             .collect();
         spreads.push(steps);
     }
+    // The direction is random, so a single step can go almost along right ascension.
     assert!(
-        spreads[0].iter().all(|step| (0.1..200.0).contains(step)),
+        spreads[0].iter().all(|step| *step < 200.0) && spreads[0].iter().any(|step| *step > 0.1),
         "{spreads:?}"
     );
     assert!(spreads[1].iter().all(|step| *step < 0.1), "{spreads:?}");

@@ -128,8 +128,9 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     } else {
         config::load(Some(&config_file))?
     };
-    if !cli.service && !cli.sim && cfg.drivers.isolate {
-        cfg.sdk.get_or_insert_default().detect_desktop_cameras();
+    // Each library runs in a process of its own, so a broken one cannot take the daemon along.
+    if !cli.sim && cfg.drivers.isolate {
+        cfg.sdk.get_or_insert_default().detect_installed();
     }
     if cli.desktop {
         cfg.security.bind = vec![std::net::Ipv4Addr::LOCALHOST.into()];

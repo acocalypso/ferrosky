@@ -34,8 +34,8 @@ Windows warnt dich möglicherweise, weil das Projekt kein bezahltes Zertifikat h
 ausführen**. Die Schritte für jedes System stehen in [Install Ferrosky](INSTALL.md) (englisch).
 
 Dein Rechner braucht die Treiber deiner Geräte: unter Windows die ASCOM Platform mit den ASCOM-Treibern oder die Treiber des
-Kameraherstellers, unter Linux einen INDI-Server oder die Bibliotheken der Hersteller ([Details](SDK.md), englisch). Alpaca-Geräte findet
-Ferrosky auch im Netzwerk.
+Kameraherstellers, unter Linux INDI oder die Bibliotheken der Hersteller ([Details](SDK.md), englisch). Was installiert ist,
+findet Ferrosky selbst, Alpaca-Geräte auch im Netzwerk.
 
 ## 2. Erster Start
 
@@ -104,6 +104,18 @@ gespeichert.
 
 **Prüfe die Montierung:** Drücke kurz einen Pfeil im Steuerkreuz. Bewegt sie sich falsch herum, schalte in ihren Einstellungen
 **Ost und West im Steuerkreuz tauschen** ein, oder das Gleiche für Nord und Süd.
+
+**Ein Gerät taucht nicht auf?** Öffne an derselben Stelle **Gerät wird nicht gefunden? INDI- und Alpaca-Server**. Dort siehst du die
+Geräte am USB, ob ein Treiber für sie installiert ist und sonst, was du installieren musst.
+
+Unter Linux laufen viele Montierungen und Zubehörteile über **INDI**:
+
+1. Fehlt `indiserver`, zeigt Ferrosky den Befehl zum Installieren. Wähle danach **Erneut suchen**.
+2. Lass **Von Ferrosky gestartet** stehen. Vorschläge für deine USB-Geräte stehen oben. Für alle anderen gib das Modell ein, zum
+   Beispiel `GEM28`, und wähle **Hinzufügen**. Treiber anderer Hersteller (INDI 3rd party) erscheinen, sobald ihr Paket installiert ist.
+3. **Speichern und starten**, dann oben das Gerät wählen. Findet ein Treiber sein Gerät nicht, wähle den seriellen Anschluss selbst.
+
+Läuft schon ein INDI-Server, etwa von Ekos, dann wähle **Läuft bereits**.
 
 Ein **Profil** merkt sich Geräte und Einstellungen eines Aufbaus. Hast du mehrere Teleskope, lege unter **Profile verwalten** für jedes ein
 eigenes an.

@@ -30,6 +30,9 @@ pub struct UsbDriverCandidateDto {
     pub installed: bool,
     /// How to install or configure the driver.
     pub install: String,
+    /// ID of an INDI driver, as in `GET /indi/drivers`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
 }
 
 /// Attached USB hardware seen by the daemon.

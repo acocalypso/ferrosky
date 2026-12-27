@@ -78,12 +78,12 @@ test.describe("equipment", () => {
     await shot(page, "failed");
 
     // Choose the right focuser: the list is searched and the choice saved in the profile.
-    await slot(page, "focuser").getByRole("button", { name: "Choose device: Focuser" }).click();
+    await slot(page, "focuser").getByRole("button", { name: "Change: Focuser" }).click();
     await page.getByRole("dialog").getByRole("button", { name: /Simulator Focuser/ }).click();
     await expect(card(page, "focuser")).toBeVisible();
     const profile = await daemon.api<{ settings: { devices: { focuser: { deviceId: string } } } }>("GET", "/profiles/active");
     expect(profile.settings.devices.focuser.deviceId).toBe("sim:focuser");
-    await expect(slot(page, "focuser").getByRole("button", { name: "Choose device: Focuser" })).toHaveCount(0);
+    await expect(slot(page, "focuser").getByRole("button", { name: /^(Choose device|Change): Focuser/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Equipment profile" })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -189,4 +189,88 @@ test.describe("equipment", () => {
     await expect(slot(page, "mount").getByRole("button", { name: "Connect Mount" })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".card-slot")).toHaveCount(0);
   });
+});
+
+test("missing drivers are named and the right INDI driver is found by the model", async ({ page }) => {
+  const daemon = await startDaemon();
+  try {
+    const driver = (id: string, name: string, family: string, models: string[], suggestedFor: string[] = []) => ({
+      id, name, family, manufacturer: null, version: null, installed: true, models, suggestedFor,
+    });
+    let server: Record<string, unknown> = {
+      configured: null,
+      running: false,
+      active: null,
+      managedSupported: true,
+      setup: {
+        serverInstalled: true,
+        proposal: { mode: "managed", host: "127.0.0.1", port: 7624, drivers: ["indi_asi_ccd"] },
+      },
+    };
+    const sent: unknown[] = [];
+    await page.route("**/api/v1/indi/server", async (route) => {
+      if (route.request().method() === "PUT") {
+        const configured = route.request().postDataJSON() as unknown;
+        sent.push(configured);
+        server = { ...server, configured };
+      }
+      await route.fulfill({ json: server });
+    });
+    await page.route("**/api/v1/indi/server/restart", (route) => {
+      server = { ...server, running: true, active: server.configured };
+      return route.fulfill({ json: server });
+    });
+    await page.route("**/api/v1/indi/drivers", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            driver("indi_asi_ccd", "ZWO CCD", "CCDs", ["ZWO CCD"], ["ASI585MC"]),
+            driver("indi_ioptronv3_telescope", "iOptron v3", "Telescopes", ["iOptron CEM26", "iOptron GEM28"]),
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/system/serial-ports", (route) =>
+      route.fulfill({ json: { items: [{ name: "/dev/ttyUSB0", kind: "usb", product: "FT232R USB UART" }] } }),
+    );
+    const usb = (id: string, product: string, installed: boolean) => ({
+      id, vendorId: 1, productId: 2, manufacturer: null, product, serialNumber: null,
+      candidates: [
+        { name: "SDK", backend: "native", installed: false, install: "Install the library of the maker." },
+        { name: "INDI", backend: "indi", installed, install: "Install the package.", driver: "indi_asi_ccd" },
+      ],
+    });
+    await page.route("**/api/v1/devices/usb", (route) =>
+      route.fulfill({ json: { items: [usb("1", "ASI585MC", true), usb("2", "Uranus-C", false)] } }),
+    );
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await page.goto(`${daemon.url}/#/equipment`);
+      await page.reload();
+      await expect(page.getByText("Uranus-C: no driver installed", { exact: false })).toBeVisible();
+      await page.getByText("Device not found? INDI and Alpaca servers").click();
+      const search = page.getByLabel("Search driver by maker or model");
+      await search.fill("gem28");
+      await expect(page.getByRole("button", { name: "Add iOptron GEM28" })).toBeVisible();
+      await shot(page, "driver-setup");
+      expect(await overflow(page)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
+    }
+    await page.getByRole("button", { name: "Add iOptron GEM28" }).click();
+    await page.getByRole("button", { name: /Serial port/ }).click();
+    await page.getByRole("option", { name: /ttyUSB0/ }).click();
+    await page.getByRole("button", { name: "Save and start" }).click();
+    await expect(page.getByText("INDI is running. Now choose the devices.")).toBeVisible();
+    expect(sent).toEqual([
+      {
+        mode: "managed",
+        host: "127.0.0.1",
+        port: 7624,
+        drivers: ["indi_asi_ccd", "indi_ioptronv3_telescope"],
+        ports: { indi_ioptronv3_telescope: "/dev/ttyUSB0" },
+      },
+    ]);
+  } finally {
+    await daemon.stop();
+  }
 });

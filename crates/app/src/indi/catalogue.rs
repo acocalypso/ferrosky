@@ -4,8 +4,8 @@
 //! Distribution-installed INDI driver catalogue and executable lookup.
 
 use std::{
-    collections::BTreeMap,
-    fs,
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
     io::{self, Read},
     path::{Path, PathBuf},
 };
@@ -16,12 +16,35 @@ use ferrosky_proto::IndiDriverDto;
 use roxmltree::{Document, ParsingOptions};
 
 const MAX_XML_BYTES: u64 = 2 * 1024 * 1024;
-const CATALOGUES: &[&str] = &[
-    "/usr/share/indi",
-    "/usr/local/share/indi",
-    "/opt/homebrew/share/indi",
+/// Programs named like a driver that are tools of INDI or, like `indi_lx200generic`, only the
+/// common base of drivers listed by their own names.
+const TOOLS: &[&str] = &[
+    "indi_eval",
+    "indi_getdevice",
+    "indi_getprop",
+    "indi_hid_test",
+    "indi_lx200generic",
+    "indi_setprop",
 ];
-const EXECUTABLES: &[&str] = &["/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"];
+
+/// Where INDI and drivers of other makers are installed: `bin` with the programs and `share/indi`
+/// with their descriptions. `INDIPREFIX` is INDI's own variable for a server elsewhere.
+fn prefixes() -> Vec<PathBuf> {
+    let mut prefixes: Vec<PathBuf> = env::var_os("INDIPREFIX")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain(["/usr", "/usr/local", "/opt/homebrew"].map(PathBuf::from))
+        .collect();
+    let path = env::var_os("PATH").unwrap_or_default();
+    prefixes.extend(
+        env::split_paths(&path)
+            .filter(|directory| directory.ends_with("bin"))
+            .filter_map(|directory| Some(directory.parent()?.to_owned())),
+    );
+    let mut seen = BTreeSet::new();
+    prefixes.retain(|prefix| prefix.is_absolute() && seen.insert(prefix.clone()));
+    prefixes
+}
 
 pub(crate) struct Driver {
     pub(crate) dto: IndiDriverDto,
@@ -46,16 +69,23 @@ pub(crate) async fn drivers() -> DeviceResult<Vec<Driver>> {
 }
 
 fn load() -> io::Result<Vec<Driver>> {
+    load_from(&prefixes())
+}
+
+fn load_from(prefixes: &[PathBuf]) -> io::Result<Vec<Driver>> {
     let mut paths = Vec::new();
-    for directory in CATALOGUES {
-        let entries = match fs::read_dir(directory) {
+    for prefix in prefixes {
+        let entries = match fs::read_dir(prefix.join("share/indi")) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error),
         };
         for entry in entries.take(4096) {
             let path = entry?.path();
-            if path.extension().is_some_and(|ext| ext == "xml") {
+            // `*_sk.xml` describes the properties of a driver, not the driver.
+            if path.extension().is_some_and(|ext| ext == "xml")
+                && !path.to_string_lossy().ends_with("_sk.xml")
+            {
                 paths.push(path);
             }
         }
@@ -71,6 +101,8 @@ fn load() -> io::Result<Vec<Driver>> {
         }
     }
     let mut entries = merge(parsed);
+    let known: BTreeSet<_> = entries.iter().map(|entry| entry.id.clone()).collect();
+    entries.extend(undescribed(prefixes, &known));
     entries.sort_by(|a, b| {
         (&a.family, &a.manufacturer, &a.name, &a.id).cmp(&(
             &b.family,
@@ -82,11 +114,40 @@ fn load() -> io::Result<Vec<Driver>> {
     Ok(entries
         .into_iter()
         .map(|mut dto| {
-            let executable = executable(&dto.id);
+            let executable = executable(prefixes, &dto.id);
             dto.installed = executable.is_some();
             Driver { dto, executable }
         })
         .collect())
+}
+
+/// Installed drivers that no catalogue file describes, as some makers ship them.
+fn undescribed(prefixes: &[PathBuf], known: &BTreeSet<String>) -> Vec<IndiDriverDto> {
+    let names: BTreeSet<String> = prefixes
+        .iter()
+        .filter_map(|prefix| fs::read_dir(prefix.join("bin")).ok())
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| {
+            name.starts_with("indi_")
+                && valid_indi_driver_id(name)
+                && !known.contains(name)
+                && !TOOLS.contains(&name.as_str())
+        })
+        .collect();
+    names
+        .into_iter()
+        .map(|id| IndiDriverDto {
+            name: id.trim_start_matches("indi_").replace('_', " "),
+            id,
+            family: "Other".to_owned(),
+            manufacturer: None,
+            version: None,
+            installed: true,
+            models: Vec::new(),
+            suggested_for: Vec::new(),
+        })
+        .collect()
 }
 
 fn read_xml(path: &Path) -> io::Result<Vec<Parsed>> {
@@ -117,7 +178,12 @@ struct Parsed {
 /// the entry whose label matches the driver name wins, else the first one in catalogue order.
 fn merge(parsed: Vec<Parsed>) -> Vec<IndiDriverDto> {
     let mut entries: BTreeMap<String, Parsed> = BTreeMap::new();
+    let mut models: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for entry in parsed {
+        let models = models.entry(entry.dto.id.clone()).or_default();
+        if !models.contains(&entry.dto.name) {
+            models.push(entry.dto.name.clone());
+        }
         match entries.get(&entry.dto.id) {
             Some(existing) if existing.canonical || !entry.canonical => {}
             _ => {
@@ -125,7 +191,13 @@ fn merge(parsed: Vec<Parsed>) -> Vec<IndiDriverDto> {
             }
         }
     }
-    entries.into_values().map(|entry| entry.dto).collect()
+    entries
+        .into_values()
+        .map(|mut entry| {
+            entry.dto.models = models.remove(&entry.dto.id).unwrap_or_default();
+            entry.dto
+        })
+        .collect()
 }
 
 fn parse_xml(input: &str) -> Result<Vec<Parsed>, roxmltree::Error> {
@@ -163,7 +235,14 @@ fn parse_xml(input: &str) -> Result<Vec<Parsed>, roxmltree::Error> {
                     .map(str::to_owned)
             };
             let label = device.attribute("label");
-            let canonical = label.is_some() && label == driver.attribute("name");
+            let plain = |text: &str| {
+                text.chars()
+                    .filter(char::is_ascii_alphanumeric)
+                    .collect::<String>()
+                    .to_ascii_lowercase()
+            };
+            let canonical =
+                label.is_some() && label.map(plain) == driver.attribute("name").map(plain);
             let dto = IndiDriverDto {
                 id: id.to_owned(),
                 name: label
@@ -177,6 +256,8 @@ fn parse_xml(input: &str) -> Result<Vec<Parsed>, roxmltree::Error> {
                     .or_else(|| metadata("manufacturer")),
                 version: metadata("version"),
                 installed: false,
+                models: Vec::new(),
+                suggested_for: Vec::new(),
             };
             result.push(Parsed { dto, canonical });
         }
@@ -184,13 +265,40 @@ fn parse_xml(input: &str) -> Result<Vec<Parsed>, roxmltree::Error> {
     Ok(result)
 }
 
-pub(crate) fn executable(name: &str) -> Option<PathBuf> {
+/// The installed program `indiserver`.
+pub(crate) fn server() -> Option<PathBuf> {
+    executable(&prefixes(), "indiserver")
+}
+
+/// The command that installs `indiserver` on this system.
+pub(crate) fn install_command() -> Option<&'static str> {
+    install_command_for(&fs::read_to_string("/etc/os-release").ok()?)
+}
+
+fn install_command_for(os_release: &str) -> Option<&'static str> {
+    let mut ids = os_release
+        .lines()
+        .filter_map(|line| line.strip_prefix("ID=").or(line.strip_prefix("ID_LIKE=")))
+        .flat_map(|value| value.trim_matches('"').split_whitespace());
+    ids.find_map(|id| match id {
+        "arch" => Some("sudo pacman -S --needed libindi"),
+        "debian" | "ubuntu" => Some("sudo apt install indi-bin"),
+        _ => None,
+    })
+}
+
+/// Whether the program of a driver is installed.
+pub(crate) fn installed(driver: &str) -> bool {
+    cfg!(unix) && executable(&prefixes(), driver).is_some()
+}
+
+fn executable(prefixes: &[PathBuf], name: &str) -> Option<PathBuf> {
     if !valid_indi_driver_id(name) {
         return None;
     }
-    EXECUTABLES
+    prefixes
         .iter()
-        .map(|root| Path::new(root).join(name))
+        .map(|prefix| prefix.join("bin").join(name))
         .find(|path| {
             let Ok(metadata) = fs::metadata(path) else {
                 return false;
@@ -207,7 +315,76 @@ pub(crate) fn executable(name: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{merge, parse_xml};
+    use super::*;
+
+    /// Drivers of other makers: described in a file of their own, or not described at all.
+    #[test]
+    fn third_party_drivers_are_listed_with_all_their_models() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vendor, bin) = (dir.path().join("share/indi"), dir.path().join("bin"));
+        fs::create_dir_all(&vendor).unwrap();
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(
+            vendor.join("drivers.xml"),
+            r#"<driversList><devGroup group="Telescopes">
+                <device label="iOptron CEM26" manufacturer="iOptron"><driver name="iOptronV3">indi_ioptronv3_telescope</driver></device>
+                <device label="iOptron GEM28" manufacturer="iOptron"><driver name="iOptronV3">indi_ioptronv3_telescope</driver></device>
+                <device label="iOptron v3" manufacturer="iOptron"><driver name="iOptronV3">indi_ioptronv3_telescope</driver></device>
+            </devGroup></driversList>"#,
+        )
+        .unwrap();
+        fs::write(
+            vendor.join("indi_playerone.xml"),
+            r#"<driversList><devGroup group="CCDs">
+                <device label="PlayerOne CCD" manufacturer="PlayerOne"><driver name="PlayerOne CCD">indi_playerone_ccd</driver></device>
+            </devGroup></driversList>"#,
+        )
+        .unwrap();
+        fs::write(vendor.join("indi_playerone_sk.xml"), "<INDIDriver/>").unwrap();
+        for program in [
+            "indi_ioptronv3_telescope",
+            "indi_playerone_ccd",
+            "indi_astrolink4",
+            "indi_getprop",
+            "indiserver",
+        ] {
+            let path = bin.join(program);
+            fs::write(&path, []).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+        let drivers = load_from(&[dir.path().to_owned()]).unwrap();
+        let ids: Vec<_> = drivers
+            .iter()
+            .map(|driver| driver.dto.id.as_str())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "indi_playerone_ccd",
+                "indi_astrolink4",
+                "indi_ioptronv3_telescope"
+            ]
+        );
+        assert!(drivers.iter().all(|driver| driver.dto.installed));
+        assert_eq!(drivers[2].dto.name, "iOptron v3");
+        assert_eq!(
+            drivers[2].dto.models,
+            ["iOptron CEM26", "iOptron GEM28", "iOptron v3"]
+        );
+    }
+
+    #[test]
+    fn the_install_command_fits_the_distribution() {
+        let cachyos = "NAME=\"CachyOS Linux\"\nID=cachyos\nID_LIKE=arch\n";
+        assert!(install_command_for(cachyos).unwrap().contains("libindi"));
+        let ubuntu = "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n";
+        assert!(install_command_for(ubuntu).unwrap().contains("indi-bin"));
+        assert_eq!(install_command_for("ID=nixos\n"), None);
+    }
 
     #[test]
     fn catalogues_keep_driver_family_and_skip_unsafe_ids() {

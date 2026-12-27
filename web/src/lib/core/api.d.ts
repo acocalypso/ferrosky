@@ -6808,7 +6808,8 @@ export interface components {
             guard?: boolean | null;
             /**
              * Format: int32
-             * @description Exposures to solve before giving up, 1 to 10, default 5.
+             * @description Exposures to solve before giving up, 1 to 10. Default 5, and up to 10 while every correction
+             *     still brings the target clearly closer.
              */
             maxAttempts?: number | null;
             /**
@@ -12319,8 +12320,12 @@ export interface components {
             installed: boolean;
             /** @description Manufacturer if supplied by the catalogue. */
             manufacturer?: string | null;
+            /** @description Every product the catalogue lists for this driver, for a search by model. */
+            models?: string[];
             /** @description Driver or device display name. */
             name: string;
+            /** @description Attached USB devices that need this driver: no other driver for them is installed. */
+            suggestedFor?: string[];
             /** @description Installed catalogue entry's version. */
             version?: string | null;
         };
@@ -12366,6 +12371,10 @@ export interface components {
              * @description INDI control port.
              */
             port: number;
+            /** @description Serial port per driver ID. A driver without an entry searches the ports by itself. */
+            ports?: {
+                [key: string]: string;
+            };
         };
         /** @description Saved INDI settings and the current connection state. */
         IndiServerDto: {
@@ -12375,12 +12384,35 @@ export interface components {
             managedSupported: boolean;
             /** @description Whether the daemon has started a control session. */
             running: boolean;
+            /** @description What the daemon host has installed and what to do next. */
+            setup?: components["schemas"]["IndiSetupDto"];
         };
         /**
          * @description Who owns the INDI server process.
          * @enum {string}
          */
         IndiServerMode: "remote" | "managed";
+        /** @description The INDI installation of the daemon host. */
+        IndiSetupDto: {
+            /**
+             * @description Command that installs `indiserver` on this system. Absent when it is installed or the
+             *     system is not known.
+             */
+            installCommand?: string | null;
+            /**
+             * Format: int32
+             * @description Port of another INDI server that already answers on the daemon host.
+             */
+            otherServerPort?: number | null;
+            proposal?: components["schemas"]["IndiServerConfigDto"] | null;
+            /** @description Whether the program `indiserver` is installed. */
+            serverInstalled: boolean;
+            /**
+             * @description Drivers of the running private server that found no device, usually because it is not
+             *     attached or has no power.
+             */
+            silentDrivers?: string[];
+        };
         /** @description An advertised INDI property and its latest cached members. */
         IndiVectorDto: {
             /** @description Driver-reported device identifier. */
@@ -14028,8 +14060,12 @@ export interface components {
                 installed: boolean;
                 /** @description Manufacturer if supplied by the catalogue. */
                 manufacturer?: string | null;
+                /** @description Every product the catalogue lists for this driver, for a search by model. */
+                models?: string[];
                 /** @description Driver or device display name. */
                 name: string;
+                /** @description Attached USB devices that need this driver: no other driver for them is installed. */
+                suggestedFor?: string[];
                 /** @description Installed catalogue entry's version. */
                 version?: string | null;
             }[];
@@ -19150,6 +19186,8 @@ export interface components {
         UsbDriverCandidateDto: {
             /** @description Driver family. */
             backend: components["schemas"]["UsbDriverBackend"];
+            /** @description ID of an INDI driver, as in `GET /indi/drivers`. */
+            driver?: string | null;
             /** @description How to install or configure the driver. */
             install: string;
             /** @description Whether the corresponding library, executable or registry entry is present. */

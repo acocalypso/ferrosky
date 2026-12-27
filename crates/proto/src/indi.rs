@@ -3,6 +3,8 @@
 
 //! INDI property vectors exposed by the read API.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -84,6 +86,12 @@ pub struct IndiDriverDto {
     pub version: Option<String>,
     /// Whether the driver executable is installed.
     pub installed: bool,
+    /// Every product the catalogue lists for this driver, for a search by model.
+    #[serde(default)]
+    pub models: Vec<String>,
+    /// Attached USB devices that need this driver: no other driver for them is installed.
+    #[serde(default)]
+    pub suggested_for: Vec<String>,
 }
 
 /// Who owns the INDI server process.
@@ -109,6 +117,9 @@ pub struct IndiServerConfigDto {
     /// Installed catalogue driver IDs, empty for remote mode.
     #[serde(default)]
     pub drivers: Vec<String>,
+    /// Serial port per driver ID. A driver without an entry searches the ports by itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ports: BTreeMap<String, String>,
 }
 
 /// Saved INDI settings and the current connection state.
@@ -123,4 +134,29 @@ pub struct IndiServerDto {
     pub active: Option<IndiServerConfigDto>,
     /// Whether the daemon host supports starting a managed server.
     pub managed_supported: bool,
+    /// What the daemon host has installed and what to do next.
+    #[serde(default)]
+    pub setup: IndiSetupDto,
+}
+
+/// The INDI installation of the daemon host.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct IndiSetupDto {
+    /// Whether the program `indiserver` is installed.
+    pub server_installed: bool,
+    /// Command that installs `indiserver` on this system. Absent when it is installed or the
+    /// system is not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_command: Option<String>,
+    /// Port of another INDI server that already answers on the daemon host.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_server_port: Option<u16>,
+    /// Drivers of the running private server that found no device, usually because it is not
+    /// attached or has no power.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub silent_drivers: Vec<String>,
+    /// Settings that fit this host, while nothing is configured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<IndiServerConfigDto>,
 }

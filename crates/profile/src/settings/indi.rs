@@ -3,7 +3,10 @@
 
 //! Profile-local INDI connection and managed driver selection.
 
-use std::{collections::BTreeSet, net::IpAddr};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    net::IpAddr,
+};
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -33,6 +36,9 @@ pub struct IndiServerSettings {
     /// Selected driver executable basenames in start order.
     #[serde(default)]
     pub drivers: Vec<String>,
+    /// Serial port per driver. A driver without an entry searches the ports by itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ports: BTreeMap<String, String>,
 }
 
 impl IndiServerSettings {
@@ -72,6 +78,18 @@ impl IndiServerSettings {
             }
             _ => {}
         }
+        for (driver, port) in &self.ports {
+            if !self.drivers.contains(driver) || !valid_port(port) {
+                push(
+                    errors,
+                    &format!(
+                        "/indiServer/ports/{}",
+                        driver.replace('~', "~0").replace('/', "~1")
+                    ),
+                    "needs a selected driver and a serial port".to_owned(),
+                );
+            }
+        }
         let mut seen = BTreeSet::new();
         for (i, driver) in self.drivers.iter().enumerate() {
             if !valid_indi_driver_id(driver) || !seen.insert(driver) {
@@ -83,6 +101,11 @@ impl IndiServerSettings {
             }
         }
     }
+}
+
+/// A device file such as `/dev/ttyUSB0`, without control characters.
+fn valid_port(port: &str) -> bool {
+    port.len() <= 255 && port.starts_with("/dev/") && !port.chars().any(char::is_control)
 }
 
 fn valid_host(host: &str) -> bool {

@@ -17,7 +17,7 @@ use ferrosky_core::{
 use ferrosky_equipment::{ActorCtx, AnyHandle, DeviceDescriptor, DeviceManager, DeviceProvider};
 use ferrosky_indi::provider::{IndiConfig, IndiManagedConfig, IndiProvider};
 use ferrosky_profile::settings::{IndiMode, IndiServerSettings};
-use ferrosky_proto::{IndiServerConfigDto, IndiServerDto, IndiServerMode};
+use ferrosky_proto::{IndiServerConfigDto, IndiServerDto, IndiServerMode, IndiSetupDto};
 use futures::future::BoxFuture;
 use tokio::sync::RwLock;
 
@@ -78,6 +78,37 @@ impl IndiServer {
                 .map(|active| active.view.clone()),
             running,
             managed_supported: cfg!(target_os = "linux"),
+            setup: IndiSetupDto::default(),
+        }
+    }
+
+    /// Drivers of the running private server that found no device, by their catalogue id.
+    pub(crate) async fn silent_drivers(&self) -> Vec<String> {
+        let active = self.active.read().await;
+        let Some(active) = active.as_ref() else {
+            return Vec::new();
+        };
+        active
+            .provider
+            .silent_drivers()
+            .await
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|driver| Path::new(driver).file_name()?.to_str().map(str::to_owned))
+            .collect()
+    }
+
+    /// The program that starts the private server: the configured one or the installed one.
+    pub(crate) fn program(&self) -> Option<PathBuf> {
+        let configured = self
+            .bootstrap
+            .as_ref()
+            .and_then(|config| config.managed.as_ref())
+            .map(|managed| managed.executable.as_path())
+            .filter(|program| program.is_absolute());
+        match configured {
+            Some(program) => program.is_file().then(|| program.to_owned()),
+            None => catalogue::server(),
         }
     }
 
@@ -140,6 +171,15 @@ impl IndiServer {
             retire(equipment, &mut active).await?;
         }
         if let Some(candidate) = desired {
+            if candidate.view.mode == IndiServerMode::Managed && answers(candidate.view.port).await
+            {
+                return Err(DeviceError::new(
+                    ErrorKind::Conflict,
+                    "another program already uses the INDI port",
+                )
+                .with_reason("indi-port-in-use")
+                .with_arg("port", candidate.view.port.to_string()));
+            }
             candidate.provider.start().await?;
             if token.is_cancelled() {
                 candidate.provider.stop().await;
@@ -167,6 +207,10 @@ impl IndiServer {
                             .with_reason("indi-managed-unsupported"),
                     );
                 }
+                let program = self.program().ok_or_else(|| {
+                    DeviceError::not_supported("a private INDI server without indiserver")
+                        .with_reason("indi-server-missing")
+                })?;
                 let installed = catalogue::drivers().await?;
                 let drivers = settings
                     .drivers
@@ -187,12 +231,8 @@ impl IndiServer {
                             })
                     })
                     .collect::<DeviceResult<Vec<_>>>()?;
-                let executable = initial.managed.as_ref().map_or_else(
-                    || PathBuf::from("indiserver"),
-                    |config| config.executable.clone(),
-                );
                 let managed = IndiManagedConfig {
-                    executable,
+                    executable: program,
                     drivers,
                 };
                 (
@@ -204,6 +244,7 @@ impl IndiServer {
         Ok(IndiConfig {
             server,
             managed,
+            ports: settings.ports.clone(),
             ..initial
         })
     }
@@ -241,6 +282,17 @@ impl DeviceProvider for IndiServer {
             active.provider.open(ctx).await
         })
     }
+}
+
+/// Whether a program on this computer accepts connections at `port`.
+pub(crate) async fn answers(port: u16) -> bool {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    tokio::time::timeout(
+        Duration::from_millis(300),
+        tokio::net::TcpStream::connect(address),
+    )
+    .await
+    .is_ok_and(|connection| connection.is_ok())
 }
 
 async fn retire(equipment: &DeviceManager, active: &mut Option<ActiveServer>) -> DeviceResult<()> {
@@ -315,6 +367,7 @@ pub(crate) fn settings(value: IndiServerConfigDto) -> IndiServerSettings {
         host: value.host,
         port: value.port,
         drivers: value.drivers,
+        ports: value.ports,
     }
 }
 
@@ -327,6 +380,7 @@ fn view(saved: &IndiServerSettings) -> IndiServerConfigDto {
         host: saved.host.clone(),
         port: saved.port,
         drivers: saved.drivers.clone(),
+        ports: saved.ports.clone(),
     }
 }
 
@@ -339,6 +393,7 @@ fn bootstrap_view(config: &IndiConfig) -> IndiServerConfigDto {
         },
         host: config.server.ip().to_string(),
         port: config.server.port(),
+        ports: config.ports.clone(),
         drivers: config
             .managed
             .as_ref()
