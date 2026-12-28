@@ -385,6 +385,17 @@ async fn resources_list_read_and_template_on_both_protocol_versions() {
                 .await
                 .unwrap_or_else(|e| panic!("{uri}: {e}"));
             assert!(!read.contents.is_empty(), "{uri}");
+            // Nobody entered a site in this daemon, so the example must not pass for one.
+            let flag = match uri {
+                "ferrosky://site" => "configured",
+                "ferrosky://night" => "siteConfigured",
+                _ => continue,
+            };
+            let ResourceContents::TextResourceContents { text, .. } = &read.contents[0] else {
+                panic!("{uri} is text");
+            };
+            let value: Value = serde_json::from_str(text).unwrap();
+            assert_eq!(value[flag], false, "{uri}: {value}");
         }
 
         // A missing report, image or URI is a resource error, not an empty answer.

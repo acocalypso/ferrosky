@@ -59,12 +59,16 @@ async fn get_night(
         longitude: Angle::from_deg(configured.longitude_deg),
         elevation_m: configured.elevation_m,
     };
+    let site_configured = Some(configured.is_configured());
     let iers = core.iers().cloned();
-    tokio::task::spawn_blocking(move || forecast(at, &site, iers.as_deref()))
+    let night = tokio::task::spawn_blocking(move || forecast(at, &site, iers.as_deref()))
         .await
         .map_err(|_| ApiProblem::new(ProblemCode::Internal, "night calculation was interrupted"))?
-        .map(Json)
-        .map_err(problem)
+        .map_err(problem)?;
+    Ok(Json(NightForecast {
+        site_configured,
+        ..night
+    }))
 }
 
 pub(super) fn problem(error: CrossingError) -> ApiProblem {
@@ -127,6 +131,7 @@ fn forecast(
             illumination_fraction: moon_position.phase_fraction,
             horizon: crossings(&moon_events),
         },
+        site_configured: None,
     })
 }
 

@@ -61,10 +61,14 @@ async fn tile(
     png(core, id, Some(index)).await
 }
 /// Upload a panorama picture and convert it into a custom horizon landscape.
-#[utoipa::path(post,path="/landscapes/custom",operation_id="installLandscape",tag="landscapes",security(("bearer"=["admin"])),request_body(content=Vec<u8>,content_type="image/png"),responses((status=202,description="Convert panorama",body=Job)))]
-async fn install(State(core): State<CoreHandle>, data: axum::body::Bytes) -> ApiResult<Response> {
+#[utoipa::path(post,path="/landscapes/custom",operation_id="installLandscape",tag="landscapes",security(("bearer"=["admin"])),request_body(content=Vec<u8>,content_type="image/png"),params(("Prefer"=Option<String>,Header,description="Wait for the job (wait=N, seconds)")),responses((status=200,description="Finished job (Prefer: wait)",body=Job),(status=202,description="Convert panorama",body=Job)))]
+async fn install(
+    State(core): State<CoreHandle>,
+    wait: PreferWait,
+    data: axum::body::Bytes,
+) -> ApiResult<Response> {
     let job = core.install_landscape(data.to_vec())?;
-    Ok(job_response(&core, job, PreferWait(None)).await)
+    Ok(job_response(&core, job, wait).await)
 }
 pub(crate) fn routes() -> RouteTable<CoreHandle> {
     let table = route!(RouteTable::new(),GET "/landscapes"=>list,Scope::Read);

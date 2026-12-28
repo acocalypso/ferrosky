@@ -22,9 +22,10 @@ async fn status(State(core): State<CoreHandle>) -> ApiResult<axum::Json<SurveySt
 }
 
 /// Download DSS2 sky survey images for offline use.
-#[utoipa::path(post,path="/surveys/downloads",operation_id="downloadSurvey",tag="surveys",security(("bearer"=["admin"])),request_body=SurveyDownload,responses((status=202,description="Fetch missing DSS2 files",body=Job)))]
+#[utoipa::path(post,path="/surveys/downloads",operation_id="downloadSurvey",tag="surveys",security(("bearer"=["admin"])),request_body=SurveyDownload,params(("Prefer"=Option<String>,Header,description="Wait for the job (wait=N, seconds)")),responses((status=200,description="Finished job (Prefer: wait)",body=Job),(status=202,description="Fetch missing DSS2 files",body=Job)))]
 async fn start(
     State(core): State<CoreHandle>,
+    wait: PreferWait,
     Json(request): Json<SurveyDownload>,
 ) -> ApiResult<Response> {
     if request.order > MAX_DSS_ORDER {
@@ -34,14 +35,14 @@ async fn start(
         );
     }
     let job = core.survey_job(Some(request.order))?;
-    Ok(job_response(&core, job, PreferWait(None)).await)
+    Ok(job_response(&core, job, wait).await)
 }
 
 /// Delete all downloaded DSS2 sky survey images.
-#[utoipa::path(delete,path="/surveys/downloads",operation_id="deleteSurvey",tag="surveys",security(("bearer"=["admin"])),responses((status=202,description="Delete offline DSS2 files",body=Job)))]
-async fn remove(State(core): State<CoreHandle>) -> ApiResult<Response> {
+#[utoipa::path(delete,path="/surveys/downloads",operation_id="deleteSurvey",tag="surveys",security(("bearer"=["admin"])),params(("Prefer"=Option<String>,Header,description="Wait for the job (wait=N, seconds)")),responses((status=200,description="Finished job (Prefer: wait)",body=Job),(status=202,description="Delete offline DSS2 files",body=Job)))]
+async fn remove(State(core): State<CoreHandle>, wait: PreferWait) -> ApiResult<Response> {
     let job = core.survey_job(None)?;
-    Ok(job_response(&core, job, PreferWait(None)).await)
+    Ok(job_response(&core, job, wait).await)
 }
 
 use crate::extract::{Path, Query};

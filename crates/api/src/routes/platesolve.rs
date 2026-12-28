@@ -77,7 +77,9 @@ async fn solvers(State(core): State<CoreHandle>) -> axum::Json<PlateSolverStatus
 /// Download and install a Skyshot plate solving star index.
 #[utoipa::path(post, path = "/platesolve/solvers/skyshot/install", operation_id = "installSkyshotIndex", tag = "platesolve",
     security(("bearer" = ["admin"])), request_body = SolverInstallRequest,
+    params(("Prefer" = Option<String>, Header, description = "Wait for the job (wait=N, seconds)")),
     responses(
+        (status = 200, description = "Finished job (Prefer: wait)", body = Job),
         (status = 202, description = "`platesolve.skyshot.install` job; progress detail is a SolverInstallProgress", body = Job),
         (status = 400, description = "Malformed request", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Requires the admin scope", body = Problem, content_type = "application/problem+json"),
@@ -86,12 +88,13 @@ async fn solvers(State(core): State<CoreHandle>) -> axum::Json<PlateSolverStatus
     ))]
 async fn install_skyshot(
     State(core): State<CoreHandle>,
+    wait: PreferWait,
     Json(request): Json<SolverInstallRequest>,
 ) -> ApiResult<Response> {
     let job = core
         .skyshot_install_job(skyshot_package(request.package))
         .map_err(index_problem)?;
-    Ok(job_response(&core, job, PreferWait(None)).await)
+    Ok(job_response(&core, job, wait).await)
 }
 
 /// Delete an installed Skyshot star index package.

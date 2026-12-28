@@ -757,7 +757,7 @@ active profile. A target has `name`, `raDeg`, `decDeg` (J2000), optional `rotati
 
 #### Observing night and solar system
 
-`GET /night?at=<timestamp>` (read scope) uses the active profile site. The 24-hour forecast
+`GET /night?at=<timestamp>` (read scope) uses the active profile site; `siteConfigured` is `false` while that is only the example of a new profile. The 24-hour forecast
 window starts at local mean solar noon (`windowStart`, `windowEnd`). It returns `sunHorizon`,
 `civil`, `nautical` and `astronomical` crossings (`rising` and `falling` UTC times),
 `darkWindows` (Sun below -18 degrees, clipped to the window; empty without astronomical

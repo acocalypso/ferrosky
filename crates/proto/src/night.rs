@@ -70,4 +70,8 @@ pub struct NightForecast {
     pub dark_windows: Vec<DarkWindow>,
     /// Moon position, phase and crossings during the forecast.
     pub moon: NightMoon,
+    /// `false` while nobody entered the observing site: the times are those of the example site of a
+    /// new profile. Absent from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_configured: Option<bool>,
 }

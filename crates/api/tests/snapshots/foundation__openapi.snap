@@ -15827,6 +15827,13 @@ expression: doc
             "$ref": "#/components/schemas/NightCrossings",
             "description": "Nautical twilight, Sun at −12 degrees."
           },
+          "siteConfigured": {
+            "description": "`false` while nobody entered the observing site: the times are those of the example site of a\nnew profile. Absent from an older daemon.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "sunHorizon": {
             "$ref": "#/components/schemas/NightCrossings",
             "description": "Standard sea-level sunrise and sunset."
@@ -43823,6 +43830,20 @@ expression: doc
     "/landscapes/custom": {
       "post": {
         "operationId": "installLandscape",
+        "parameters": [
+          {
+            "description": "Wait for the job (wait=N, seconds)",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "image/png": {
@@ -43839,6 +43860,16 @@ expression: doc
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Finished job (Prefer: wait)"
+          },
           "202": {
             "content": {
               "application/json": {
@@ -48632,6 +48663,20 @@ expression: doc
     "/platesolve/solvers/skyshot/install": {
       "post": {
         "operationId": "installSkyshotIndex",
+        "parameters": [
+          {
+            "description": "Wait for the job (wait=N, seconds)",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -48643,6 +48688,16 @@ expression: doc
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Finished job (Prefer: wait)"
+          },
           "202": {
             "content": {
               "application/json": {
@@ -57651,7 +57706,31 @@ expression: doc
     "/surveys/downloads": {
       "delete": {
         "operationId": "deleteSurvey",
+        "parameters": [
+          {
+            "description": "Wait for the job (wait=N, seconds)",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Finished job (Prefer: wait)"
+          },
           "202": {
             "content": {
               "application/json": {
@@ -57725,6 +57804,20 @@ expression: doc
       },
       "post": {
         "operationId": "downloadSurvey",
+        "parameters": [
+          {
+            "description": "Wait for the job (wait=N, seconds)",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -57736,6 +57829,16 @@ expression: doc
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Finished job (Prefer: wait)"
+          },
           "202": {
             "content": {
               "application/json": {

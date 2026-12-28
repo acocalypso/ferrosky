@@ -15,6 +15,10 @@ under a new version heading.
 - The updater tries a broken connection again, up to three times, instead of giving up at once.
 - The phone app installs its own updates. Before, it found them but refused them. The app in the 0.2.37 pre-release was
   replaced on 2026-12-28; install that one by hand if yours is older.
+- AI programs no longer take the example site of a new profile for the real one: the site and the night data say when
+  nobody has entered a site yet (`siteConfigured` in `GET /night`).
+- Uploading a landscape, downloading or deleting survey pictures and installing the Skyshot index can be waited for with
+  `Prefer: wait=N`, like every other job.
 
 ## [0.2.37] - 2026-12-27
 

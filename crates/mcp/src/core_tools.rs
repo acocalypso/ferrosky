@@ -229,7 +229,8 @@ fn status_tools() -> Vec<ToolSpec> {
         read(
             "get_night",
             "Sun and moon times of an observing night: twilight crossings, dark windows and the \
-             moon.",
+             moon. With `siteConfigured: false` they are for an example site: ask for the real \
+             one and set it with `sync_site`.",
             vec![Param::text(
                 "at",
                 "A time inside the night, RFC 3339. Default now.",

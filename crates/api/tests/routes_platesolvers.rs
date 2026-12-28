@@ -24,7 +24,8 @@ use ferrosky_app::{
     tokens::TokenStore,
 };
 use ferrosky_proto::{
-    EventsResponse, Job, PlateSolver, PlateSolverStatus, Scope, SolverPackageId, SolverState, Uuid,
+    EventsResponse, Job, JobState, PlateSolver, PlateSolverStatus, Scope, SolverPackageId,
+    SolverState, Uuid,
 };
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
@@ -412,10 +413,43 @@ async fn survey_inventory_is_local_and_changes_are_admin_only() {
         let response = rig.call(Method::POST, path, &admin, Some(body)).await;
         assert!(response.status().is_client_error());
     }
+}
+
+#[tokio::test]
+async fn survey_and_landscape_jobs_can_be_waited_for() {
+    let rig = Rig::new(None).await;
+    let admin = rig.token(Scope::Admin);
+    let path = "/surveys/downloads";
     let response = rig.call(Method::DELETE, path, &admin, None).await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let job: Job = json_body(response).await;
     assert_eq!(job.kind, "surveys.delete");
+
+    // With `Prefer: wait` the answer is the finished job; an unreadable panorama fails in it.
+    let first = format!("/jobs/{}", job.id);
+    for (method, path, body, state) in [
+        (Method::GET, first.as_str(), "", JobState::Succeeded),
+        (Method::DELETE, path, "", JobState::Succeeded),
+        (
+            Method::POST,
+            "/landscapes/custom",
+            "no picture",
+            JobState::Failed,
+        ),
+    ] {
+        let request = Request::builder()
+            .method(method)
+            .uri(format!("/api/v1{path}"))
+            .header(header::AUTHORIZATION, &admin)
+            .header("prefer", "wait=30")
+            .extension(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 49_000))));
+        let request = request.body(Body::from(body)).unwrap();
+        let response = rig.app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert_eq!(response.headers()["preference-applied"], "wait=30");
+        let job: Job = json_body(response).await;
+        assert_eq!(job.state, state, "{path}");
+    }
 }
 
 #[tokio::test]

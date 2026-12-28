@@ -13490,6 +13490,11 @@ export interface components {
             moon: components["schemas"]["NightMoon"];
             /** @description Nautical twilight, Sun at −12 degrees. */
             nautical: components["schemas"]["NightCrossings"];
+            /**
+             * @description `false` while nobody entered the observing site: the times are those of the example site of a
+             *     new profile. Absent from an older daemon.
+             */
+            siteConfigured?: boolean | null;
             /** @description Standard sea-level sunrise and sunset. */
             sunHorizon: components["schemas"]["NightCrossings"];
             /**
@@ -30382,7 +30387,10 @@ export interface operations {
     installLandscape: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Wait for the job (wait=N, seconds) */
+                Prefer?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -30392,6 +30400,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Finished job (Prefer: wait) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
             /** @description Convert panorama */
             202: {
                 headers: {
@@ -33754,7 +33771,10 @@ export interface operations {
     installSkyshotIndex: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Wait for the job (wait=N, seconds) */
+                Prefer?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33764,6 +33784,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Finished job (Prefer: wait) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
             /** @description `platesolve.skyshot.install` job; progress detail is a SolverInstallProgress */
             202: {
                 headers: {
@@ -39987,7 +40016,10 @@ export interface operations {
     downloadSurvey: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Wait for the job (wait=N, seconds) */
+                Prefer?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -39997,6 +40029,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Finished job (Prefer: wait) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
             /** @description Fetch missing DSS2 files */
             202: {
                 headers: {
@@ -40020,12 +40061,24 @@ export interface operations {
     deleteSurvey: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Wait for the job (wait=N, seconds) */
+                Prefer?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Finished job (Prefer: wait) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
             /** @description Delete offline DSS2 files */
             202: {
                 headers: {

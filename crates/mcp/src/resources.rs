@@ -75,7 +75,8 @@ pub const STATIC: &[StaticResource] = &[
     StaticResource {
         uri: "ferrosky://site",
         name: "site",
-        description: "The observing site of the active profile: position, elevation and time zone.",
+        description: "The observing site of the active profile: position, elevation and time zone. \
+                      With `configured: false` it is only an example: ask for the real site.",
         mime: "application/json",
     },
     StaticResource {
@@ -229,6 +230,28 @@ async fn operation(runner: &Runner<'_>, id: &str, args: Value) -> Result<Content
     }
 }
 
+/// The site, with `configured: false` while it is only the example of a new profile. A program
+/// would otherwise take those coordinates for the real ones.
+async fn site(runner: &Runner<'_>) -> Result<Content, ReadError> {
+    let call = async |id| match runner.call(id, &json!({}), None).await {
+        Ok(outcome) if outcome.status < 400 => Ok(outcome),
+        Ok(outcome) => Err(failure(&crate::output::from_outcome(&outcome))),
+        Err(output) => Err(failure(&output)),
+    };
+    let mut outcome = call("get_site").await?;
+    let profile = call("get_active").await?;
+    let configured = serde_json::from_slice::<Value>(&profile.body)
+        .ok()
+        .and_then(|profile| profile.get("siteConfigured").cloned());
+    if let (Some(configured), Ok(Value::Object(mut site))) =
+        (configured, serde_json::from_slice(&outcome.body))
+    {
+        site.insert("configured".to_owned(), configured);
+        outcome.body = Value::Object(site).to_string().into_bytes();
+    }
+    json_content(crate::output::from_outcome(&outcome))
+}
+
 /// Read a resource. Every read goes through the backend of `runner`.
 ///
 /// # Errors
@@ -245,7 +268,7 @@ pub async fn read(runner: &Runner<'_>, resolved: &Resolved) -> Result<Content, R
             };
             json_content(runner.run(spec, Map::new()).await)
         }
-        Resolved::Site => operation(runner, "get_site", json!({})).await,
+        Resolved::Site => site(runner).await,
         Resolved::LatestImage => image_content(runner.image(&Map::new()).await),
         Resolved::Image(id) => {
             let mut args = Map::new();
