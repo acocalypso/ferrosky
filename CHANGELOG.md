@@ -10,6 +10,8 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.44] - 2026-12-28
+
 ### Added
 
 - A project of the night plan can be deleted, in the desktop app and in the web interface.
@@ -682,7 +684,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.43...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.44...HEAD
+[0.2.44]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.44
 [0.2.43]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.43
 [0.2.40]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.40
 [0.2.37]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.37
