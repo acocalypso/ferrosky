@@ -30,6 +30,8 @@ pub const SCHEMA: u32 = 1;
 
 /// Pre-releases looked at, newest first. One without a feed is skipped.
 const PREVIEWS: usize = 5;
+/// The pauses before a broken transfer is tried again.
+const PAUSES: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 const MAX_FEED: u64 = 1024 * 1024;
 const MAX_SIGNATURE: u64 = 16 * 1024;
 const MAX_PACKAGE: u64 = 1024 * 1024 * 1024;
@@ -418,7 +420,33 @@ async fn get(http: &reqwest::Client, url: &str) -> Result<reqwest::Response> {
     }
 }
 
+/// Wait before a transfer that the network broke off is tried again.
+///
+/// # Errors
+/// The error itself, when it is of another kind or no try is left.
+async fn try_again(error: UpdateError, pauses: &mut std::slice::Iter<'_, Duration>) -> Result<()> {
+    let UpdateError::Unreachable(reason) = &error else {
+        return Err(error);
+    };
+    let Some(pause) = pauses.next() else {
+        return Err(error);
+    };
+    tracing::debug!(%reason, "a transfer of the updater broke off");
+    tokio::time::sleep(*pause).await;
+    Ok(())
+}
+
 async fn read(http: &reqwest::Client, url: &str, max: u64) -> Result<Vec<u8>> {
+    let mut pauses = PAUSES.iter();
+    loop {
+        match read_once(http, url, max).await {
+            Err(error) => try_again(error, &mut pauses).await?,
+            bytes => return bytes,
+        }
+    }
+}
+
+async fn read_once(http: &reqwest::Client, url: &str, max: u64) -> Result<Vec<u8>> {
     let mut response = get(http, url).await?;
     let mut bytes = Vec::new();
     while let Some(chunk) = response
@@ -504,6 +532,21 @@ impl Drop for Part {
 }
 
 async fn fetch(
+    http: &reqwest::Client,
+    package: &Package,
+    file: &Path,
+    step: &(dyn Fn(u64) + Sync),
+) -> Result<()> {
+    let mut pauses = PAUSES.iter();
+    loop {
+        match fetch_once(http, package, file, step).await {
+            Err(error) => try_again(error, &mut pauses).await?,
+            done => return done,
+        }
+    }
+}
+
+async fn fetch_once(
     http: &reqwest::Client,
     package: &Package,
     file: &Path,

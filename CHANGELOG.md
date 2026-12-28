@@ -10,6 +10,12 @@ under a new version heading.
 
 ## [Unreleased]
 
+### Fixed
+
+- The updater tries a broken connection again, up to three times, instead of giving up at once.
+- The phone app installs its own updates. Before, it found them but refused them. The app in the 0.2.37 pre-release was
+  replaced on 2026-12-28; install that one by hand if yours is older.
+
 ## [0.2.37] - 2026-12-27
 
 ### Added

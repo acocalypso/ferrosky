@@ -18,7 +18,8 @@ use super::helper::{Helper, Host, Phase, Places, Request, State, Step};
 
 type Files = Arc<Mutex<HashMap<String, Vec<u8>>>>;
 
-/// Answers GET requests from a map; everything else is not there.
+/// Answers GET requests from a map; everything else is not there. An entry `cut <path>` breaks the
+/// connection once in the middle of that file.
 async fn serve(files: Files) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -30,7 +31,11 @@ async fn serve(files: Files) -> String {
                 let count = socket.read(&mut request).await.unwrap_or(0);
                 let request = String::from_utf8_lossy(&request[..count]).into_owned();
                 let path = request.split(' ').nth(1).unwrap_or("/").to_owned();
-                let body = files.lock().get(&path).cloned();
+                let (body, cut) = {
+                    let mut files = files.lock();
+                    let cut = files.remove(&format!("cut {path}")).is_some();
+                    (files.get(&path).cloned(), cut)
+                };
                 let status = if body.is_some() {
                     "200 OK"
                 } else {
@@ -42,7 +47,8 @@ async fn serve(files: Files) -> String {
                     body.len()
                 );
                 let _ = socket.write_all(head.as_bytes()).await;
-                let _ = socket.write_all(&body).await;
+                let end = if cut { body.len() / 2 } else { body.len() };
+                let _ = socket.write_all(&body[..end]).await;
             });
         }
     });
@@ -373,4 +379,44 @@ fn there_is_no_source_without_a_key() {
         None
     );
     assert!(ReleaseSource::configured(None, Some("key")).is_some());
+}
+
+#[tokio::test]
+async fn a_broken_connection_is_tried_again() {
+    let server = Server::new().await;
+    server.publish("0.3.0", true);
+    let source = server.source();
+    let http = source.client().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let cut = |path: String| {
+        server
+            .files
+            .lock()
+            .insert(format!("cut {path}"), Vec::new())
+    };
+
+    cut(format!("/latest/download/{FEED}"));
+    let release = source.latest(&http, Channel::Stable).await.unwrap();
+    let release = release.expect("the second try reads the feed");
+    assert_eq!(release.version, NEW);
+
+    cut("/files/ferrosky_0.3.0_test.deb".to_owned());
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let files = super::feed::download(
+        &http,
+        &release.packages,
+        folder.path(),
+        &cancel,
+        &|_: f64| {},
+    )
+    .await
+    .unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(
+        server
+            .files
+            .lock()
+            .keys()
+            .all(|key| !key.starts_with("cut "))
+    );
 }
