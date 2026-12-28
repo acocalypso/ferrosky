@@ -164,6 +164,19 @@ export async function image(path: string, signal?: AbortSignal): Promise<Blob> {
   return response.blob();
 }
 
+/** The diagnostics bundle (a zip). */
+export async function diagnosticsBundle(options: Schemas["DiagnosticsOptions"], signal?: AbortSignal): Promise<Blob> {
+  const request = new Request(`${apiBase()}/system/diagnostics`, {
+    method: "POST",
+    body: JSON.stringify(options),
+    headers: { "Content-Type": "application/json" },
+    ...(signal ? { signal } : {}),
+  });
+  const response = await send(request, UPLOAD_TIMEOUT_MS);
+  if (!response.ok) throw ApiProblem.from(response.status, await response.text());
+  return response.blob();
+}
+
 /** POST a file, or a form with files; the answer is the started job. */
 export async function upload(path: string, body: FormData | Blob, signal?: AbortSignal): Promise<Schemas["Job"]> {
   const request = new Request(apiBase() + path, { method: "POST", body, ...(signal ? { signal } : {}) });

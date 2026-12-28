@@ -3,7 +3,7 @@
 ## Diagnostics bundle
 
 dialogs-diagnostics-bundle = Diagnosepaket
-dialogs-diagnostics-intro = Erstellt ein ZIP-Archiv mit Version und Systeminformationen von Ferrosky, Konfiguration, aktivem Profil, Geräte- und Guiding-Zustand, letzten Aufträgen und Ereignissen, Logs und Absturzberichten. Das Paket vor dem Weitergeben mit einem Fehlerbericht prüfen.
+dialogs-diagnostics-intro = Erstellt ein ZIP-Archiv mit Version und Systeminformationen von Ferrosky, Konfiguration, aktivem Profil, Geräte- und Guiding-Zustand, allem, was in den letzten Tagen passiert ist, der letzten Sequenz, Sitzungsberichten, Logs und Absturzberichten von Ferrosky und dieser App. Das Paket vor dem Weitergeben mit einem Fehlerbericht prüfen.
 dialogs-diagnostics-privacy = Der API-Tokenspeicher wird nicht aufgenommen. Erkannte Zugangsdaten werden maskiert und das Benutzerverzeichnis durch ~ ersetzt. Den genauen Standort nur bei Bedarf einschließen.
 dialogs-diagnostics-days = Logs der letzten Tage
 dialogs-diagnostics-guide-logs = Guiding-Logs

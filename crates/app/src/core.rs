@@ -264,6 +264,7 @@ struct CoreInner {
     tokens: Arc<TokenStore>,
     bus: EventBus<Event>,
     journal: Arc<Journal<JournalEntry>>,
+    activity: crate::activity::Activity,
     config: DaemonConfig,
     paths: Paths,
     clock: Arc<dyn Clock>,
@@ -410,6 +411,8 @@ impl Core {
         let bus = EventBus::<Event>::new(BUS_CAPACITY, clock.clone());
         let journal = Arc::new(Journal::<JournalEntry>::new(JOURNAL_CAPACITY));
         spawn_journal_pump(&bus, journal.clone());
+        let activity = crate::activity::Activity::open(&paths.logs, &paths.data);
+        let activity_events = bus.subscribe();
 
         let profiles = Arc::new(ProfileStore::open(&paths.profiles, clock.clone())?);
         let sim_enabled = sim || config.sim.is_some();
@@ -774,6 +777,7 @@ impl Core {
             tokens,
             bus,
             journal,
+            activity,
             config,
             paths,
             started_at: clock.now(),
@@ -804,6 +808,18 @@ impl Core {
         core.spawn_close_on_unsafe(core.0.shutdown.clone());
         core.watch_camera_defaults();
         core.watch_log_level();
+        {
+            let inner = Arc::downgrade(&core.0);
+            core.0.activity.follow(
+                activity_events,
+                move || {
+                    inner
+                        .upgrade()
+                        .map_or_default(|inner| CoreHandle(inner).metrics())
+                },
+                core.0.shutdown.clone(),
+            );
+        }
         if peer_guider {
             // Connecting only starts the mirror; it works while the link is still down.
             let guider = core.0.guider.clone();
@@ -1337,6 +1353,11 @@ impl CoreHandle {
     #[must_use]
     pub fn journal(&self) -> &Journal<JournalEntry> {
         &self.0.journal
+    }
+    /// The log of everything the daemon did (`<logs>/activity.<date>.log`).
+    #[must_use]
+    pub fn activity(&self) -> &crate::activity::Activity {
+        &self.0.activity
     }
     /// Daemon configuration.
     #[must_use]

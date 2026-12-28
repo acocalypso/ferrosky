@@ -134,7 +134,7 @@
   "sequence.template.calibration": "Flats und Darks am Ende der Sequenz",
   "sequence.night.now": "Planer",
   "sequence.night.noDecision": "Noch keine Entscheidung.",
-  "sequence.night.done": "Für heute Nacht sind keine weiteren Aufnahmen geplant.",
+  "sequence.night.done": "Im Moment gibt es nichts mehr aufzunehmen.",
   "sequence.night.waitUntil": "{reason} Bis {time}.",
   "sequence.night.exposing": "Gewählt: {target}, Filter {filter}, {time}",
   "sequence.night.noFilter": "Kein Filter",

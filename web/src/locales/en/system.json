@@ -397,5 +397,20 @@
   "system.solvers.paths": "The paths of Arcsec and ASTAP are set in the desktop app on the computer that runs Ferrosky.",
   "system.solvers.progress": "{done} of {total}",
   "system.solvers.install": "Install ({size})",
-  "system.solvers.package": "{download} download, {disk} on disk, field {min}° to {max}°"
+  "system.solvers.package": "{download} download, {disk} on disk, field {min}° to {max}°",
+  "system.part.diagnostics": "Report a problem",
+  "system.diagnostics.title": "Diagnostics bundle",
+  "system.diagnostics.intro": "A zip file that shows what Ferrosky did: every action with its result, devices, images, guiding, the last sequence, settings and logs. Attach it when you report a problem and write down roughly when it happened.",
+  "system.diagnostics.privacy": "Passwords and access tokens are left out and your site is rounded. Pictures are not included. Look through the file before you share it.",
+  "system.diagnostics.days": "Period",
+  "system.diagnostics.days.one": "{count} day",
+  "system.diagnostics.days.other": "{count} days",
+  "system.diagnostics.guideLogs": "Guide logs",
+  "system.diagnostics.incidents": "The 3 newest guiding incidents, with guide camera pictures",
+  "system.diagnostics.location": "Exact site",
+  "system.diagnostics.contents": "{count} files, {size} before compression",
+  "system.diagnostics.create": "Save bundle",
+  "system.diagnostics.saved": "The bundle is saved.",
+  "system.diagnostics.inApp": "This app cannot save files. Open Ferrosky in the browser of this device to save the bundle.",
+  "system.diagnostics.report": "Report the problem on GitHub"
 }

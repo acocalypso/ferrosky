@@ -252,7 +252,8 @@ Pictures, profiles and settings stay. Which installation updates in which way is
 | Password forgotten | `ferrosky password` on the computer with Ferrosky. |
 | An update fails | Start it again. The version you have keeps working. |
 
-**Report a problem:** choose **Settings > Help > Create diagnostics bundle** and open an
+**Report a problem:** choose **Settings > Help > Create diagnostics bundle**, or **System > Report a problem** in the
+browser. The file holds everything that happened in the last days, from the devices to the sequence. Then open an
 [issue](https://github.com/acocalypso/ferrosky/issues). Look through the file before you attach it, because an issue is public. Say
 what you did, what you expected and what happened, with system, version and device.
 

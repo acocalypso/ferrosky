@@ -397,5 +397,20 @@
   "system.solvers.paths": "Die Pfade von Arcsec und ASTAP stellst du in der Desktop-App auf dem Computer ein, auf dem Ferrosky läuft.",
   "system.solvers.progress": "{done} von {total}",
   "system.solvers.install": "Installieren ({size})",
-  "system.solvers.package": "{download} Download, {disk} auf der Festplatte, Bildfeld {min}° bis {max}°"
+  "system.solvers.package": "{download} Download, {disk} auf der Festplatte, Bildfeld {min}° bis {max}°",
+  "system.part.diagnostics": "Problem melden",
+  "system.diagnostics.title": "Diagnosepaket",
+  "system.diagnostics.intro": "Eine ZIP-Datei, die zeigt, was Ferrosky getan hat: jede Aktion mit ihrem Ergebnis, Geräte, Aufnahmen, Guiding, die letzte Sequenz, Einstellungen und Protokolle. Hänge sie an, wenn du ein Problem meldest, und schreib dazu, wann es ungefähr passiert ist.",
+  "system.diagnostics.privacy": "Passwörter und Zugangsschlüssel sind nicht enthalten, dein Standort ist gerundet. Bilder sind nicht dabei. Sieh dir die Datei an, bevor du sie weitergibst.",
+  "system.diagnostics.days": "Zeitraum",
+  "system.diagnostics.days.one": "{count} Tag",
+  "system.diagnostics.days.other": "{count} Tage",
+  "system.diagnostics.guideLogs": "Guiding-Protokolle",
+  "system.diagnostics.incidents": "Die 3 neuesten Guiding-Vorfälle, mit Bildern der Guiding-Kamera",
+  "system.diagnostics.location": "Genauer Standort",
+  "system.diagnostics.contents": "{count} Dateien, {size} vor dem Komprimieren",
+  "system.diagnostics.create": "Paket speichern",
+  "system.diagnostics.saved": "Das Paket ist gespeichert.",
+  "system.diagnostics.inApp": "Diese App kann keine Dateien speichern. Öffne Ferrosky im Browser dieses Geräts, um das Paket zu speichern.",
+  "system.diagnostics.report": "Problem auf GitHub melden"
 }

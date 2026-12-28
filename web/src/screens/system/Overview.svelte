@@ -23,6 +23,7 @@
     access: "connect",
     plugins: "plugin",
     update: "download",
+    diagnostics: "info",
   };
 
   let loadedAt = $state(Date.now());

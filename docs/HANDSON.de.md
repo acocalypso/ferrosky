@@ -261,7 +261,8 @@ Bilder, Profile und Einstellungen bleiben erhalten. Wie welche Installation aktu
 | Passwort vergessen | `ferrosky password` auf dem Rechner mit Ferrosky. |
 | Eine Aktualisierung schlägt fehl | Starte sie noch einmal. Die vorhandene Version läuft weiter. |
 
-**Ein Problem melden:** Wähle **Einstellungen > Hilfe > Diagnosepaket erstellen** und öffne ein
+**Ein Problem melden:** Wähle **Einstellungen > Hilfe > Diagnosepaket erstellen**, im Browser **System > Problem melden**. Die Datei
+enthält alles, was in den letzten Tagen passiert ist, von den Geräten bis zur Sequenz. Öffne dann ein
 [Issue](https://github.com/acocalypso/ferrosky/issues), gern auf Deutsch. Sieh dir die Datei an, bevor du sie anhängst, denn ein Issue ist öffentlich.
 Schreib, was du getan hast, was du erwartet hast und was passiert ist, dazu System, Version und Gerät.
 

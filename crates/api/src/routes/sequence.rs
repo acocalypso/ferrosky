@@ -356,6 +356,7 @@ fn launch(
                 },
                 move |ctx| async move {
                     let _hold = hold;
+                    api.0.host.core.activity().sequence_started(&definition);
                     let runner = &api.0.runner;
                     let result = run(&api, &start, skip_validation, &registry, &ctx).await;
                     api.0.host.profile_authorization.clear();

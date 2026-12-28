@@ -71,6 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(launch::Command::Run(flag)) => Ok(flag),
         Err(error) => Err(error),
     };
+    ferrosky_app::diagnostics::install_panic_hook(diagnostics::crash_dir());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;

@@ -12,7 +12,10 @@
 //! | `profiles/active.json`, `profiles/list.json` | active profile (site rounded, names masked), profile list |
 //! | `equipment.json` | slots, selection, connection, properties, discovery, USB, serial ports, claims |
 //! | `state.json` | guider status/settings/algorithms/coach, imaging state, recent jobs and events |
-//! | `logs/` | daemon logs of the last `days` days (capped), the in-memory log ring |
+//! | `updates.json` | installed version, channel and the outcome of the last update |
+//! | `sequence.json` | the sequence that was started last |
+//! | `reports/` | session reports of the last `days` days |
+//! | `logs/` | daemon and activity logs of the last `days` days (capped), the in-memory log ring |
 //! | `guide-logs/` | the internal guider's guide logs of the last `days` days (optional) |
 //! | `incidents/` | incident list, optionally the archives of the three newest incidents |
 //! | `crash/` | panic reports ([`panic`]), within the log size cap |
@@ -58,6 +61,8 @@ const MIB: u64 = 1024 * 1024;
 pub const DEFAULT_DAYS: u32 = 3;
 /// Most days of logs.
 pub const MAX_DAYS: u32 = 14;
+/// Most bytes that a log may grow between listing and writing the bundle.
+const MAX_LOG_GROWTH_BYTES: u64 = MIB;
 /// Largest part of one log file taken (its newest bytes).
 pub const MAX_LOG_FILE_BYTES: u64 = 20 * MIB;
 /// Most bytes of daemon logs and crash reports in a bundle.
@@ -80,6 +85,8 @@ const TEXT_EXTENSIONS: [&str; 6] = ["txt", "log", "json", "csv", "toml", "md"];
 pub const MAX_EVENTS: usize = 500;
 /// Most recent jobs in `state.json`.
 pub const MAX_JOBS: usize = 50;
+/// Most session reports in a bundle.
+const MAX_REPORTS: usize = 10;
 /// Most recent guide steps in `state.json`.
 const MAX_GUIDE_STEPS: usize = 200;
 /// Longest event or state description.
@@ -150,7 +157,12 @@ enum Content {
     /// Final (already masked) text.
     Text(String),
     /// The newest `len` bytes of a text file, masked while writing.
-    File { path: PathBuf, len: u64 },
+    /// `listed` is its size when the bundle was put together: a log that grew since is not cut.
+    File {
+        path: PathBuf,
+        len: u64,
+        listed: u64,
+    },
     /// An incident archive, fetched by [`Bundle::write`] when it is written; its text entries
     /// are masked.
     Incident { id: String, estimate: u64 },
@@ -499,11 +511,19 @@ fn build(core: &CoreHandle, options: BundleOptions, live: Live) -> Bundle {
         ),
         Entry::text("equipment.json", masker.json(live.equipment, keep)),
         Entry::text(
+            "updates.json",
+            masker.json(val(&core.updates().describe()), keep),
+        ),
+        Entry::text(
             "state.json",
             masker.json(state_json(core, &live.algorithms, &live.coach), keep),
         ),
     ];
+    if let Some(document) = read_json(&core.paths().data.join(crate::activity::LAST_SEQUENCE)) {
+        entries.push(Entry::text("sequence.json", masker.json(document, keep)));
+    }
     let mut notes = Vec::new();
+    entries.extend(report_entries(core, cutoff, &masker, keep, &mut notes));
     // crash reports first: they share the log budget and matter most
     let mut log_budget = MAX_LOG_TOTAL_BYTES;
     let crash = capped(
@@ -554,6 +574,50 @@ fn build(core: &CoreHandle, options: BundleOptions, live: Live) -> Bundle {
         entries,
         guard: None,
     }
+}
+
+/// A JSON file of the daemon, unless it is missing, damaged or too large to parse.
+fn read_json(path: &Path) -> Option<Value> {
+    if fs::metadata(path).ok()?.len() > MAX_PARSED_JSON_BYTES {
+        return None;
+    }
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+/// The newest session reports since `cutoff`.
+fn report_entries(
+    core: &CoreHandle,
+    cutoff: jiff::Timestamp,
+    masker: &Masker,
+    keep_location: bool,
+    notes: &mut Vec<String>,
+) -> Vec<Entry> {
+    let Ok(read) = fs::read_dir(core.paths().data.join("reports")) else {
+        return Vec::new();
+    };
+    let mut files: Vec<(jiff::Timestamp, PathBuf)> = read
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .filter_map(|p| Some((modified(&p)?, p)))
+        .filter(|(m, _)| *m >= cutoff)
+        .collect();
+    files.sort_by(|a, b| b.cmp(a));
+    if files.len() > MAX_REPORTS {
+        notes.push(format!(
+            "{} older session reports omitted",
+            files.len() - MAX_REPORTS
+        ));
+        files.truncate(MAX_REPORTS);
+    }
+    files
+        .iter()
+        .filter_map(|(_, path)| {
+            let name = safe_name(&path.file_stem()?.to_string_lossy());
+            let report = masker.json(read_json(path)?, keep_location);
+            Some(Entry::text(format!("reports/{name}.json"), report))
+        })
+        .collect()
 }
 
 /// `name`, or `name` with `-2`, `-3`... before its extension when already taken.
@@ -791,6 +855,7 @@ fn file_entry(dir: &str, path: &Path, cap: u64) -> Option<Entry> {
         content: Content::File {
             path: path.to_path_buf(),
             len: len.min(cap),
+            listed: len,
         },
     })
 }
@@ -901,8 +966,12 @@ fn readme(
                                USB devices (VID/PID), serial ports and device claims\n\
          state.json            guider status, settings and algorithms, coach, imaging state,\n\
                                recent jobs and recent events\n\
-         logs/                 daemon logs of the last days, newest first; ring-buffer.txt is\n\
-                               the in-memory log of this run\n\
+         updates.json          installed version, channel and the last update\n\
+         sequence.json         the sequence that was started last, if any\n\
+         reports/              session reports of the last days\n\
+         logs/                 daemon logs of the last days, newest first. activity.<date>.log\n\
+                               tells what happened, step by step: start there.\n\
+                               ring-buffer.txt is the in-memory log of this run\n\
          guide-logs/           the internal guider's guide logs of the last days\n\
          incidents/            guiding incident list (and archives when requested)\n\
          crash/                panic reports of the daemon\n\n\
@@ -1035,7 +1104,9 @@ fn write_zip(
                 zip.start_file(unique_name(&mut names, &entry.name), text_options)?;
                 zip.write_all(text.as_bytes())?;
             }
-            Content::File { path, len } => {
+            Content::File { path, len, listed } => {
+                let grown = fs::metadata(&path).map_or(0, |m| m.len().saturating_sub(listed));
+                let len = len + grown.min(MAX_LOG_GROWTH_BYTES);
                 zip.start_file(unique_name(&mut names, &entry.name), text_options)?;
                 write_tail(&path, len, masker, &mut zip)?;
             }
@@ -1259,6 +1330,7 @@ mod tests {
                 content: Content::File {
                     path: log,
                     len: 100,
+                    listed: 100,
                 },
             },
             Entry {

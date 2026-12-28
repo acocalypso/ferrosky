@@ -125,7 +125,7 @@ mod linux {
     use rustix::io::Errno;
     use rustix::process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid};
     use tempfile::{Builder, TempDir};
-    use tokio::io::{AsyncRead, AsyncWrite};
+    use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWrite, BufReader};
     use tokio::net::unix::pipe::Sender;
     use tokio::process::{Child, Command};
     use tokio::runtime::Handle;
@@ -156,6 +156,31 @@ mod linux {
         /// A filesystem, subprocess, or FIFO operation failed.
         #[error("managed INDI server I/O failed: {0}")]
         Io(#[from] io::Error),
+    }
+
+    /// Lines of the server and its drivers logged per minute. A noisy driver must not fill the disk.
+    const MAX_LINES_PER_MINUTE: u32 = 120;
+
+    /// Copy what the server and its drivers say into the log until they end. Reading goes on when
+    /// lines are left out, because a full pipe would stop the drivers.
+    async fn log_messages(messages: impl AsyncRead + Unpin) {
+        let mut lines = BufReader::new(messages).split(b'\n');
+        let (mut minute, mut count) = (Instant::now(), 0_u32);
+        while let Ok(Some(line)) = lines.next_segment().await {
+            if minute.elapsed() >= Duration::from_mins(1) {
+                if count > MAX_LINES_PER_MINUTE {
+                    tracing::info!(target: "ferrosky_indi::server", "{} lines left out", count - MAX_LINES_PER_MINUTE);
+                }
+                (minute, count) = (Instant::now(), 0);
+            }
+            count = count.saturating_add(1);
+            let text = String::from_utf8_lossy(&line);
+            let text = text.trim();
+            if count <= MAX_LINES_PER_MINUTE && !text.is_empty() {
+                let text: String = text.chars().take(500).collect();
+                tracing::info!(target: "ferrosky_indi::server", "{text}");
+            }
+        }
     }
 
     /// Owns an `indiserver` child and a private FIFO directory.
@@ -192,14 +217,17 @@ mod linux {
                     );
                 let socket = directory.path().join("indiserver.sock");
                 let local_socket = super::supports_local_socket(&help).then_some(socket.as_path());
-                let child = Command::new(&config.program)
+                let mut child = Command::new(&config.program)
                     .args(config.args(&fifo, local_socket))
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
-                    .stderr(Stdio::null())
+                    .stderr(Stdio::piped())
                     .process_group(0)
                     .kill_on_drop(true)
                     .spawn()?;
+                if let Some(messages) = child.stderr.take() {
+                    tokio::spawn(log_messages(messages));
+                }
                 Ok::<_, io::Error>(Self {
                     child,
                     fifo,

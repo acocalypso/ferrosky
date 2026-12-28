@@ -2012,8 +2012,9 @@ One bundle per daemon is created at a time. A download requested while another i
 created gets `409 resource-busy`; retry when the first download has finished. The preview is
 not limited and does not read device properties.
 
-The archive contains daemon and equipment state, effective configuration, profile information,
-logs and any recent panic reports (crash reports share the 50 MiB log budget). It omits the
+The archive contains daemon and equipment state, effective configuration, profile information, the
+state of the updater (`updates.json`), the sequence that was started last (`sequence.json`), up to ten
+session reports (`reports/`), logs and any recent panic reports (crash reports share the 50 MiB log budget). It omits the
 token store and masks recognized credentials: secret-named fields, `{name, value}` device
 properties with a secret name or label, `Authorization` values, the argument after
 `--token`/`--password`/`--key`-style options and the arguments of configured sequence
@@ -2021,8 +2022,16 @@ commands. It replaces the home directory by `~` and the user name in `C:\Users\<
 `/Users/<name>` and `/home/<name>` paths by `<user>`. The text entries of optional incident
 archives (`.txt`, `.log`, `.json`, `.csv`, `.toml`, `.md`) are masked the same way; other
 entries such as images are copied unchanged. Review the ZIP before sharing it. In the GUI, use
-**Help → Create diagnostics bundle**. From the CLI, run
+**Help → Create diagnostics bundle**; the desktop app adds its own crash reports
+(`crash-desktop-app/`). In the browser, use **System → Report a problem**. From the CLI, run
 `ferrosky diagnostics --out diagnostics.zip`.
+
+`logs/activity.<date>.log` tells what happened, one line for each step: connected and disconnected
+devices, jobs with their result, sequence items, exposures, guiding, safety, changed settings, every
+request that changes something or fails (without its body and query) and the load of the computer
+every ten minutes. Equal lines are counted instead of repeated, and at most 600 lines are written in a
+minute. Ferrosky keeps 14 days. Under Linux, `ferroskyd.<date>.log` also has the messages of the INDI
+drivers that Ferrosky starts.
 
 ### 11.3 First-time setup and sign-in
 
@@ -2210,7 +2219,7 @@ engine or the event stream.
 | `PATCH /scheduler/projects/{id}/frames/{imageId}` | control | body `{grade: "accepted" \| "rejected"}`; `200 FrameEntry`; the grade is final (`manual`); `404` reason `scheduler-frame-not-found` |
 | `GET /scheduler/decision` | read | `200 Outcome`, the last decision shown; `404` reason `scheduler-no-decision` before the first |
 | `POST /scheduler/evaluate` | read | body `{at?}`; `200 Outcome` for that time (default now), nothing recorded |
-| `POST /scheduler/preview` | read | body `{at?, until?}`; `200 Preview {blocks, first, progress, estimates}`: the night simulated with the same planner on a virtual clock, including the configured overheads |
+| `POST /scheduler/preview` | read | body `{at?, until?}`; `200 Preview {blocks, first, progress, estimates}`: the night simulated with the same planner on a virtual clock, including the configured overheads; without `at`, from now on, or the coming night when this one is over |
 | `GET /scheduler/plans` | read | `200 [PlanSummary {id, name, savedAt, projects, targets}]`: the saved night plans by name; `targets` are the names of the targets that are switched on |
 | `POST /scheduler/plans` | control | body `{name}`; `200 PlanSummary`: the current projects are saved under this name, a plan with the same name is replaced; `409` reasons `scheduler-plan-empty`, `scheduler-plan-limit` (200) |
 | `POST /scheduler/plans/example` | control | body `{name}`; `200 PlanSummary`: an example with four well-known targets that follow each other over the coming night at the site of the profile; saved, not loaded; `409` reason `scheduler-no-dark-time` when the night has no two dark hours |

@@ -395,3 +395,19 @@ async fn a_slow_decision_does_not_replace_a_newer_one() {
     scheduler.publish_decision(slow, rig.clock.now(), &old);
     assert_eq!(scheduler.decision().expect("shown"), new);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn in_the_morning_the_preview_shows_the_coming_night() {
+    let rig = Rig::start().await;
+    rig.project(20, false).await;
+    rig.clock.set(at("09:00"));
+    let plan = rig.scheduler().preview(None, None).await.expect("preview");
+    assert!(plan.blocks.len() > 1, "{plan:?}");
+    // a run does not wait for the evening, and an explicit time is taken as it is
+    let asked = rig
+        .scheduler()
+        .preview(Some(at("09:00")), None)
+        .await
+        .expect("preview");
+    assert!(asked.blocks.is_empty(), "{asked:?}");
+}

@@ -15,6 +15,7 @@ use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText};
 use ferrosky_client::Client;
 use ferrosky_proto::{DiagnosticsOptions, DiagnosticsPreviewDto, SystemInfo};
+use std::io::{Cursor, Write as _};
 use std::path::{Path, PathBuf};
 
 /// Version of this GUI build.
@@ -22,6 +23,9 @@ const GUI_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Most days of logs the daemon accepts.
 const MAX_DAYS: u32 = 14;
+
+/// Most crash reports of the desktop app that go into a bundle.
+const MAX_APP_CRASHES: usize = 5;
 
 /// A call for the runtime.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,6 +111,40 @@ fn downloads_dir() -> PathBuf {
     )
 }
 
+/// Where the desktop app itself leaves a report when it crashes. The daemon keeps its own.
+pub(super) fn crash_dir() -> PathBuf {
+    ferrosky_app::paths::Roots::resolve(None, &ferrosky_app::config::PathsConfig::default(), false)
+        .data
+        .join("gui-crash")
+}
+
+/// Add the newest crash reports of the desktop app to a bundle, with the home directory and
+/// credentials masked. The daemon cannot know them: it may run on another computer.
+fn with_app_crashes(bundle: Vec<u8>, dir: &Path) -> Result<Vec<u8>, String> {
+    let reports = ferrosky_app::diagnostics::panic::reports(dir);
+    if reports.is_empty() {
+        return Ok(bundle);
+    }
+    let home = std::env::home_dir().map(|home| home.to_string_lossy().into_owned());
+    let masker = ferrosky_app::diagnostics::Masker::new(home);
+    let mut zip = zip::ZipWriter::new_append(Cursor::new(bundle)).map_err(|e| e.to_string())?;
+    for report in reports.iter().take(MAX_APP_CRASHES) {
+        let (Some(name), Ok(text)) = (report.file_name(), std::fs::read_to_string(report)) else {
+            continue;
+        };
+        zip.start_file(
+            format!("crash-desktop-app/{}", name.to_string_lossy()),
+            zip::write::SimpleFileOptions::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        zip.write_all(masker.text(&text).as_bytes())
+            .map_err(|e| e.to_string())?;
+    }
+    zip.finish()
+        .map(Cursor::into_inner)
+        .map_err(|e| e.to_string())
+}
+
 /// A file name that is safe on every platform (the daemon's name or a fallback).
 fn bundle_name(suggested: Option<&str>) -> String {
     let clean: String = suggested
@@ -133,7 +171,13 @@ async fn save_bundle(client: &Client, options: &DiagnosticsOptions) -> Result<Pa
     let mut part = path.clone().into_os_string();
     part.push(".part");
     let part = PathBuf::from(part);
-    tokio::fs::write(&part, &bundle.zip)
+    let zip = bundle.zip;
+    let zip = tokio::task::spawn_blocking(move || with_app_crashes(zip.into(), &crash_dir()))
+        .await
+        .map_err(|e| e.to_string())
+        .flatten()
+        .map_err(|e| Failure::Write(path.clone(), e))?;
+    tokio::fs::write(&part, &zip)
         .await
         .map_err(|e| Failure::Write(part.clone(), e.to_string()))?;
     tokio::fs::rename(&part, &path)
@@ -603,6 +647,32 @@ mod tests {
         // reopening clears the last result
         panel.open_dialog();
         assert!(panel.error.is_none() && panel.saved.is_none());
+    }
+
+    #[test]
+    fn crashes_of_the_app_join_the_bundle() {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("README.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"readme").unwrap();
+        let bundle = zip.finish().unwrap().into_inner();
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            with_app_crashes(bundle.clone(), dir.path()).unwrap(),
+            bundle
+        );
+        ferrosky_app::diagnostics::panic::write_report(
+            dir.path(),
+            "message: boom token=abc123",
+            "2026-12-01T00:00:00Z".parse().unwrap(),
+        )
+        .unwrap();
+        let bundle = with_app_crashes(bundle, dir.path()).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(bundle)).unwrap();
+        assert_eq!(zip.len(), 2);
+        let text = std::io::read_to_string(zip.by_index(1).unwrap()).unwrap();
+        assert!(text.contains("message: boom"), "{text}");
+        assert!(!text.contains("abc123"), "{text}");
     }
 
     #[test]

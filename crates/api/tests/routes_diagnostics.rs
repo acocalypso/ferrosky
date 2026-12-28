@@ -157,6 +157,15 @@ impl Rig {
             jiff::Timestamp::now(),
         )
         .unwrap();
+        std::fs::write(
+            paths.data.join("sequence-last.json"),
+            json!({"name": "Night one", "command": format!("notify --token {LOG_SECRET}")})
+                .to_string(),
+        )
+        .unwrap();
+        let reports = paths.data.join("reports");
+        std::fs::create_dir_all(&reports).unwrap();
+        std::fs::write(reports.join("session-test.json"), "{\"frames\": 3}").unwrap();
         let log = logging::init(&paths, &config.log, false);
         let (tokens, _) = TokenStore::open(&paths.tokens_file).unwrap();
         let tokens = Arc::new(tokens);
@@ -290,6 +299,9 @@ async fn assert_preview(rig: &Rig) {
         "equipment.json",
         "state.json",
         "logs/ring-buffer.txt",
+        "updates.json",
+        "sequence.json",
+        "reports/session-test.json",
         "incidents/list.json",
         "README.txt",
     ] {
@@ -337,6 +349,17 @@ async fn bundle_preview_contents_redaction_and_scope() {
     let rig = Rig::new().await;
     assert_preview(&rig).await;
 
+    // a refused request is in the activity log, without its query
+    let response = rig
+        .request(
+            Method::DELETE,
+            &format!("/profiles/{}?token={LOG_SECRET}", Uuid::now_v7()),
+            None,
+            None,
+        )
+        .await;
+    assert!(response.status().is_client_error());
+
     // the bundle itself
     let response = rig
         .request(Method::POST, "/system/diagnostics", Some(json!({})), None)
@@ -370,6 +393,22 @@ async fn bundle_preview_contents_redaction_and_scope() {
     let log = entry(&mut zip, &format!("logs/{LOG_FILE}"));
     assert!(!log.contains(LOG_SECRET), "{log}");
     assert!(log.contains("file=~/diag.txt"), "{log}");
+
+    serde_json::from_str::<Value>(&entry(&mut zip, "updates.json")).unwrap();
+    let sequence = entry(&mut zip, "sequence.json");
+    assert!(sequence.contains("Night one"), "{sequence}");
+    assert!(!sequence.contains(LOG_SECRET), "{sequence}");
+    serde_json::from_str::<Value>(&entry(&mut zip, "reports/session-test.json")).unwrap();
+    let activity = zip
+        .file_names()
+        .filter_map(Result::ok)
+        .find(|n| n.starts_with("logs/activity."))
+        .map(std::borrow::Cow::into_owned)
+        .unwrap();
+    let activity = entry(&mut zip, &activity);
+    assert!(!activity.contains("not included"), "{activity}");
+    assert!(activity.contains("DELETE /profiles/"), "{activity}");
+    assert!(!activity.contains(LOG_SECRET), "{activity}");
 
     let crash = zip
         .file_names()

@@ -6,6 +6,7 @@
   import { t } from "$core/i18n.svelte";
   import { route } from "$core/router.svelte";
   import Access from "./Access.svelte";
+  import Diagnostics from "./Diagnostics.svelte";
   import Events from "./Events.svelte";
   import Files from "./Files.svelte";
   import Jobs from "./Jobs.svelte";
@@ -28,6 +29,7 @@
     access: Access,
     plugins: Plugins,
     update: Update,
+    diagnostics: Diagnostics,
   };
   const part = $derived(route.segments[1] ?? "");
   const Part = $derived(Object.hasOwn(PARTS, part) ? PARTS[part] : undefined);

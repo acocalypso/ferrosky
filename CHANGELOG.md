@@ -10,8 +10,18 @@ under a new version heading.
 
 ## [Unreleased]
 
+### Added
+
+- Ferrosky keeps an activity log of the last 14 days: devices, jobs, sequence items, exposures, guiding, safety, requests and
+  the load of the computer, one line for each step. It is part of the diagnostics bundle.
+- The diagnostics bundle also has the last sequence, session reports, the state of the updater, the messages of the INDI
+  drivers and, saved from the desktop app, the crash reports of that app.
+- The web interface can save the diagnostics bundle: **System > Report a problem**.
+
 ### Fixed
 
+- The night plan shows the coming night already in the morning. Until noon it said that there is nothing to do tonight.
+- The web interface and the phone app show the orange Ferrosky logo instead of one in the colour of the buttons.
 - The first update inside Ferrosky under Linux could stop with "file changed as we read it" while it saved the settings,
   and the old version stayed. A second try worked.
 - The phone app offers its own update already on the page where it looks for Ferrosky, and looks at every start instead of

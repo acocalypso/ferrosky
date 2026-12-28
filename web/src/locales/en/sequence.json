@@ -134,7 +134,7 @@
   "sequence.template.calibration": "Calibration flats and darks at end",
   "sequence.night.now": "Scheduler",
   "sequence.night.noDecision": "No decision yet.",
-  "sequence.night.done": "No further frames are planned for tonight.",
+  "sequence.night.done": "There is nothing left to capture right now.",
   "sequence.night.waitUntil": "{reason} Until {time}.",
   "sequence.night.exposing": "Chosen: {target}, filter {filter}, {time}",
   "sequence.night.noFilter": "No filter",

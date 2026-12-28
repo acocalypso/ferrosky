@@ -8,7 +8,7 @@ use ferrosky_proto::Uuid;
 use ferrosky_scheduler::{
     ledger::TargetProgress,
     model::Project,
-    preview::Preview,
+    preview::{Preview, PreviewBlock},
     store::StoredProject,
     wire::{FramePage, FrameQuery, GradeChoice, PlanSummary, SchedulerStatus},
 };
@@ -214,10 +214,17 @@ async fn preview(client: &Client) -> Result<Reply, ClientError> {
     let profile = client.active_profile().await?;
     let mut settings = client.profile_settings(profile.id).await?;
     let now = client.night(None).await?.at;
-    let preview = scheduler.preview(Some(now.0), None).await?;
+    let preview = scheduler.preview(None, None).await?;
+    // In the morning the preview already shows the coming night.
+    let shown = preview.blocks.first().map_or(now.0, |block| match block {
+        PreviewBlock::Visit { start, .. } | PreviewBlock::Wait { start, .. } => *start,
+    });
     let sky = tokio::task::spawn_blocking(move || {
         let site = serde_json::from_value(settings["site"].take()).ok()?;
-        super::timeline::SkyStrip::compute(&ferrosky_app::scheduler::site_model(&site, None), now)
+        super::timeline::SkyStrip::compute(
+            &ferrosky_app::scheduler::site_model(&site, None),
+            shown.into(),
+        )
     })
     .await
     .ok()

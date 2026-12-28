@@ -106,6 +106,10 @@ impl std::fmt::Display for ApiProblem {
 
 impl std::error::Error for ApiProblem {}
 
+/// What a problem response says, for the activity log.
+#[derive(Clone)]
+pub(crate) struct Summary(pub(crate) String);
+
 impl IntoResponse for ApiProblem {
     fn into_response(mut self) -> Response {
         if self.0.instance.is_none() {
@@ -115,6 +119,7 @@ impl IntoResponse for ApiProblem {
         let body = serde_json::to_vec(&self.0).unwrap_or_default();
         let mut resp = Response::new(Body::from(body));
         *resp.status_mut() = status;
+        resp.extensions_mut().insert(Summary(self.to_string()));
         resp.headers_mut()
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(PROBLEM_JSON));
         if status == StatusCode::UNAUTHORIZED {

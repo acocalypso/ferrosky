@@ -238,7 +238,7 @@ pub fn init(paths: &Paths, cfg: &LogConfig, foreground: bool) -> LogHandle {
             .rotation(tracing_appender::rolling::Rotation::DAILY)
             .filename_prefix("ferroskyd")
             .filename_suffix("log")
-            .max_log_files(7)
+            .max_log_files(crate::activity::KEEP_DAYS)
             .build(&paths.logs)
         {
             Ok(appender) => {

@@ -284,6 +284,17 @@ test.describe("system", () => {
     await expect(page.getByText(daemon.instance, { exact: true })).toBeVisible();
   });
 
+  test("a problem report is saved as a zip", async ({ page }) => {
+    await page.goto(`${daemon.url}/#/system`);
+    await page.getByRole("link", { name: "Report a problem" }).click();
+    await page.getByText(/files, /).click();
+    await expect(page.getByText("sequence.json").or(page.getByText("updates.json")).first()).toBeVisible();
+    await expect(page.getByText(/^logs\/activity\./).first()).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save bundle" }).click();
+    expect((await download).suggestedFilename()).toMatch(/^ferrosky-diagnostics-.*\.zip$/);
+  });
+
   test("a running job survives a reload, can be cancelled, and failures are listed", async ({ page }) => {
     await daemon.api("POST", "/imaging/captures", { exposureS: 120, type: "light" });
     await page.goto(`${daemon.url}/#/system/jobs`);
@@ -597,7 +608,7 @@ test.describe("system", () => {
           await prefer(page, "theme", theme);
           await prefer(page, "locale", locale);
           const failures: string[] = [];
-          for (const part of ["", "safety", "jobs", "events", "site", "settings", "files/lights/M%2031", "notifications", "access", "plugins", "update"]) {
+          for (const part of ["", "safety", "jobs", "events", "site", "settings", "files/lights/M%2031", "notifications", "access", "plugins", "update", "diagnostics"]) {
             await page.goto(`${daemon.url}/#/system/${part}`);
             await expect(page.locator("main :is(section, ul, a)").first()).toBeVisible();
             await page.waitForLoadState("networkidle");

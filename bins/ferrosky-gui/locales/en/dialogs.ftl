@@ -3,7 +3,7 @@
 ## Diagnostics bundle
 
 dialogs-diagnostics-bundle = Diagnostics bundle
-dialogs-diagnostics-intro = Creates a zip with the version of Ferrosky and system information, configuration, active profile, equipment and guider state, recent jobs and events, logs and crash reports. Review the bundle before sharing it with a bug report.
+dialogs-diagnostics-intro = Creates a zip with the version of Ferrosky and system information, configuration, active profile, equipment and guider state, everything that happened in the last days, the last sequence, session reports, logs and crash reports of Ferrosky and this app. Review the bundle before sharing it with a bug report.
 dialogs-diagnostics-privacy = The API token store is excluded. Recognized credentials are masked and the home directory is replaced by ~. Enable exact site location to include it.
 dialogs-diagnostics-days = Days of logs
 dialogs-diagnostics-guide-logs = Guide logs

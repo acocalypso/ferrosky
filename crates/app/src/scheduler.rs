@@ -690,9 +690,25 @@ impl SchedulerService {
         at: Option<Timestamp>,
         until: Option<Timestamp>,
     ) -> Result<Preview, SchedulerError> {
-        let start = at.unwrap_or_else(|| self.deps.clock.now());
-        let inputs = self.inputs(start).await?;
-        let (previous, pin_next, skipped) = {
+        let mut start = at.unwrap_or_else(|| self.deps.clock.now());
+        let mut inputs = self.inputs(start).await?;
+        // The night lasts until noon. After its dusk and dawn, tonight is the next one. Only the
+        // preview looks ahead: a run ends in the morning instead of waiting for the evening.
+        let dark = inputs.night.twilight[2].intervals().last();
+        let morning = at.is_none() && dark.is_some_and(|[_, dawn]| *dawn <= start);
+        if morning {
+            start = inputs.night.night.end;
+            let site = Arc::clone(&inputs.site);
+            inputs.now = start;
+            inputs.night = Arc::new(
+                tokio::task::spawn_blocking(move || NightContext::compute(&site, start))
+                    .await
+                    .map_err(|e| join_error(&e))??,
+            );
+        }
+        let (previous, pin_next, skipped) = if morning {
+            (None, None, Vec::new())
+        } else {
             let engine = self.engine.lock().await;
             (
                 engine.visit().cloned(),

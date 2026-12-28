@@ -16,6 +16,7 @@ use axum_server::tls_rustls::RustlsConfig;
 use ferrosky_app::{CoreHandle, discovery::MdnsAdvertisement, jobs::JobSnapshot};
 use ferrosky_proto::{Job, ProblemCode, Scope};
 use serde::Serialize;
+use std::fmt::Write as _;
 use std::{net::SocketAddr, sync::Arc, time::Instant};
 use tokio::net::TcpListener;
 use tower_http::compression::CompressionLayer;
@@ -72,13 +73,49 @@ pub fn router(core: CoreHandle) -> Router {
     #[cfg(not(feature = "mcp"))]
     let mcp: Option<McpMount> = None;
     assemble_with_web(
-        routes.with_state(core).layer(Extension(sequence)),
+        routes
+            .with_state(core.clone())
+            .layer(Extension(sequence))
+            .layer(axum::middleware::from_fn_with_state(core, note_request)),
         doc,
         ws,
         stack,
         Some(web),
         mcp,
     )
+}
+
+/// Note in the activity log what a client asked for: every request that can change something, and
+/// reading requests that fail. Neither the query nor the body is noted; they can hold secrets.
+async fn note_request(
+    axum::extract::State(core): axum::extract::State<CoreHandle>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let method = req.method().clone();
+    let path = req.uri().path().to_owned();
+    let who = req
+        .extensions()
+        .get::<crate::auth::Principal>()
+        .map_or_else(|| "nobody".to_owned(), |principal| principal.name.clone());
+    let started = Instant::now();
+    let response = next.run(req).await;
+    let status = response.status();
+    let reads = method == Method::GET || method == Method::HEAD || method == Method::OPTIONS;
+    if reads && (status.as_u16() < 400 || status == StatusCode::NOT_FOUND) {
+        return response;
+    }
+    let mut text = format!("{method} {path} {} by {who}", status.as_u16());
+    // The time would make equal lines differ.
+    if started.elapsed().as_secs() >= 2 {
+        let _ = write!(text, " after {:.0} s", started.elapsed().as_secs_f64());
+    }
+    if let Some(problem) = response.extensions().get::<crate::problem::Summary>() {
+        text.push_str(": ");
+        text.push_str(&problem.0);
+    }
+    core.activity().note("request", &text);
+    response
 }
 
 /// Builds the `/mcp` route from the `/api/v1` router (nested, without authentication).
