@@ -20,6 +20,10 @@ const android = find("android/app/build.gradle", /versionName "(\d+)\./g);
 const ios = find("ios/App/App.xcodeproj/project.pbxproj", /MARKETING_VERSION = (\d+)\./g);
 if (android !== ios) throw new Error(`Android has shell ${android}, iOS has shell ${ios}`);
 
+// The updater refuses pages below the native version unless told that both are counted apart.
+const { plugins } = JSON.parse(readFileSync(file("capacitor.config.json"), "utf8"));
+if (plugins.CapacitorUpdater.builtinMinimum !== false) throw new Error("the app could not install its updates");
+
 // A fixed time and order: the same pages give the same file.
 const mtime = new Date(2026, 0, 1);
 const files = {};

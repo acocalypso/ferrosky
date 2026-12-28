@@ -15,6 +15,7 @@
     },
     "CapacitorUpdater": {
       "autoUpdate": false,
+      "builtinMinimum": false,
       "statsUrl": "",
       "channelUrl": "",
       "updateUrl": ""
