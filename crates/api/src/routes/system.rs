@@ -86,10 +86,7 @@ async fn info(State(core): State<CoreHandle>) -> Json<SystemInfo> {
         },
         os: std::env::consts::OS.to_owned(),
         arch: std::env::consts::ARCH.to_owned(),
-        hostname: std::env::var("COMPUTERNAME")
-            .or_else(|_| std::env::var("HOSTNAME"))
-            .ok()
-            .filter(|name| !name.is_empty()),
+        hostname: ferrosky_app::discovery::computer_name(),
         started_at: Timestamp(started_at),
         uptime_s: uptime.max(0.0),
         features,

@@ -103,10 +103,8 @@ fn service_info(
     let name = format!("Ferrosky {} {short_id}", instance.name);
     let host = format!("ferrosky-{id}.local.");
     let id = instance.id.to_string();
-    let computer = ["COMPUTERNAME", "HOSTNAME"]
-        .into_iter()
-        .filter_map(|name| std::env::var(name).ok())
-        .find(|name| !name.trim().is_empty() && name.len() <= 200)
+    let computer = computer_name()
+        .filter(|name| name.len() <= 200)
         .unwrap_or_default();
     let properties = [
         ("instance", instance.name.as_str()),
@@ -123,6 +121,21 @@ fn service_info(
         move |interface| interface_allowed(&listeners, interface.ip()),
     ))]);
     Ok(Some(service))
+}
+
+/// What people call this computer, without a network domain. The system is asked because a
+/// service has no `HOSTNAME` in its environment.
+#[must_use]
+pub fn computer_name() -> Option<String> {
+    std::env::var("COMPUTERNAME")
+        .ok()
+        .or_else(|| sysinfo::System::host_name().ok())
+        .and_then(|name| short_name(&name))
+}
+
+fn short_name(name: &str) -> Option<String> {
+    let short = name.trim().split('.').next().unwrap_or_default();
+    (!short.is_empty()).then(|| short.to_owned())
 }
 
 fn interface_allowed(listeners: &[SocketAddr], ip: IpAddr) -> bool {
@@ -144,6 +157,16 @@ mod tests {
             id: Uuid::from_u128(id),
             port: 0,
         }
+    }
+
+    #[test]
+    fn the_computer_has_a_short_name() {
+        assert_eq!(short_name("nuc.fritz.box\n").as_deref(), Some("nuc"));
+        assert_eq!(short_name("observatory").as_deref(), Some("observatory"));
+        assert_eq!(short_name(" "), None);
+        // Asked from the system itself, as for a service without `HOSTNAME`.
+        assert!(sysinfo::System::host_name().is_ok_and(|name| short_name(&name).is_some()));
+        assert!(computer_name().is_some());
     }
 
     #[test]

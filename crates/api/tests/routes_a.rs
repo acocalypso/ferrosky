@@ -312,6 +312,11 @@ async fn system_information_and_shutdown_enforce_scope() {
     let info = json_body(rig.get("/system/info").await, StatusCode::OK).await;
     assert_eq!(info["instance"]["name"], "routes-a");
     assert_eq!(info["instance"]["port"], 7420);
+    assert!(
+        info["hostname"]
+            .as_str()
+            .is_some_and(|name| !name.is_empty())
+    );
     assert_eq!(info["instance"]["role"], "standalone");
     assert!(info["features"].as_array().unwrap().contains(&json!("sim")));
     let time = json_body(rig.get("/system/time").await, StatusCode::OK).await;
