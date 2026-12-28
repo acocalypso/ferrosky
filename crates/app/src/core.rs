@@ -2371,11 +2371,30 @@ pub async fn run(
     run_with_exit(opts, serve).await.map(|_| ())
 }
 
+/// Says plainly that a minimal Linux system has no CA certificates. No HTTP client can be built
+/// without them, and the first one that fails would name the wrong cause.
+fn require_certificates() -> anyhow::Result<()> {
+    let Err(error) = reqwest::Client::builder().build() else {
+        return Ok(());
+    };
+    #[cfg(target_os = "linux")]
+    if let Some(command) = crate::indi::catalogue::certificates_command() {
+        anyhow::bail!(
+            "this system has no usable CA certificates, which secure connections need. \
+             Install them with: {command} ({error})"
+        );
+    }
+    anyhow::bail!(
+        "no secure connections are possible; check the CA certificates of this system: {error}"
+    )
+}
+
 /// Runs the daemon and returns its requested exit action once resources are released.
 pub async fn run_with_exit(
     opts: CoreOptions,
     serve: impl FnOnce(CoreHandle) -> futures::future::BoxFuture<'static, anyhow::Result<()>>,
 ) -> anyhow::Result<RunExit> {
+    require_certificates()?;
     let core = Core::start(opts).await?;
     let mut server = tokio::spawn(serve(core.clone()));
     let stop = core.shutdown_token();

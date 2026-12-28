@@ -275,14 +275,36 @@ pub(crate) fn install_command() -> Option<&'static str> {
     install_command_for(&fs::read_to_string("/etc/os-release").ok()?)
 }
 
+/// The command that installs the CA certificates on this system.
+#[cfg(target_os = "linux")]
+pub(crate) fn certificates_command() -> Option<&'static str> {
+    by_distribution(
+        &fs::read_to_string("/etc/os-release").ok()?,
+        "sudo pacman -S --needed ca-certificates",
+        "sudo apt install ca-certificates",
+    )
+}
+
 fn install_command_for(os_release: &str) -> Option<&'static str> {
+    by_distribution(
+        os_release,
+        "sudo pacman -S --needed libindi",
+        "sudo apt install indi-bin",
+    )
+}
+
+fn by_distribution(
+    os_release: &str,
+    arch: &'static str,
+    debian: &'static str,
+) -> Option<&'static str> {
     let mut ids = os_release
         .lines()
         .filter_map(|line| line.strip_prefix("ID=").or(line.strip_prefix("ID_LIKE=")))
         .flat_map(|value| value.trim_matches('"').split_whitespace());
     ids.find_map(|id| match id {
-        "arch" => Some("sudo pacman -S --needed libindi"),
-        "debian" | "ubuntu" => Some("sudo apt install indi-bin"),
+        "arch" => Some(arch),
+        "debian" | "ubuntu" => Some(debian),
         _ => None,
     })
 }

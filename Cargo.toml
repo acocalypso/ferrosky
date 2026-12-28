@@ -4,7 +4,7 @@ members = ["crates/*", "bins/*", "examples/rust-client", "examples/plugin-hello"
 
 [workspace.package]
 authors = ["Christian Wöhrle"]
-version = "0.2.42"
+version = "0.2.43"
 edition = "2024"
 license = "MPL-2.0"
 publish = false
@@ -46,7 +46,7 @@ ferrosky-app = { path = "crates/app", default-features = false }
 # The MCP endpoint is the `mcp` feature (on by default in ferroskyd).
 ferrosky-api = { path = "crates/api", default-features = false }
 ferrosky-testkit = { path = "crates/testkit" }
-ferrosky-proto = { path = "crates/proto", version = "0.2.42" }
+ferrosky-proto = { path = "crates/proto", version = "0.2.43" }
 ferrosky-coord = { path = "crates/coord" }
 ferrosky-client = { path = "crates/client" }
 ferrosky-guide-engine = { path = "crates/guide-engine" }
@@ -60,9 +60,9 @@ ferrosky-gnss = { path = "crates/gnss" }
 ferrosky-planetarium = { path = "crates/planetarium" }
 ferrosky-mcp = { path = "crates/mcp" }
 ferrosky-livestack = { path = "crates/livestack" }
-ferrosky-plugin-meta = { path = "crates/plugin-meta", version = "0.2.42" }
-ferrosky-framering = { path = "crates/framering", version = "0.2.42" }
-ferrosky-plugin = { path = "crates/plugin", version = "0.2.42" }
+ferrosky-plugin-meta = { path = "crates/plugin-meta", version = "0.2.43" }
+ferrosky-framering = { path = "crates/framering", version = "0.2.43" }
+ferrosky-plugin = { path = "crates/plugin", version = "0.2.43" }
 
 # external
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "fs"] }

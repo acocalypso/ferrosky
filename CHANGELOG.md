@@ -10,6 +10,8 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.43] - 2026-12-28
+
 ### Added
 
 - Ferrosky keeps an activity log of the last 14 days: devices, jobs, sequence items, exposures, guiding, safety, requests and
@@ -26,6 +28,8 @@ under a new version heading.
   and the old version stayed. A second try worked.
 - The phone app offers its own update already on the page where it looks for Ferrosky, and looks at every start instead of
   once a day.
+- On a minimal Linux system without CA certificates, Ferrosky says so and names the command that installs them. Before, it
+  stopped with a message about Alpaca. The .deb and Arch packages install the certificates themselves.
 
 ## [0.2.40] - 2026-12-28
 
