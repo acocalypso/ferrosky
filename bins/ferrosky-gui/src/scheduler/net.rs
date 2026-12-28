@@ -8,7 +8,7 @@ use ferrosky_proto::Uuid;
 use ferrosky_scheduler::{
     ledger::TargetProgress,
     model::Project,
-    preview::{Preview, PreviewBlock},
+    preview::Preview,
     store::StoredProject,
     wire::{FramePage, FrameQuery, GradeChoice, PlanSummary, SchedulerStatus},
 };
@@ -21,6 +21,8 @@ pub(crate) enum Request {
     Chart(Uuid, Box<Project>),
     Preview,
     Save(Box<Project>, Option<String>),
+    /// The project and its revision, so that a change by someone else is noticed.
+    Delete(Uuid, String),
     Order(Vec<Uuid>),
     Pin(Uuid),
     Unpin,
@@ -49,6 +51,8 @@ pub(crate) enum Reply {
     Status(Box<SchedulerStatus>, Option<(Uuid, Vec<TargetProgress>)>),
     Chart(Option<Box<super::visibility::Chart>>),
     Preview(Box<Preview>, Option<super::timeline::SkyStrip>),
+    /// The night could not be simulated; the projects stay usable.
+    NoPreview(String),
     Frames(Uuid, Uuid, FramePage),
     Saved,
     Changed,
@@ -90,7 +94,15 @@ impl Request {
                 return Ok(Reply::Status(Box::new(status), progress));
             }
             Self::Refresh => return refresh(client).await,
-            Self::Preview => return preview(client).await,
+            Self::Preview => {
+                return Ok(preview(client)
+                    .await
+                    .unwrap_or_else(|e| Reply::NoPreview(crate::i18n::client_error_text(&e))));
+            }
+            Self::Delete(id, tag) => {
+                scheduler.delete_project(id, Some(&tag)).await?;
+                return Ok(Reply::Saved);
+            }
             Self::Save(project, etag) => {
                 if let Some(tag) = etag {
                     scheduler
@@ -213,18 +225,13 @@ async fn preview(client: &Client) -> Result<Reply, ClientError> {
     let scheduler = client.scheduler();
     let profile = client.active_profile().await?;
     let mut settings = client.profile_settings(profile.id).await?;
-    let now = client.night(None).await?.at;
+    let projects = scheduler.projects().await?.projects;
     let preview = scheduler.preview(None, None).await?;
-    // In the morning the preview already shows the coming night.
-    let shown = preview.blocks.first().map_or(now.0, |block| match block {
-        PreviewBlock::Visit { start, .. } | PreviewBlock::Wait { start, .. } => *start,
-    });
+    let plan = preview.clone();
     let sky = tokio::task::spawn_blocking(move || {
         let site = serde_json::from_value(settings["site"].take()).ok()?;
-        super::timeline::SkyStrip::compute(
-            &ferrosky_app::scheduler::site_model(&site, None),
-            shown.into(),
-        )
+        let site = ferrosky_app::scheduler::site_model(&site, None);
+        super::timeline::SkyStrip::compute(&site, &plan, &projects)
     })
     .await
     .ok()

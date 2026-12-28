@@ -111,7 +111,7 @@ impl Chart {
                 x(start.as_second())..=x(end.as_second()),
                 rect.y_range(),
             );
-            painter.rect_filled(band, 0., colors.selection);
+            painter.rect_filled(band, 0., super::timeline::dark_sky(&colors));
         }
         for height in [0., 30., 60., 90.] {
             painter.hline(
@@ -127,12 +127,11 @@ impl Chart {
                 colors.ink_muted,
             );
         }
-        for hour in (self.start.div_euclid(10800) + 1)..=self.end.div_euclid(10800) {
-            let t = hour * 10800;
+        for (t, label) in super::timeline::hours(self.start, self.end, 3) {
             painter.text(
                 egui::pos2(x(t), outer.bottom()),
                 egui::Align2::CENTER_BOTTOM,
-                format!("{:02}", hour.rem_euclid(8) * 3),
+                label,
                 font.clone(),
                 colors.ink,
             );

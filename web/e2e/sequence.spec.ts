@@ -219,6 +219,7 @@ test.describe("sequence", () => {
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("listitem").filter({ hasText: "Polaris field" }).first()).toBeVisible();
     await expect(page.getByText("Unknown target")).toHaveCount(0);
+    await expect(page.getByText("Moon altitude")).toBeVisible();
     await shot(page, "night", true);
     expect(await overflow(page)).toEqual([]);
     expect(await violations(page)).toEqual([]);
@@ -242,6 +243,11 @@ test.describe("sequence", () => {
     await page.getByRole("button", { name: "Delete", exact: true }).last().click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText("Winter", { exact: true })).toHaveCount(0);
+
+    // A project is deleted for good, with its progress.
+    await page.getByRole("button", { name: "Delete project Example night" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("heading", { name: "Example night" })).toHaveCount(0);
   });
 
   for (const size of SIZES) {

@@ -114,7 +114,8 @@ on larger displays.
    and answer prompts. **System → Jobs** shows running and recent jobs.
 5. In **Sequence → Night plan**, **Load example plan** gives four well-known
    targets for the coming night. Under **Saved plans** you can also save the
-   current projects under a name, load them again or delete them.
+   current projects under a name, load them again or delete them. **Delete** at
+   a project removes the project with its progress.
 
 ## Sky atlas
 

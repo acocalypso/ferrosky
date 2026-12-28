@@ -224,6 +224,9 @@ fn render_night_plan() {
         (Theme::Day, Language::German, 560., 310., "compact"),
         (Theme::Night, Language::German, 560., 310., "red"),
         (Theme::Dark, Language::English, 1020., 640., "preview"),
+        (Theme::Day, Language::German, 1900., 1000., "wide"),
+        (Theme::Night, Language::German, 780., 900., "red-preview"),
+        (Theme::Dark, Language::German, 780., 900., "delete"),
     ] {
         theme.apply(&harness.ctx);
         let panel = &mut harness.state_mut().0;
@@ -243,6 +246,20 @@ fn render_night_plan() {
         if name == "preview" {
             preview_fixture(panel);
         }
+        if name == "wide" {
+            // A night full of work, with one target that never rises.
+            let projects = &mut panel.snapshot.as_mut().unwrap().projects;
+            for (stored, wanted) in projects.iter_mut().zip([150, 90, 200]) {
+                stored.project.targets[0].goals[0].wanted = wanted;
+            }
+            let mut south = projects[0].project.targets[0].clone();
+            south.id = Uuid::from_u128(7);
+            south.name = "NGC 104".to_owned();
+            south.coordinates.dec_deg = -72.;
+            projects[0].project.targets.push(south);
+            preview_fixture(panel);
+        }
+        panel.delete = (name == "delete").then(|| first(panel));
         harness.state_mut().1 = language;
         harness.set_size(egui::vec2(width, height));
         harness.run_steps(3);
@@ -303,8 +320,8 @@ fn prepare_preview(panel: &mut Panel, start_at_visit: bool) {
             .unwrap();
         plan = preview(&input, &PreviewOptions { start, ..options }).unwrap();
     }
+    panel.sky = timeline::SkyStrip::compute(&site, &plan, &data.projects);
     panel.preview = Some(plan);
-    panel.sky = timeline::SkyStrip::compute(&site, at);
 }
 
 fn test_chart(panel: &Panel) -> visibility::Chart {
@@ -446,7 +463,7 @@ fn keyboard_and_drag_send_priority_order() {
         h.run_steps(3);
         if drag {
             let handles = h
-                .query_all_by_label("Priority")
+                .query_all_by_label("Drag to reorder")
                 .map(|n| n.rect().center())
                 .collect::<Vec<_>>();
             h.hover_at(handles[0]);
@@ -456,7 +473,10 @@ fn keyboard_and_drag_send_priority_order() {
             h.run_steps(2);
             h.drop_at(handles[1]);
         } else {
-            h.query_all_by_label("Priority").next().unwrap().focus();
+            h.query_all_by_label("Drag to reorder")
+                .next()
+                .unwrap()
+                .focus();
             h.run_steps(2);
             h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowDown);
         }
@@ -468,7 +488,19 @@ fn keyboard_and_drag_send_priority_order() {
 pub(crate) fn ready() -> Panel {
     let mut panel = fixture();
     panel.next = Some(Instant::now() + Duration::from_secs(3600));
+    panel.simulation = Simulation::Idle;
     panel
+}
+
+pub(crate) fn has_preview(panel: &Panel) -> bool {
+    panel.preview.is_some()
+}
+
+pub(crate) fn projects(panel: &Panel) -> usize {
+    panel
+        .snapshot
+        .as_ref()
+        .map_or(0, |data| data.projects.len())
 }
 
 pub(crate) fn editing(panel: &Panel) -> bool {
@@ -487,11 +519,33 @@ pub(crate) async fn seed(client: &ferrosky_client::Client) {
 }
 
 pub(crate) fn loaded(panel: &Panel) -> bool {
-    !panel.pending && panel.snapshot.is_some() && panel.next.is_some()
+    !panel.pending
+        && panel.simulation == Simulation::Idle
+        && panel.snapshot.is_some()
+        && panel.next.is_some()
 }
 
 pub(crate) fn first(panel: &Panel) -> Uuid {
     panel.snapshot.as_ref().unwrap().projects[0].project.id
+}
+
+pub(crate) fn first_name(panel: &Panel) -> String {
+    panel.snapshot.as_ref().unwrap().projects[0]
+        .project
+        .name
+        .clone()
+}
+
+/// What the page is doing, for the message of a failed test.
+pub(crate) fn state(panel: &Panel) -> String {
+    format!(
+        "projects {}, pending {}, editing {}, error {:?}, preview error {:?}",
+        projects(panel),
+        panel.pending,
+        editing(panel),
+        panel.error,
+        panel.preview_error
+    )
 }
 
 pub(crate) fn has_chart(panel: &Panel) -> bool {

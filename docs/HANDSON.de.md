@@ -199,6 +199,11 @@ sie fortzusetzen.
 Für mehrere Ziele in einer Nacht öffnest du **Sequenz > Nachtplan**. Ferrosky entscheidet nach Höhe, Mond, Priorität und Fortschritt,
 was wann belichtet wird. **Beispielplan laden** legt vier Ziele an, die zu deinem Standort passen, gut zum Ausprobieren.
 
+Das Diagramm zeigt, wie hoch jedes Objekt steht (dick, während es aufgenommen wird), den Mond als gestrichelte Linie und die dunklen
+Stunden. Darunter steht jede Aufnahmezeit in einer Zeile. **Nachtplan laden** (Desktop-App: **In den Sequenzer laden**) macht aus der
+Nacht eine Sequenz, die du prüfst und startest. **Löschen** an einem Projekt entfernt es samt Fortschritt; Bilder und gespeicherte
+Pläne bleiben.
+
 ![Der Nachtplan im Browser](images/handson/web-night-plan-de.webp)
 
 ## 14. Flats

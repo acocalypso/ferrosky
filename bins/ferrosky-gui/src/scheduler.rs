@@ -14,7 +14,7 @@ mod timeline;
 mod visibility;
 
 use crate::sequence::Request as SequenceRequest;
-use crate::theme::components::{Button, Severity, status_text};
+use crate::theme::components::{Button, Card, Severity, status_text};
 use crate::ui_preferences::Language;
 use eframe::egui;
 use ferrosky_proto::Uuid;
@@ -22,6 +22,34 @@ use ferrosky_scheduler::{preview::Preview, wire::FramePage};
 use net::Snapshot;
 pub(crate) use net::{Reply, Request};
 use std::time::{Duration, Instant};
+
+/// The night is simulated by itself; the page stays usable meanwhile.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Simulation {
+    #[default]
+    Idle,
+    /// Starts as soon as nothing else is under way.
+    Wanted,
+    Running,
+    /// The projects changed during a run: its answer is shown, then the night runs again.
+    Again,
+}
+
+impl Simulation {
+    fn want(&mut self) {
+        *self = match self {
+            Self::Idle | Self::Wanted => Self::Wanted,
+            Self::Running | Self::Again => Self::Again,
+        };
+    }
+
+    fn answered(&mut self) {
+        *self = match self {
+            Self::Idle | Self::Running => Self::Idle,
+            Self::Wanted | Self::Again => Self::Wanted,
+        };
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Panel {
@@ -38,14 +66,33 @@ pub(crate) struct Panel {
     frames: Option<(Uuid, Uuid, FramePage)>,
     replace: Option<String>,
     plans: Option<plans::View>,
-    /// Show the night as soon as the loaded projects are here.
-    preview_next: bool,
+    /// The project whose removal waits for a second press.
+    delete: Option<Uuid>,
+    simulation: Simulation,
+    /// Why there is no simulated night.
+    preview_error: Option<String>,
 }
 
 impl Panel {
     pub(crate) fn apply(&mut self, reply: Result<Reply, String>) {
         if matches!(reply, Ok(Reply::Status(..))) && (self.pending || self.next.is_none()) {
             return;
+        }
+        match reply {
+            Ok(Reply::Preview(preview, sky)) => {
+                self.simulation.answered();
+                self.preview_error = None;
+                self.sky = sky;
+                self.preview = Some(*preview);
+                return;
+            }
+            Ok(Reply::NoPreview(error)) => {
+                self.simulation.answered();
+                self.preview = None;
+                self.preview_error = Some(error);
+                return;
+            }
+            _ => {}
         }
         self.pending = false;
         self.next = Some(Instant::now() + Duration::from_secs(8));
@@ -58,9 +105,13 @@ impl Panel {
             }
             Ok(Reply::Snapshot(data)) => {
                 self.chart = None;
+                let enabled = data.projects.iter().any(|p| p.project.enabled);
                 self.snapshot = Some(*data);
-                if self.preview_next {
-                    self.next = Some(Instant::now());
+                self.preview_error = None;
+                if enabled {
+                    self.simulation.want();
+                } else {
+                    self.preview = None;
                 }
             }
             Ok(Reply::Status(status, progress)) => {
@@ -83,23 +134,18 @@ impl Panel {
                 }
                 self.chart = chart;
             }
-            Ok(Reply::Preview(preview, sky)) => {
-                self.sky = sky;
-                self.preview = Some(*preview);
-            }
+            Ok(Reply::Preview(..) | Reply::NoPreview(_)) => {}
             Ok(Reply::Frames(id, goal, page)) => self.frames = Some((id, goal, page)),
             Ok(Reply::Plans(list)) => {
                 self.plans.get_or_insert_default().list = Some(list);
             }
             Ok(Reply::PlanLoaded) => {
                 self.plans = None;
-                self.preview = None;
-                self.preview_next = true;
                 self.next = None;
             }
             Ok(Reply::Changed | Reply::Saved) => {
                 self.edit = None;
-                self.preview = None;
+                self.delete = None;
                 self.next = None;
             }
         }
@@ -135,7 +181,6 @@ impl Panel {
                             if ui.add(Button::secondary(l.t("scheduler-back"))).clicked() {
                                 self.frames = None;
                                 self.next = None;
-                                self.preview = None;
                                 self.error = None;
                             } else {
                                 op = progress::frames(ui, l, *id, *goal, page);
@@ -154,30 +199,8 @@ impl Panel {
                                 Some(plans::Action::Request(request)) => op = Some(request),
                                 None => {}
                             }
-                        } else if let Some(tag) = &self.replace {
-                            ui.label(l.t("scheduler-confirm"));
-                            let mut close = false;
-                            ui.horizontal_wrapped(|ui| {
-                                if ui
-                                    .add_enabled(
-                                        etag.as_ref() == Some(tag),
-                                        Button::primary(l.t("scheduler-replace")),
-                                    )
-                                    .clicked()
-                                {
-                                    load = Some(SequenceRequest::LoadNight {
-                                        etag: tag.clone(),
-                                        name: l.t("scheduler-title").to_owned(),
-                                    });
-                                    close = true;
-                                }
-                                if ui.add(Button::secondary(l.t("scheduler-cancel"))).clicked() {
-                                    close = true;
-                                }
-                            });
-                            if close {
-                                self.replace = None;
-                            }
+                        } else if self.replace.is_some() {
+                            load = self.confirm_replace(ui, l, etag.as_ref());
                         } else {
                             op = self.overview(ui, l, etag);
                         }
@@ -197,11 +220,19 @@ impl Panel {
         {
             op = Some(if self.snapshot.is_none() || self.next.is_none() {
                 Request::Refresh
-            } else if std::mem::take(&mut self.preview_next) {
-                Request::Preview
             } else {
                 Request::Status
             });
+        }
+        if op.is_none()
+            && load.is_none()
+            && self.next.is_some()
+            && !self.pending
+            && self.simulation == Simulation::Wanted
+        {
+            self.simulation = Simulation::Running;
+            ui.ctx().request_repaint();
+            return Some(SequenceRequest::Night(Request::Preview));
         }
         if let Some(req) = op {
             self.pending = !matches!(req, Request::Status);
@@ -223,17 +254,15 @@ impl Panel {
             .snapshot
             .as_ref()
             .is_some_and(|s| s.projects.iter().any(|p| p.project.enabled));
+        let empty = self
+            .snapshot
+            .as_ref()
+            .is_some_and(|s| s.projects.is_empty());
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled(enabled, Button::primary(l.t("scheduler-preview")))
-                .clicked()
-            {
-                op = Some(Request::Preview);
-            }
             if ui
                 .add_enabled(
                     enabled && etag.is_some(),
-                    Button::secondary(l.t("scheduler-build")),
+                    Button::primary(l.t("scheduler-build")),
                 )
                 .clicked()
             {
@@ -250,46 +279,93 @@ impl Panel {
                 op = Some(Request::Plans);
             }
             if ui.add(Button::quiet(l.t("scheduler-refresh"))).clicked() {
-                self.preview = None;
                 op = Some(Request::Refresh);
             }
         });
         let Some(data) = &self.snapshot else {
             return op;
         };
-        if data.projects.is_empty() {
+        if empty {
             ui.label(l.t("scheduler-empty"));
             ui.label(l.t("scheduler-plan-example-help"));
             return plans::example(ui, l).or(op);
         }
-        if let Some(preview) = &self.preview {
-            timeline::show(ui, l, data, preview, self.sky.as_ref());
-            if ui
-                .add(Button::quiet(l.t("scheduler-close-preview")))
-                .clicked()
-            {
-                self.preview = None;
-            }
-        } else if let Some(outcome) = &data.status.last {
-            timeline::why(ui, l, data, outcome);
+        if !enabled {
+            status_text(ui, Severity::Info, l.t("scheduler-none-enabled"));
         }
-        if data.status.pin_next.is_some() && ui.add(Button::quiet(l.t("scheduler-unpin"))).clicked()
-        {
-            op = Some(Request::Unpin);
+        let unpin = data.status.pin_next.is_some();
+        let last = data.status.last.as_ref();
+        if unpin || last.is_some() {
+            Card::new()
+                .fill_width()
+                .title(l.t("scheduler-now"))
+                .show(ui, |ui| {
+                    if let Some(outcome) = last {
+                        let planned = self.preview.as_ref().map(timeline::planned);
+                        timeline::live(ui, l, data, outcome, &planned.unwrap_or_default());
+                    }
+                    if unpin && ui.add(Button::quiet(l.t("scheduler-unpin"))).clicked() {
+                        op = Some(Request::Unpin);
+                    }
+                });
         }
-        if let Some(action) =
-            projects::show(ui, l, data, self.preview.as_ref(), self.chart.as_deref())
-        {
-            match action {
-                projects::Action::Edit(draft) => self.edit = Some(*draft),
-                projects::Action::Request(request) => op = Some(request),
-            }
+        if enabled {
+            Card::new()
+                .fill_width()
+                .title(l.t("scheduler-tonight"))
+                .show(ui, |ui| {
+                    if let Some(error) = &self.preview_error {
+                        status_text(ui, Severity::Danger, error);
+                    } else if let Some(preview) = &self.preview {
+                        timeline::show(ui, l, data, preview, self.sky.as_ref());
+                    } else {
+                        ui.label(l.t("scheduler-computing"));
+                    }
+                });
+        }
+        match projects::show(
+            ui,
+            l,
+            data,
+            self.preview.as_ref(),
+            self.chart.as_deref(),
+            &mut self.delete,
+        ) {
+            Some(projects::Action::Edit(draft)) => self.edit = Some(*draft),
+            Some(projects::Action::Request(request)) => op = Some(request),
+            None => {}
         }
         op
     }
 }
 
 impl Panel {
+    /// Ask before the night plan replaces the loaded sequence.
+    fn confirm_replace(
+        &mut self,
+        ui: &mut egui::Ui,
+        l: Language,
+        etag: Option<&String>,
+    ) -> Option<SequenceRequest> {
+        let tag = self.replace.clone()?;
+        let mut load = None;
+        ui.label(l.t("scheduler-confirm"));
+        ui.horizontal_wrapped(|ui| {
+            let replace = Button::primary(l.t("scheduler-replace"));
+            if ui.add_enabled(etag == Some(&tag), replace).clicked() {
+                self.replace = None;
+                load = Some(SequenceRequest::LoadNight {
+                    etag: tag,
+                    name: l.t("scheduler-title").to_owned(),
+                });
+            }
+            if ui.add(Button::secondary(l.t("scheduler-cancel"))).clicked() {
+                self.replace = None;
+            }
+        });
+        load
+    }
+
     fn show_draft(&mut self, ui: &mut egui::Ui, l: Language) -> Option<Request> {
         let mut op = None;
         ui.add_enabled_ui(!self.pending, |ui| {

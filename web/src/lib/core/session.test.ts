@@ -54,6 +54,26 @@ describe("session", () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
+  it("gives up on a silent daemon after ten seconds, still knows its name, and connects later", async () => {
+    fakeFetch((call) =>
+      call.path === "/system/info" ? json({ hostname: "observatory", instance: { name: "default" } }) : daemon({}, true)(call),
+    );
+    await session.refresh();
+    let answers = false;
+    fakeFetch((call) => (answers ? daemon({}, true)(call) : new Promise<Response>(() => {})));
+    const check = session.refresh();
+    await vi.advanceTimersByTimeAsync(9_900);
+    expect(session.phase).toBe("online");
+    await vi.advanceTimersByTimeAsync(200);
+    await check;
+    expect(session.phase).toBe("offline");
+    expect(session.error?.reason).toBe("request-timeout");
+    expect(session.lastName).toBe("observatory");
+    answers = true;
+    await session.refresh();
+    expect(session.phase).toBe("online");
+  });
+
   it("drops previous privileges when the principal response is malformed", async () => {
     fakeFetch(daemon({}, true));
     await session.refresh();

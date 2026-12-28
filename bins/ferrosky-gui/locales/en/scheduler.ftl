@@ -34,10 +34,9 @@ scheduler-astro = Astronomical
 scheduler-avoid = Avoid the Moon
 scheduler-back = Back to projects
 scheduler-batch = Finish each filter
-scheduler-build = Build sequence
+scheduler-build = Load into the sequencer
 scheduler-cancel = Cancel
 scheduler-civil = Civil
-scheduler-close-preview = Return to live status
 scheduler-confirm = Replace the active sequence with the night plan? Save unsaved work first. You can review the new sequence before starting it.
 scheduler-continue = Continuing
 scheduler-cycle = Alternate filters
@@ -50,7 +49,6 @@ scheduler-edit = Edit
 scheduler-empty = Create a project with an observing target and an exposure goal to preview tonight.
 scheduler-exposure = Exposure (s)
 scheduler-filter = Filter
-scheduler-filter-change = Filter change
 scheduler-flip = Meridian flip
 scheduler-focus = Refocus
 scheduler-frames = Frames
@@ -68,19 +66,16 @@ scheduler-name = Project name
 scheduler-nautical = Nautical
 scheduler-new = New project
 scheduler-next = Next target
-scheduler-nights = Estimated nights
 scheduler-no-filter = No filter
 scheduler-offset = Margin (min)
-scheduler-order-help = Drag Priority or use Alt+Up / Down.
+scheduler-order-help = The upper projects come first. Drag a project by its handle, or press Alt+Up / Down on it.
 scheduler-pending = Pending
 scheduler-pin = Observe next
-scheduler-preview = Preview tonight
-scheduler-preview-heading = Preview only. No equipment will move.
 scheduler-priority = Priority
 scheduler-progress = Progress
 scheduler-projects = Projects
 scheduler-ra = RA J2000 (°)
-scheduler-rank = Priority
+scheduler-rank = Drag to reorder
 scheduler-refresh = Refresh
 scheduler-reject = Reject
 scheduler-rejected = Rejected
@@ -101,7 +96,6 @@ scheduler-twilight = Twilight
 scheduler-unpin = Clear next target
 scheduler-until = Until
 scheduler-up = Move up
-scheduler-visits = Visit times and changes
 scheduler-wanted = Wanted
 scheduler-why = Why this plan?
 scheduler-visibility = Visibility
@@ -125,7 +119,6 @@ scheduler-hour-angle = Hour angle range (h)
 scheduler-max-rms = Maximum guide RMS (arcsec)
 scheduler-samples = Minimum samples
 scheduler-sigma = Sigma threshold
-scheduler-sky-key = Moon altitude, dark hours shaded. | Filter change, + focus, M flip.
 scheduler-name-required = Name the project and each target.
 scheduler-plans = Saved plans
 scheduler-plan-save-title = Save the current plan
@@ -145,3 +138,38 @@ scheduler-plan-facts = Saved { $date }. Targets: { $targets }
 scheduler-plan-example = Load example plan
 scheduler-plan-example-help = The example plan spreads four well-known targets over the coming night, chosen for your site.
 scheduler-plan-example-name = Example night
+scheduler-nights = { $count ->
+    [one] Needs about one night.
+   *[other] Needs about { $count } nights.
+}
+scheduler-now = Right now
+scheduler-tonight = The coming night
+scheduler-computing = Simulating the night ...
+scheduler-none-enabled = Every project is switched off. Switch one on to plan the night.
+scheduler-night-targets = { $count ->
+    [one] { $count } target
+   *[other] { $count } targets
+}
+scheduler-night-frames = { $count ->
+    [one] { $count } frame
+   *[other] { $count } frames
+}
+scheduler-night-dark = Dark from { $from } to { $to }
+scheduler-night-bright = It does not get completely dark.
+scheduler-night-moon = Moon up from { $from } to { $to }
+scheduler-night-moon-from = Moon up from { $from }
+scheduler-night-moon-until = Moon up until { $to }
+scheduler-night-moon-all = Moon up all night
+scheduler-night-moon-down = No Moon while it is dark
+scheduler-night-nothing = No target can be recorded in this night.
+scheduler-night-left-out = Without a turn this night ({ $count })
+scheduler-night-no-turn = Other targets take the time.
+scheduler-moon-line = Moon
+scheduler-key-curve = Altitude, thick while recording
+scheduler-key-dark = Dark sky
+scheduler-key-now = Now
+scheduler-key-recording = Recording { $target }
+scheduler-delete = Delete
+scheduler-delete-named = Delete project { $name }
+scheduler-delete-help = The project, its targets and its progress are deleted. Pictures and saved plans stay.
+scheduler-delete-yes = Delete this project for good

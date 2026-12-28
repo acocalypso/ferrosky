@@ -193,6 +193,10 @@ You may close the window: the sequence goes on in the background. After a crash 
 For several targets in one night, open **Sequence > Night plan**. Ferrosky chooses what to expose and when, by altitude, Moon,
 priority and progress. **Load example plan** creates four targets that suit your site, a good start for trying it out.
 
+The chart shows how high each target stands, thick while it is recorded, the Moon as a dashed line, and the dark hours. Below it,
+every visit is one line. **Load night plan** (desktop app: **Load into the sequencer**) turns the night into a sequence that you
+check and start. **Delete** at a project removes it with its progress; pictures and saved plans stay.
+
 ![The night plan in the browser](images/handson/web-night-plan-en.webp)
 
 ## 14. Flats

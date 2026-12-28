@@ -11,7 +11,7 @@ import {
   type Schemas,
   type Scope,
 } from "./api";
-import { apiBase, daemonUrl, hasDaemon, onDaemonChange } from "./daemon";
+import { apiBase, daemonUrl, hasDaemon, loadSetting, onDaemonChange, storeSetting } from "./daemon";
 import * as events from "./events";
 import { loadToken, storeToken } from "./secret";
 
@@ -60,13 +60,40 @@ function signedOut(problem: ApiProblem | null): void {
   phase = "needsLogin";
 }
 
+/** How long the first answer may take. A computer that is switched off never refuses. */
+const REACH_MS = 10_000;
+
+const NAME_KEY = "ferrosky.daemonName";
+
+/** What the current daemon was called when it last answered. */
+function lastName(): string | null {
+  try {
+    const value = JSON.parse(loadSetting(NAME_KEY) ?? "null") as { daemon: string; name: string } | null;
+    return value?.daemon === daemonUrl() ? value.name : null;
+  } catch {
+    return null;
+  }
+}
+
+async function systemInfo(): Promise<Schemas["SystemInfo"]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REACH_MS);
+  try {
+    return await unwrap(api.GET("/system/info", { signal: controller.signal }));
+  } catch (e) {
+    throw controller.signal.aborted ? new ApiProblem(0, { reason: "request-timeout" }) : e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Ask the daemon who we are. `retry` drops a rejected token and tries without one. */
 async function check(retry = true): Promise<void> {
   if (!hasDaemon()) return;
   const mine = ++generation;
   checking = true;
   try {
-    const nextInfo = await unwrap(api.GET("/system/info"));
+    const nextInfo = await systemInfo();
     const nextCapabilities = await unwrap(api.GET("/system/capabilities"));
     const principal = await unwrap(api.GET("/system/principal"));
     if (!principal || typeof principal.scope !== "string" || !Object.hasOwn(RANK, principal.scope)) {
@@ -76,6 +103,8 @@ async function check(retry = true): Promise<void> {
     const nextScope = principal.scope;
     if (mine !== generation) return;
     info = nextInfo;
+    const name = nextInfo.hostname ?? nextInfo.instance?.name;
+    if (name) storeSetting(NAME_KEY, JSON.stringify({ daemon: daemonUrl(), name }));
     capabilities = nextCapabilities;
     scope = nextScope;
     error = null;
@@ -185,6 +214,10 @@ export const session = {
   },
   get info(): Schemas["SystemInfo"] | null {
     return info;
+  },
+  /** The name of the daemon from its last answer, also while it is not reachable. */
+  get lastName(): string | null {
+    return lastName();
   },
   get capabilities(): Schemas["SystemCapabilitiesDto"] | null {
     return capabilities;

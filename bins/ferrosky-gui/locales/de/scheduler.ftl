@@ -34,10 +34,9 @@ scheduler-astro = Astronomisch
 scheduler-avoid = Mond meiden
 scheduler-back = Zurück zu Projekten
 scheduler-batch = Filter nacheinander
-scheduler-build = Sequenz erstellen
+scheduler-build = In den Sequenzer laden
 scheduler-cancel = Abbrechen
 scheduler-civil = Bürgerlich
-scheduler-close-preview = Zurück zum Live-Status
 scheduler-confirm = Aktive Sequenz durch den Nachtplan ersetzen? Speichere vorher offene Änderungen. Du kannst die neue Sequenz vor dem Start prüfen.
 scheduler-continue = Weiter mit
 scheduler-cycle = Filter abwechseln
@@ -50,7 +49,6 @@ scheduler-edit = Bearbeiten
 scheduler-empty = Erstelle ein Projekt mit Objekt und Belichtungsziel für die Vorschau.
 scheduler-exposure = Belichtung (s)
 scheduler-filter = Filter
-scheduler-filter-change = Filterwechsel
 scheduler-flip = Meridianwechsel
 scheduler-focus = Nachfokussieren
 scheduler-frames = Aufnahmen
@@ -68,19 +66,16 @@ scheduler-name = Projektname
 scheduler-nautical = Nautisch
 scheduler-new = Neues Projekt
 scheduler-next = Nächstes Objekt
-scheduler-nights = Geschätzte Nächte
 scheduler-no-filter = Kein Filter
 scheduler-offset = Abstand (min)
-scheduler-order-help = Priorität ziehen oder Alt+Pfeil hoch / runter.
+scheduler-order-help = Die oberen Projekte kommen zuerst. Ziehe ein Projekt am Griff oder drücke dort Alt+Pfeil hoch / runter.
 scheduler-pending = Offen
 scheduler-pin = Als Nächstes aufnehmen
-scheduler-preview = Nacht simulieren
-scheduler-preview-heading = Vorschau. Die Geräte bewegen sich nicht.
 scheduler-priority = Priorität
 scheduler-progress = Fortschritt
 scheduler-projects = Projekte
 scheduler-ra = RA J2000 (°)
-scheduler-rank = Priorität
+scheduler-rank = Ziehen zum Sortieren
 scheduler-refresh = Aktualisieren
 scheduler-reject = Ablehnen
 scheduler-rejected = Abgelehnt
@@ -101,7 +96,6 @@ scheduler-twilight = Dämmerung
 scheduler-unpin = Vormerkung aufheben
 scheduler-until = Bis
 scheduler-up = Nach oben
-scheduler-visits = Zeiten und Wechsel
 scheduler-wanted = Geplant
 scheduler-why = Warum dieser Plan?
 scheduler-visibility = Sichtbarkeit
@@ -125,7 +119,6 @@ scheduler-hour-angle = Stundenwinkelbereich (h)
 scheduler-max-rms = Maximaler Guiding-RMS (Bogensekunden)
 scheduler-samples = Mindestanzahl Bilder
 scheduler-sigma = Sigma-Grenze
-scheduler-sky-key = Mondhöhe, Nacht schattiert. | Filterwechsel, + Fokus, M Meridianwechsel.
 scheduler-name-required = Gib dem Projekt und jedem Objekt einen Namen.
 scheduler-plans = Gespeicherte Pläne
 scheduler-plan-save-title = Aktuellen Plan speichern
@@ -145,3 +138,38 @@ scheduler-plan-facts = Gespeichert { $date }. Ziele: { $targets }
 scheduler-plan-example = Beispielplan laden
 scheduler-plan-example-help = Der Beispielplan verteilt vier bekannte Ziele über die kommende Nacht, passend zu deinem Standort.
 scheduler-plan-example-name = Beispielnacht
+scheduler-nights = { $count ->
+    [one] Braucht etwa eine Nacht.
+   *[other] Braucht etwa { $count } Nächte.
+}
+scheduler-now = Gerade jetzt
+scheduler-tonight = Die kommende Nacht
+scheduler-computing = Die Nacht wird simuliert ...
+scheduler-none-enabled = Alle Projekte sind ausgeschaltet. Schalte eines ein, um die Nacht zu planen.
+scheduler-night-targets = { $count ->
+    [one] { $count } Objekt
+   *[other] { $count } Objekte
+}
+scheduler-night-frames = { $count ->
+    [one] { $count } Aufnahme
+   *[other] { $count } Aufnahmen
+}
+scheduler-night-dark = Dunkel von { $from } bis { $to }
+scheduler-night-bright = Es wird nicht ganz dunkel.
+scheduler-night-moon = Mond am Himmel von { $from } bis { $to }
+scheduler-night-moon-from = Mond am Himmel ab { $from }
+scheduler-night-moon-until = Mond am Himmel bis { $to }
+scheduler-night-moon-all = Mond die ganze Nacht am Himmel
+scheduler-night-moon-down = Kein Mond, solange es dunkel ist
+scheduler-night-nothing = In dieser Nacht kann kein Objekt aufgenommen werden.
+scheduler-night-left-out = In dieser Nacht nicht dabei ({ $count })
+scheduler-night-no-turn = Andere Objekte brauchen die Zeit.
+scheduler-moon-line = Mond
+scheduler-key-curve = Höhe, dick während der Aufnahme
+scheduler-key-dark = Dunkler Himmel
+scheduler-key-now = Jetzt
+scheduler-key-recording = Aufnahme von { $target }
+scheduler-delete = Löschen
+scheduler-delete-named = Projekt { $name } löschen
+scheduler-delete-help = Das Projekt, seine Objekte und sein Fortschritt werden gelöscht. Bilder und gespeicherte Pläne bleiben.
+scheduler-delete-yes = Projekt endgültig löschen

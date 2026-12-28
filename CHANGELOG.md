@@ -10,6 +10,24 @@ under a new version heading.
 
 ## [Unreleased]
 
+### Added
+
+- A project of the night plan can be deleted, in the desktop app and in the web interface.
+- The night plan shows the coming night as a chart with the hours, the altitude of each planned target and of the Moon,
+  the dark hours and the meridian flips. The values under the pointer are shown too.
+
+### Changed
+
+- The night plan simulates the night by itself. Below the chart, every visit is one line with its frames per filter, and
+  targets without a turn are listed once, with the reason.
+- The projects of the night plan are cards that say how many nights they still need.
+- When the last used Ferrosky does not answer within ten seconds, the phone app says which one it is and what to check,
+  tries again, and lists the other instances in the network. Before, it showed "Connecting" for a long time.
+
+### Fixed
+
+- The hours below the visibility chart of a target were in UTC. They are in the local time now.
+
 ## [0.2.43] - 2026-12-28
 
 ### Added

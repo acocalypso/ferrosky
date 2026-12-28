@@ -7,6 +7,7 @@ use super::{
     App, Area,
     tests::{runtime_shutdown, workstation_fixture},
 };
+use crate::i18n::tr;
 use crate::test_window::BuildCtx;
 use crate::{
     scheduler::tests::{editing, ready},
@@ -20,6 +21,10 @@ type Window<'a, 'b> = Harness<'a, &'b mut App>;
 
 fn focus(h: &mut Window<'_, '_>, key: &'static str) {
     let label = h.state().interface.language.t(key);
+    focus_label(h, label);
+}
+
+fn focus_label(h: &mut Window<'_, '_>, label: &str) {
     for _ in 0..100 {
         h.key_press(Key::Tab);
         h.run_steps(2);
@@ -40,7 +45,8 @@ fn focus(h: &mut Window<'_, '_>, key: &'static str) {
         }
     }
     panic!(
-        "unreachable {label}, matching nodes: {:?}",
+        "unreachable {label}, {}, matching nodes: {:?}",
+        crate::scheduler::tests::state(&h.state().sequence.night),
         h.query_all_by_label(label)
             .map(|n| n.rect())
             .collect::<Vec<_>>()
@@ -122,10 +128,21 @@ fn walk(app: &mut App, theme: Theme, language: Language) {
     wait_loaded(&mut h);
     activate(&mut h, "scheduler-back");
     wait_loaded(&mut h);
-    activate(&mut h, "scheduler-preview");
-    wait_loaded(&mut h);
-    activate(&mut h, "scheduler-why");
-    activate(&mut h, "scheduler-close-preview");
+    // The night is simulated without a button.
+    assert!(crate::scheduler::tests::has_preview(
+        &h.state().sequence.night
+    ));
+    let before = crate::scheduler::tests::projects(&h.state().sequence.night);
+    let name = crate::scheduler::tests::first_name(&h.state().sequence.night);
+    let delete = tr!(language, "scheduler-delete-named", name = name);
+    focus_label(&mut h, &delete);
+    h.key_press(Key::Enter);
+    h.run_steps(3);
+    activate(&mut h, "scheduler-cancel");
+    assert_eq!(
+        crate::scheduler::tests::projects(&h.state().sequence.night),
+        before
+    );
     h.state_mut().sequence.night = ready();
     h.run_steps(3);
     for (mut panel, key) in crate::scheduler::tests::states(language) {
@@ -208,7 +225,7 @@ fn plans(app: &mut App) {
     press(&mut h, l.t("scheduler-title"));
     press(&mut h, l.t("scheduler-plan-example"));
     // The night is shown at once.
-    until(&mut h, l.t("scheduler-close-preview"));
+    until(&mut h, l.t("scheduler-lunar"));
     assert_eq!(targets(&h), 4);
 
     press(&mut h, l.t("scheduler-plans"));
@@ -232,7 +249,7 @@ fn plans(app: &mut App) {
         std::thread::sleep(std::time::Duration::from_millis(15));
     }
     press(&mut h, "Load plan Winter");
-    until(&mut h, l.t("scheduler-close-preview"));
+    until(&mut h, l.t("scheduler-lunar"));
     assert_eq!(targets(&h), 4);
 }
 
