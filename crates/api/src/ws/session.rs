@@ -3,7 +3,7 @@
 
 //! One WebSocket session: framing, subscriptions, replay, bounded outbox.
 
-use crate::auth::Principal;
+use crate::auth::{Access, Principal};
 use crate::problem::ApiProblem;
 use crate::ws::hub::{EventSource, TopicFilter, WsCommandHandler, command_scope};
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
@@ -15,6 +15,7 @@ use futures::{SinkExt, StreamExt};
 use parking_lot::Mutex;
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::{Notify, broadcast};
 
@@ -25,6 +26,8 @@ pub struct SessionConfig {
     pub queue_limit: usize,
     /// Max time to write one frame before closing with 1013 (default 15 s).
     pub send_timeout: Duration,
+    /// How often the token of the session is checked again (default 2 s).
+    pub access_check: Duration,
 }
 
 impl Default for SessionConfig {
@@ -32,6 +35,7 @@ impl Default for SessionConfig {
         Self {
             queue_limit: 1024,
             send_timeout: Duration::from_secs(15),
+            access_check: Duration::from_secs(2),
         }
     }
 }
@@ -166,6 +170,8 @@ impl Outbox {
 struct Shared {
     outbox: Mutex<Outbox>,
     notify: Notify,
+    /// The token was revoked or expired: nothing more goes out.
+    ended: AtomicBool,
 }
 
 impl Shared {
@@ -184,8 +190,24 @@ pub struct SessionCtx {
     pub commands: Arc<dyn WsCommandHandler>,
     /// Authenticated caller.
     pub principal: Principal,
+    /// Checks the token of the caller again. `None` without a token (this computer).
+    pub access: Option<Access>,
     /// Limits.
     pub cfg: SessionConfig,
+}
+
+/// Say goodbye to the peer, which may be gone already.
+async fn close(
+    sink: &mut futures::stream::SplitSink<WebSocket, Message>,
+    code: u16,
+    reason: &'static str,
+) {
+    let frame = CloseFrame {
+        code,
+        reason: reason.into(),
+    };
+    let farewell = sink.send(Message::Close(Some(frame)));
+    let _ = tokio::time::timeout(Duration::from_secs(1), farewell).await;
 }
 
 async fn writer(
@@ -194,22 +216,18 @@ async fn writer(
     send_timeout: Duration,
 ) {
     loop {
+        if shared.ended.load(Ordering::Acquire) {
+            return close(&mut sink, 1008, "access ended").await;
+        }
         let next = shared.outbox.lock().pop();
         match next {
-            Some(text) => match tokio::time::timeout(send_timeout, sink.send(Message::text(text)))
-                .await
-            {
-                Ok(Ok(())) => {}
-                Ok(Err(_)) => return,
-                Err(_) => {
-                    let close = Message::Close(Some(CloseFrame {
-                        code: 1013,
-                        reason: "send timeout".into(),
-                    }));
-                    let _ = tokio::time::timeout(Duration::from_secs(1), sink.send(close)).await;
-                    return;
+            Some(text) => {
+                match tokio::time::timeout(send_timeout, sink.send(Message::text(text))).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(_)) => return,
+                    Err(_) => return close(&mut sink, 1013, "send timeout").await,
                 }
-            },
+            }
             None => shared.notify.notified().await,
         }
     }
@@ -359,6 +377,7 @@ pub async fn run_session(socket: WebSocket, ctx: SessionCtx) {
     let shared = Arc::new(Shared {
         outbox: Mutex::new(Outbox::new(ctx.cfg.queue_limit)),
         notify: Notify::new(),
+        ended: AtomicBool::new(false),
     });
     let mut st = State {
         filter: TopicFilter::default(),
@@ -376,9 +395,17 @@ pub async fn run_session(socket: WebSocket, ctx: SessionCtx) {
     });
     let mut writer = tokio::spawn(writer(sink, shared.clone(), ctx.cfg.send_timeout));
     let mut shutdown = ctx.source.shutdown();
+    let mut check = tokio::time::interval(ctx.cfg.access_check);
+    check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             () = &mut shutdown => break,
+            _ = check.tick() => if let Some(access) = &ctx.access && !access.still_granted().await {
+                shared.ended.store(true, Ordering::Release);
+                shared.notify.notify_one();
+                let _ = tokio::time::timeout(Duration::from_secs(2), &mut writer).await;
+                break;
+            },
             _ = &mut writer => break,
             incoming = stream.next() => match incoming {
                 Some(Ok(Message::Text(t))) => dispatch(&mut st, &ctx, &shared, &mut rx, t.as_str()),

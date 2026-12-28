@@ -432,6 +432,7 @@ exposure window.
 | **state** (`device.state`, `imaging.state`, `guider.state`, `guider.coach`, `sequencer.state`, `polar.progress`, `polar.adjuster`, `polar.controllerRequest`) | coalesced, latest-wins per key (e.g. per device kind). The journal keeps the latest state per key; rate is at most the poll rate |
 | **discrete** (everything else) | lossless in order. If a client's queue (1024 frames) overflows, the server sends `gap` and drops the backlog |
 | send timeout | 15 s per frame, then the server closes with code 1013 |
+| access | the token is checked every 2 s; after it was revoked or expired the server closes with code 1008 |
 | ordering | `seq` is global and strictly increasing per daemon run. `hello.sessionId` changes on restart, so clients must re-read snapshots |
 
 Long-poll alternative for HTTP-only clients: `GET /api/v1/events?after=<seq>&topics=job.*,image.*&wait=25&limit=200` returns `{ "events": [...], "lastSeq": n, "gap": false }`.

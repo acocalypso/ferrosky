@@ -13,7 +13,7 @@ use ferrosky_app::events::{Event, ProfileEvent};
 use ferrosky_app::paths::Roots;
 use ferrosky_app::tokens::TokenStore;
 use ferrosky_app::{Core, CoreHandle, CoreOptions, InstanceIdentity, logging};
-use ferrosky_proto::{EventFrame, EventsResponse, IdEvent};
+use ferrosky_proto::{EventFrame, EventsResponse, IdEvent, Scope};
 use futures::{SinkExt, StreamExt};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -244,4 +244,38 @@ async fn the_mobile_app_may_call_with_a_token_only() {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{origin}");
         assert_eq!(response.headers()["access-control-allow-origin"], origin);
     }
+}
+
+/// A revoked token ends the connection that was opened with it, and only that one.
+#[tokio::test]
+async fn a_revoked_token_ends_its_websocket() {
+    let (_dir, core) = daemon().await;
+    let app = router(core.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let app = app.into_make_service_with_connect_info::<SocketAddr>();
+        axum::serve(listener, app).await.unwrap();
+    });
+    let open = async |name: &str| {
+        let token = core.tokens().create(name, Scope::Control, None).unwrap();
+        let url = format!("ws://{addr}/api/v1/ws?access_token={token}");
+        let (mut ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+        assert_eq!(recv(&mut ws).await["op"], "hello");
+        ws
+    };
+    let (mut lost, mut kept) = (open("lost").await, open("kept").await);
+    assert!(core.tokens().revoke("lost").unwrap());
+
+    let last = tokio::time::timeout(TIMEOUT, lost.next()).await.unwrap();
+    let Some(Ok(Message::Close(Some(frame)))) = last else {
+        panic!("{last:?}");
+    };
+    assert_eq!(u16::from(frame.code), 1008);
+    kept.send(Message::text(r#"{"op":"ping","id":"x"}"#))
+        .await
+        .unwrap();
+    assert_eq!(recv(&mut kept).await["op"], "pong");
+    server.abort();
+    core.request_shutdown();
 }

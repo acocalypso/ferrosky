@@ -4,7 +4,7 @@
 //! WebSocket hub: the seams to the application (`EventSource`, `WsCommandHandler`),
 //! topic filtering and the `/ws` route.
 
-use crate::auth::{PluginCaller, Principal};
+use crate::auth::{Access, PluginCaller, Principal};
 use crate::problem::ApiResult;
 use crate::ws::session::{SessionConfig, SessionCtx, run_session};
 use axum::extract::{Extension, WebSocketUpgrade};
@@ -159,6 +159,7 @@ pub fn ws_route_with(
     get(
         move |ws: WebSocketUpgrade,
               principal: Option<Extension<Principal>>,
+              access: Option<Extension<Access>>,
               plugin: Option<Extension<PluginCaller>>| {
             let source = source.clone();
             let commands: Arc<dyn WsCommandHandler> = match plugin {
@@ -184,6 +185,7 @@ pub fn ws_route_with(
                             source,
                             commands,
                             principal,
+                            access: access.map(|Extension(access)| access),
                             cfg,
                         },
                     )

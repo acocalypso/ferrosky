@@ -56,6 +56,27 @@ pub use ferrosky_proto::auth::{PluginGrant, TokenInfo, TokenVerifier};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PluginCaller(pub PluginGrant);
 
+/// Request extension of a caller with a token: whether that token still grants access. A connection
+/// that stays open asks again, because a token can be revoked or expire meanwhile.
+#[derive(Clone)]
+pub struct Access {
+    verifier: Arc<dyn TokenVerifier>,
+    token: Arc<str>,
+}
+
+impl Access {
+    /// Check the token again.
+    pub async fn still_granted(&self) -> bool {
+        let access = self.clone();
+        tokio::task::spawn_blocking(move || {
+            access.verifier.verify_plugin(&access.token).is_some()
+                || access.verifier.verify(&access.token).is_some()
+        })
+        .await
+        .unwrap_or(false)
+    }
+}
+
 /// Checks the ephemeral plugin tokens first, then the token store. Plugin tokens never reach the
 /// store, so they are never hashed, persisted or listed.
 pub struct PluginAwareVerifier {
@@ -349,8 +370,14 @@ fn is_public(req: &Request, rel: &str) -> bool {
                 .any(|(path, _, _)| *path == rel))
 }
 
-/// The authenticated caller: principal, how it authenticated and, for plugins, the grant.
-type Decision = (Principal, PrincipalKind, Option<PluginCaller>);
+/// The authenticated caller: principal, how it authenticated, for plugins the grant, and with a
+/// token the way to check it again.
+type Decision = (
+    Principal,
+    PrincipalKind,
+    Option<PluginCaller>,
+    Option<Access>,
+);
 
 fn decide(
     cfg: Arc<AuthConfig>,
@@ -385,6 +412,10 @@ fn decide(
             );
         }
         let mut plugin = None;
+        let access = bearer.as_deref().map(|token| Access {
+            verifier: verifier.clone(),
+            token: token.into(),
+        });
         let (mut principal, kind) = if let Some((info, grant)) = bearer
             .as_deref()
             .and_then(|tok| verifier.verify_plugin(tok))
@@ -451,7 +482,7 @@ fn decide(
                 .with("requiredScope", Scope::Control));
             }
         }
-        Ok(Some((principal, kind, plugin)))
+        Ok(Some((principal, kind, plugin, access)))
     }
 }
 
@@ -476,11 +507,14 @@ where
             match decision.await {
                 Err(p) => Ok(p.into_response()),
                 Ok(principal) => {
-                    if let Some((principal, kind, plugin)) = principal {
+                    if let Some((principal, kind, plugin, access)) = principal {
                         req.extensions_mut().insert(principal);
                         req.extensions_mut().insert(kind);
                         if let Some(plugin) = plugin {
                             req.extensions_mut().insert(plugin);
+                        }
+                        if let Some(access) = access {
+                            req.extensions_mut().insert(access);
                         }
                     }
                     inner.call(req).await

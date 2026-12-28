@@ -19,6 +19,8 @@ under a new version heading.
   nobody has entered a site yet (`siteConfigured` in `GET /night`).
 - Uploading a landscape, downloading or deleting survey pictures and installing the Skyshot index can be waited for with
   `Prefer: wait=N`, like every other job.
+- Taking away the access of a device or program also ends its open live connection, within about two seconds. It could
+  watch and move the mount by hand until it disconnected.
 
 ## [0.2.37] - 2026-12-27
 
