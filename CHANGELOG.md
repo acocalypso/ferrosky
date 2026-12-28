@@ -10,6 +10,8 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.40] - 2026-12-28
+
 ### Fixed
 
 - The updater tries a broken connection again, up to three times, instead of giving up at once.
@@ -641,6 +643,7 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.37...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.40...HEAD
+[0.2.40]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.40
 [0.2.37]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.37
 [0.2.35]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.35
