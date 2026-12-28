@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   /* First page of the mobile app: which daemon to use. */
   import { parseAddress } from "$core/daemon";
+  import { quietLook } from "$core/appUpdate";
   import { t } from "$core/i18n.svelte";
   import { allowLocalNetwork, findDaemons, type FoundDaemon } from "$core/native";
   import { Button, Card, Icon, TextInput } from "$ui";
@@ -19,6 +20,18 @@
   let invalid = $state(false);
   let search = $state<"running" | "done" | "failed" | "denied">("running");
   let found = $state.raw<FoundDaemon[]>([]);
+
+  /* The app can be older than the daemon it looks for, so its update must not need a connection. */
+  let updatable = $state(false);
+  onMount(() => {
+    const controller = new AbortController();
+    quietLook(controller.signal).then(
+      (version) => (updatable = version !== null),
+      // No internet at the telescope is nothing special.
+      () => {},
+    );
+    return () => controller.abort();
+  });
 
   let inFlight = false;
   let mounted = false;
@@ -97,6 +110,9 @@
       <Button type="submit" variant="primary" block>{t("shell.connect.open")}</Button>
     </form>
   </Card>
+  {#if updatable}
+    {#await import("../screens/system/AppUpdate.svelte") then { default: AppUpdate }}<AppUpdate />{/await}
+  {/if}
   <details>
     <summary>{t("shell.settings")}</summary>
     <div class="settings"><Settings connection={false} /></div>

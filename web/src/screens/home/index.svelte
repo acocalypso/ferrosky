@@ -3,7 +3,7 @@
 <script lang="ts">
   /* Overview from existing data: equipment, sequence, last image, guiding and a next step. */
   import { api, image, unwrap, type Schemas } from "$core/api";
-  import { dailyLook } from "$core/appUpdate";
+  import { quietLook } from "$core/appUpdate";
   import { IN_APP } from "$core/daemon";
   import { formatDateTime, formatNumber } from "$core/format";
   import { guiderState } from "$core/guider.svelte";
@@ -52,7 +52,7 @@
   $effect(() => {
     if (!IN_APP) return;
     const controller = new AbortController();
-    dailyLook(controller.signal).then(
+    quietLook(controller.signal).then(
       (version) => (appNews = version === localStorage.getItem(APP_SEEN) ? null : version),
       // No internet at the telescope is nothing special.
       () => {},

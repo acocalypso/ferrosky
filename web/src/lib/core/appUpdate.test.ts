@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compareVersions, dailyLook, install, loadChannel, newest, type Release } from "./appUpdate";
+import { compareVersions, quietLook, install, loadChannel, newest, type Release } from "./appUpdate";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const release = (name: string, more: Partial<Release> = {}, asset: object = {}): Release => ({
@@ -77,7 +77,7 @@ describe("install", () => {
   });
 });
 
-describe("dailyLook", () => {
+describe("quietLook", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
@@ -90,22 +90,22 @@ describe("dailyLook", () => {
     return fetch;
   }
 
-  it("asks once a day and remembers the answer", async () => {
+  it("asks once an hour and remembers the answer", async () => {
     const fetch = online("ferrosky-app-99.0.0-shell1.zip");
-    const day = 24 * 60 * 60 * 1000;
-    expect(await dailyLook(undefined, day)).toBe("99.0.0");
-    expect(await dailyLook(undefined, day + 1000)).toBe("99.0.0");
+    const hour = 60 * 60 * 1000;
+    expect(await quietLook(undefined, hour)).toBe("99.0.0");
+    expect(await quietLook(undefined, hour + 1000)).toBe("99.0.0");
     expect(fetch).toHaveBeenCalledTimes(1);
-    await dailyLook(undefined, 2 * day);
+    await quietLook(undefined, 2 * hour);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("says nothing about pages for a newer shell or an old version", async () => {
     online("ferrosky-app-99.0.0-shell2.zip");
-    expect(await dailyLook()).toBeNull();
+    expect(await quietLook()).toBeNull();
     localStorage.clear();
     online("ferrosky-app-0.0.1-shell1.zip");
-    expect(await dailyLook()).toBeNull();
+    expect(await quietLook()).toBeNull();
   });
 });
 

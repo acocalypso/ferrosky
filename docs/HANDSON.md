@@ -227,7 +227,19 @@ internet ([details](WEB.md)).
 **End session** on the Tonight and Rig pages offers to warm the camera, park the mount and disconnect everything. Warm a cooled
 camera slowly before you switch off its power.
 
-## 17. When something does not work
+## 17. Keep Ferrosky up to date
+
+Once a day Ferrosky looks for a new version and says so on the start page. It installs nothing before you confirm it.
+
+- **Desktop app:** **Settings > Updates**. **Browser and phone app:** **System > Updates**. **Check now** looks at once.
+- **Stable** offers finished versions only, **Beta** also pre-releases. Before version 1.0 there are only pre-releases,
+  so keep **Beta**.
+- The phone app has a version of its own, on the same page. Update it too. It also offers the update before you connect.
+- An update waits while something runs, for example an exposure or a sequence. The page says why.
+
+Pictures, profiles and settings stay. Which installation updates in which way is in [Updates](UPDATES.md).
+
+## 18. When something does not work
 
 | Problem | Try this |
 |---|---|
@@ -238,6 +250,7 @@ camera slowly before you switch off its power.
 | Autofocus finds no curve | Focus roughly by hand first, use a longer exposure or a larger step size. |
 | The phone does not find Ferrosky | Same Wi-Fi? Is the web server on and other devices let in? A guest Wi-Fi often separates devices. Otherwise enter the address shown under **Phone and web**. |
 | Password forgotten | `ferrosky password` on the computer with Ferrosky. |
+| An update fails | Start it again. The version you have keeps working. |
 
 **Report a problem:** choose **Settings > Help > Create diagnostics bundle** and open an
 [issue](https://github.com/acocalypso/ferrosky/issues). Look through the file before you attach it, because an issue is public. Say

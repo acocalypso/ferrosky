@@ -10,6 +10,13 @@ under a new version heading.
 
 ## [Unreleased]
 
+### Fixed
+
+- The first update inside Ferrosky under Linux could stop with "file changed as we read it" while it saved the settings,
+  and the old version stayed. A second try worked.
+- The phone app offers its own update already on the page where it looks for Ferrosky, and looks at every start instead of
+  once a day.
+
 ## [0.2.40] - 2026-12-28
 
 ### Fixed

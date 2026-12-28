@@ -233,7 +233,22 @@ Internet ([Details](WEB.md), englisch).
 **Sitzung beenden** auf den Seiten Heute Nacht und Ausrüstung bietet an, die Kamera aufzuwärmen, die Montierung zu parken und alles zu
 trennen. Wärme eine gekühlte Kamera langsam auf, bevor du ihr den Strom nimmst.
 
-## 17. Wenn etwas nicht klappt
+## 17. Ferrosky aktuell halten
+
+Einmal am Tag sucht Ferrosky nach einer neuen Version und meldet sie auf der Startseite. Installiert wird erst, wenn du es
+bestätigst.
+
+- **Desktop-App:** **Einstellungen > Aktualisierung**. **Browser und Handy-App:** **System > Aktualisierung**. Mit **Jetzt prüfen** suchst du sofort.
+- **Stabil** bietet nur fertige Versionen an, **Beta** auch Vorabversionen. Vor Version 1.0 gibt es nur Vorabversionen, bleib
+  also bei **Beta**.
+- Die Handy-App hat auf derselben Seite eine eigene Version. Aktualisiere sie auch. Schon vor dem Verbinden bietet sie dir
+  das Update an.
+- Solange etwas läuft, zum Beispiel eine Belichtung oder eine Sequenz, wartet die Aktualisierung. Die Seite nennt den Grund.
+
+Bilder, Profile und Einstellungen bleiben erhalten. Wie welche Installation aktualisiert wird, steht unter
+[Updates](UPDATES.md) (englisch).
+
+## 18. Wenn etwas nicht klappt
 
 | Problem | Versuche das |
 |---|---|
@@ -244,6 +259,7 @@ trennen. Wärme eine gekühlte Kamera langsam auf, bevor du ihr den Strom nimmst
 | Autofokus findet keine Kurve | Stelle zuerst von Hand grob scharf, belichte länger oder nimm eine größere Schrittweite. |
 | Das Handy findet Ferrosky nicht | Selbes WLAN? Ist der Webserver an und sind andere Geräte zugelassen? Ein Gast-WLAN trennt Geräte oft voneinander. Sonst gib die Adresse ein, die unter **Handy und Web** steht. |
 | Passwort vergessen | `ferrosky password` auf dem Rechner mit Ferrosky. |
+| Eine Aktualisierung schlägt fehl | Starte sie noch einmal. Die vorhandene Version läuft weiter. |
 
 **Ein Problem melden:** Wähle **Einstellungen > Hilfe > Diagnosepaket erstellen** und öffne ein
 [Issue](https://github.com/acocalypso/ferrosky/issues), gern auf Deutsch. Sieh dir die Datei an, bevor du sie anhängst, denn ein Issue ist öffentlich.

@@ -64,12 +64,17 @@ fn run(command: &mut Command) -> Done<String> {
 
 /// Works on the files of the daemon with the rights of the daemon. As root, a link in its
 /// directories could lead a write anywhere.
-fn tar(args: &[&str]) -> Command {
+fn as_daemon(program: &str) -> Command {
     let mut command = Command::new("runuser");
     command
-        .args(["-u", "ferrosky", "--", "tar", "-C", "/"])
-        .args(args)
+        .args(["-u", "ferrosky", "--", program])
         .current_dir("/");
+    command
+}
+
+fn tar(args: &[&str]) -> Command {
+    let mut command = as_daemon("tar");
+    command.args(["-C", "/"]).args(args);
     command
 }
 
@@ -111,6 +116,8 @@ impl Host for Linux {
         if !data.iter().all(|dir| PathBuf::from("/").join(dir).is_dir()) {
             return Ok(());
         }
+        // A new file changes the directory that `tar` reads at that moment, and then `tar` gives up.
+        run(as_daemon("touch").arg(SAVED))?;
         let mut command = tar(&["--ignore-failed-read", "-czf", SAVED]);
         for path in NOT_SAVED {
             command.arg(format!("--exclude={path}"));

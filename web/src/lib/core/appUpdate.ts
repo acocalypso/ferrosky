@@ -90,13 +90,13 @@ export async function findUpdate(channel: Channel, signal?: AbortSignal): Promis
 }
 
 const LOOKED_KEY = "ferrosky.appUpdateLooked";
-const DAY = 24 * 60 * 60 * 1000;
+const PAUSE = 60 * 60 * 1000;
 
-/** Once a day: a newer version of the app that this shell can show. */
-export async function dailyLook(signal?: AbortSignal, now = Date.now()): Promise<string | null> {
+/** At most once an hour: a newer version of the app that this shell can show. */
+export async function quietLook(signal?: AbortSignal, now = Date.now()): Promise<string | null> {
   const [at, version] = (loadSetting(LOOKED_KEY) ?? "").split(" ");
   let known = version ?? "";
-  if (!at || Math.abs(now - Number(at)) >= DAY) {
+  if (!at || Math.abs(now - Number(at)) >= PAUSE) {
     const [found, shell] = await Promise.all([findUpdate(loadChannel(), signal), shellNumber()]);
     known = found && found.shell <= shell ? found.version : "";
     storeSetting(LOOKED_KEY, `${now} ${known}`);

@@ -20,8 +20,8 @@ Before version 1.0 there are only pre-releases, so **Beta** is set until you cho
 **Stable**. Going from Beta to Stable installs nothing older: Ferrosky waits for the next finished version.
 On the command line it is `ferrosky update --channel stable` or `beta`.
 
-The phone app has versions and a channel of its own, under **System > Updates**. It looks once a day too and shows a
-note on its first page. It replaces only its pages; when a version needs a new app, it says so. Then install the
+The phone app has versions and a channel of its own, under **System > Updates**. It looks when it starts, at most once an hour, and
+shows a note on its first page. Before it is connected, the page **Connect to Ferrosky** offers the update. It replaces only its pages; when a version needs a new app, it says so. Then install the
 new `.apk` from the release page.
 
 ## Who installs it
