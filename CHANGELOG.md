@@ -26,8 +26,8 @@ under a new version heading.
 - The web interface and the phone app show the orange Ferrosky logo instead of one in the colour of the buttons.
 - The first update inside Ferrosky under Linux could stop with "file changed as we read it" while it saved the settings,
   and the old version stayed. A second try worked.
-- The phone app offers its own update already on the page where it looks for Ferrosky, and looks at every start instead of
-  once a day.
+- The phone app offers its own update already on the page where it looks for Ferrosky, and looks at the start, at most
+  once an hour, instead of once a day.
 - On a minimal Linux system without CA certificates, Ferrosky says so and names the command that installs them. Before, it
   stopped with a message about Alpaca. The .deb and Arch packages install the certificates themselves.
 
