@@ -1,0 +1,111 @@
+name: Report a problem / Problem melden
+description: Something in Ferrosky does not work. Etwas in Ferrosky funktioniert nicht.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or German. Du kannst auf Deutsch oder Englisch schreiben.
+
+        Please report one problem per issue. Bitte nur ein Problem pro Meldung.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Was ist passiert?
+      description: |
+        What did you do, what did you expect, and what happened? Copy error messages word for word.
+        Was hast du gemacht, was hast du erwartet, und was ist passiert? Fehlermeldungen bitte wörtlich.
+      placeholder: |
+        1. Connected the camera
+        2. Chose "Center" for M 33
+        3. Message: "..."
+    validations:
+      required: true
+
+  - type: input
+    id: when
+    attributes:
+      label: When did it happen? / Wann ist es passiert?
+      description: |
+        Roughly is enough. It helps to find the place in the log.
+        Ungefähr reicht. Damit finden wir die Stelle im Log.
+      placeholder: 29 December, about 22:15
+    validations:
+      required: true
+
+  - type: upload
+    id: diagnostics
+    attributes:
+      label: Diagnostics bundle / Diagnosepaket
+      description: |
+        This file shows what Ferrosky did and is the biggest help. Create it soon after the problem:
+
+        - **Desktop app:** Settings > Help > Create diagnostics bundle (Einstellungen > Hilfe > Diagnosepaket erstellen)
+        - **Browser:** System > Report a problem (System > Problem melden)
+        - **Command line:** `ferrosky diagnostics --out diagnostics.zip`
+
+        **This issue and the file are public.** Passwords and tokens are masked and the site is rounded, but look through the file first. If you do not want to publish it, leave this field empty and say so below.
+
+        **Die Meldung und die Datei sind öffentlich.** Passwörter und Tokens sind unkenntlich und der Standort ist gerundet, sieh die Datei aber vorher durch. Willst du sie nicht veröffentlichen, lass das Feld leer und schreib es unten dazu.
+    validations:
+      required: false
+      accept: ".zip"
+
+  - type: input
+    id: version
+    attributes:
+      label: Ferrosky version / Version
+      description: Shown in the top bar, or run `ferroskyd --version`. Steht oben in der Leiste.
+      placeholder: 0.2.53
+    validations:
+      required: true
+
+  - type: dropdown
+    id: system
+    attributes:
+      label: Computer that runs Ferrosky / Rechner, auf dem Ferrosky läuft
+      options:
+        - Windows
+        - Debian or Ubuntu
+        - Raspberry Pi OS
+        - Arch Linux or CachyOS
+        - Another Linux
+        - macOS
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where did you see it? / Wo ist es aufgetreten?
+      multiple: true
+      options:
+        - Desktop app
+        - Browser
+        - Android app
+        - Command line
+        - AI program (MCP)
+    validations:
+      required: true
+
+  - type: textarea
+    id: equipment
+    attributes:
+      label: Equipment and connection / Geräte und Verbindung
+      description: |
+        The devices involved, and how each is connected: directly by USB, INDI, ASCOM or Alpaca. "Simulator" if you have none connected.
+        Die beteiligten Geräte und wie sie verbunden sind: direkt per USB, INDI, ASCOM oder Alpaca. „Simulator“, wenn keine echten Geräte dabei sind.
+      placeholder: |
+        Camera: ZWO ASI533MM Pro, USB
+        Mount: HEQ5 Pro, INDI (EQMod)
+    validations:
+      required: true
+
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else? / Noch etwas?
+      description: |
+        Screenshots, does it happen every time, did it work in an earlier version?
+        Screenshots, passiert es jedes Mal, ging es in einer früheren Version?
