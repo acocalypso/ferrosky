@@ -23,8 +23,9 @@ out=$(path "$3")
 mounts=(-v "$repo:/w:ro" -v "$binaries:/bin-dir:ro" -v "$out:/out")
 
 docker run --rm "${mounts[@]}" debian:12 sh -euc '
-    apt-get update -qq
-    apt-get install -y -qq dpkg-dev binutils python3 libudev1 libusb-1.0-0 >/dev/null
+    # A dead connection can stop apt for ever.
+    timeout 90 apt-get update -qq || timeout 300 apt-get update -qq
+    timeout 600 apt-get install -y -qq dpkg-dev binutils python3 libudev1 libusb-1.0-0 >/dev/null
     export SOURCE_DATE_EPOCH=1766400000 DEBEMAIL=test@example.org
     cd /w
     for v in "$@"; do
@@ -52,8 +53,8 @@ docker run --rm "${mounts[@]}" archlinux:latest sh -euc '
     done
     cp /tmp/packages/*.pkg.tar.zst /out/' sh "$old" "$new" "$broken"
 docker run --rm "${mounts[@]}" debian:12 sh -euc '
-    apt-get update -qq
-    apt-get install -y -qq python3 libudev1 libusb-1.0-0 >/dev/null
+    timeout 90 apt-get update -qq || timeout 300 apt-get update -qq
+    timeout 600 apt-get install -y -qq python3 libudev1 libusb-1.0-0 >/dev/null
     python3 /w/packaging/test/feed.py /out "$@"
     rm -f /out/test.key /out/test.key.pub
     /bin-dir/ferrosky plugin keygen /out/test.key >/dev/null

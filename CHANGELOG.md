@@ -10,6 +10,11 @@ under a new version heading.
 
 ## [Unreleased]
 
+### Changed
+
+- Ferrosky looks for new USB devices every two seconds. Before, it looked more often, which was more than half of its processor load
+  on an idle Windows computer.
+
 ## [0.2.46] - 2026-12-29
 
 ### Added

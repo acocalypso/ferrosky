@@ -16,6 +16,9 @@ use tokio::{
 
 use crate::sdk::SdkConfig;
 
+/// Time between two scans. One takes about 9 ms on Windows, so shorter pauses show in the idle load.
+const SCAN_EVERY: Duration = Duration::from_secs(2);
+
 pub(crate) struct UsbInventory(watch::Receiver<Vec<UsbDeviceDto>>);
 
 impl UsbInventory {
@@ -38,7 +41,7 @@ fn monitor(
     let (tx, rx) = watch::channel(Vec::new());
     let sample = Arc::new(sample);
     tokio::spawn(async move {
-        let mut ticks = interval(Duration::from_millis(750));
+        let mut ticks = interval(SCAN_EVERY);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
         let mut failed = false;
         // The first successful scan fills the cache; it describes what was already attached at
@@ -122,7 +125,7 @@ mod tests {
                 Ok(vec![camera()])
             },
         );
-        let deadline = Duration::from_secs(3);
+        let deadline = SCAN_EVERY * 3;
         // Two scans: the startup scan and one unchanged rescan.
         for _ in 0..2 {
             assert_eq!(timeout(deadline, samples.recv()).await.unwrap(), Some(()));
@@ -159,7 +162,7 @@ mod tests {
                 }
             },
         );
-        let deadline = Duration::from_secs(2);
+        let deadline = SCAN_EVERY * 3;
         assert_eq!(timeout(deadline, samples.recv()).await.unwrap(), Some(()));
         detected.store(true, Ordering::Relaxed);
         assert_eq!(timeout(deadline, events.recv()).await.unwrap(), Some(()));
