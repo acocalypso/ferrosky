@@ -17,11 +17,14 @@ use ferrosky_equipment::{
 use jiff::Timestamp;
 
 use crate::native::{
-    COOLER, COOLER_POWER, CameraInfo, ControlCaps, DEW_HEATER, EXPOSURE, ExposureState, GAIN,
-    MONO_BIN, OFFSET, Roi, Sdk, TARGET_TEMPERATURE, TEMPERATURE, USB_LIMIT, long_value,
+    COOLER, COOLER_POWER, CameraInfo, CameraKey, ControlCaps, DEW_HEATER, EXPOSURE, ExposureState,
+    GAIN, MONO_BIN, OFFSET, Roi, Sdk, TARGET_TEMPERATURE, TEMPERATURE, USB_LIMIT, long_value,
 };
 
 const MAX_PIXELS: usize = 128 * 1024 * 1024;
+/// Another instance of Ferrosky can have the camera open for a moment to read its serial number.
+const OPEN_RETRIES: u32 = 5;
+const OPEN_RETRY_PAUSE: Duration = Duration::from_millis(400);
 const VIDEO_POLL: Duration = Duration::from_millis(1);
 
 pub(crate) struct AsiCamera {
@@ -30,11 +33,13 @@ pub(crate) struct AsiCamera {
 }
 
 impl AsiCamera {
-    pub(crate) fn new(path: PathBuf, id: i32, model: String) -> DeviceResult<Self> {
+    /// `model` is the name of a camera that is only known by its number, or empty.
+    pub(crate) fn new(path: PathBuf, key: CameraKey, model: String) -> DeviceResult<Self> {
         let worker = DeviceThread::spawn("ferrosky-asi-camera", move || {
             Ok(NativeCamera {
                 sdk: Sdk::load(&path)?,
-                id,
+                key,
+                id: -1,
                 model,
                 connected: None,
                 pending: None,
@@ -169,6 +174,8 @@ impl CameraDriver for AsiCamera {
 
 struct NativeCamera {
     sdk: Sdk,
+    key: CameraKey,
+    /// The number of the connected camera in this process.
     id: i32,
     model: String,
     connected: Option<Connected>,
@@ -208,8 +215,8 @@ impl NativeCamera {
         if self.connected.is_some() {
             return Ok(());
         }
-        let info = self.sdk.info(self.id)?;
-        if info.id != self.id || info.name() != self.model {
+        let info = self.sdk.find(&self.key)?;
+        if !self.model.is_empty() && info.name() != self.model {
             return Err(DeviceError::new(
                 ErrorKind::Disconnected,
                 "ASI camera changed since discovery",
@@ -218,7 +225,15 @@ impl NativeCamera {
         if !info.supports_raw16() {
             return Err(DeviceError::not_supported("ASI RAW16 readout"));
         }
-        self.sdk.open(self.id)?;
+        self.id = info.id;
+        let mut tries = 0;
+        while let Err(error) = self.sdk.open(self.id) {
+            tries += 1;
+            if tries >= OPEN_RETRIES || error.kind == ErrorKind::Busy {
+                return Err(error);
+            }
+            std::thread::sleep(OPEN_RETRY_PAUSE);
+        }
         let connected = self.sdk.controls(self.id).and_then(|controls| {
             let caps = make_caps(info, &controls)?;
             Ok(Connected { caps, controls })
@@ -703,10 +718,50 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Disconnected);
     }
 
+    /// A search and a connection can run in two processes, and the numbers differ between them.
+    #[test]
+    fn a_camera_connects_without_a_search_and_is_found_by_its_serial_number() {
+        use crate::native::fake;
+
+        let connect = |key| {
+            let mut camera = fake_camera();
+            camera.key = key;
+            camera.connected = None;
+            camera.connect().map(|()| {
+                let id = camera.id;
+                camera.disconnect().unwrap();
+                id
+            })
+        };
+        fake::PLUGGED.set(&[7, 9]);
+        assert_eq!(connect(CameraKey::Number(1)).unwrap(), 1);
+        let nine = CameraKey::Serial("0000000000000009".into());
+        assert_eq!(connect(nine.clone()).unwrap(), 1);
+        let serials: Vec<_> = fake::sdk()
+            .inventory()
+            .unwrap()
+            .into_iter()
+            .map(|(_, serial)| serial.unwrap())
+            .collect();
+        assert_eq!(serials, ["0000000000000007", "0000000000000009"]);
+        // Both unplugged, then in another order.
+        fake::PLUGGED.set(&[]);
+        assert_eq!(
+            connect(nine.clone()).unwrap_err().kind,
+            ErrorKind::Disconnected
+        );
+        fake::PLUGGED.set(&[9, 7]);
+        assert_eq!(connect(nine).unwrap(), 0);
+        // One camera alone needs no serial number.
+        fake::PLUGGED.set(&[7]);
+        assert_eq!(fake::sdk().inventory().unwrap()[0].1, None);
+    }
+
     fn fake_camera() -> NativeCamera {
         let exposure = ControlCaps::writable(EXPOSURE, 1, 1_000_000);
         NativeCamera {
             sdk: crate::native::fake::sdk(),
+            key: CameraKey::Number(0),
             id: 0,
             model: String::new(),
             connected: Some(Connected {

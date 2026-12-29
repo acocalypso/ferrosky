@@ -144,6 +144,11 @@ impl Native {
         if self.devices.contains_key(id) {
             return Ok(());
         }
+        if self.devices.is_empty() {
+            // The SDK opens only what it listed in this process, and the search may have run in
+            // another one.
+            self.sdk.cameras()?;
+        }
         let handle = self.sdk.open(id)?;
         self.sdk.initialize(&handle, false)?;
         self.devices.insert(

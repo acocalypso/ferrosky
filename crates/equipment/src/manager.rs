@@ -630,6 +630,8 @@ impl DeviceManager {
         }
         let mut desc = desc.ok_or_else(|| {
             DeviceError::new(ErrorKind::NotFound, format!("device {id} not found"))
+                .with_reason("device-not-found")
+                .with_arg("id", id)
         })?;
         desc.claimed_by = None;
         let provider = self.provider(&desc).ok_or_else(|| {

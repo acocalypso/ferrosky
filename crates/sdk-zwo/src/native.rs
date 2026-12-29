@@ -108,6 +108,7 @@ type Device = unsafe extern "C" fn(c_int) -> c_int;
 type Properties = unsafe extern "C" fn(c_int, *mut Info) -> c_int;
 type Move = unsafe extern "C" fn(c_int, c_int) -> c_int;
 type Moving = unsafe extern "C" fn(c_int, *mut c_void, *mut c_void) -> c_int;
+type Serial = unsafe extern "C" fn(c_int, *mut [u8; 64]) -> c_int;
 type Temperature = unsafe extern "C" fn(c_int, *mut c_float) -> c_int;
 
 struct CommonFns {
@@ -118,6 +119,8 @@ struct CommonFns {
     properties: Properties,
     position: Value,
     move_to: Move,
+    /// Missing in old libraries.
+    serial: Option<Serial>,
 }
 
 struct EafFns {
@@ -129,7 +132,7 @@ struct EafFns {
 
 pub(crate) struct Sdk {
     family: Family,
-    _library: Library,
+    _library: Option<Library>,
     common: CommonFns,
     focuser: Option<EafFns>,
 }
@@ -146,6 +149,13 @@ impl Sdk {
         let path = ferrosky_core::library::installed(directory, file)
             .unwrap_or_else(|| directory.join(file));
         let library = Library::load(&path)?;
+        let serial = library.symbol(match family {
+            Family::Eaf => c"EAFGetSerialNumber",
+            Family::Efw => c"EFWGetSerialNumber",
+        });
+        // SAFETY: both exports take an ID and a pointer to eight writable bytes.
+        let serial = serial
+            .map(|address| unsafe { std::mem::transmute::<*mut c_void, Serial>(address.as_ptr()) });
         let common = match family {
             Family::Eaf => CommonFns {
                 count: require!(library, c"EAFGetNum", Count),
@@ -155,6 +165,7 @@ impl Sdk {
                 properties: require!(library, c"EAFGetProperty", Properties),
                 position: require!(library, c"EAFGetPosition", Value),
                 move_to: require!(library, c"EAFMove", Move),
+                serial,
             },
             Family::Efw => CommonFns {
                 count: require!(library, c"EFWGetNum", Count),
@@ -164,6 +175,7 @@ impl Sdk {
                 properties: require!(library, c"EFWGetProperty", Properties),
                 position: require!(library, c"EFWGetPosition", Value),
                 move_to: require!(library, c"EFWSetPosition", Move),
+                serial,
             },
         };
         let focuser = if family == Family::Eaf {
@@ -181,7 +193,7 @@ impl Sdk {
         };
         Ok(Self {
             family,
-            _library: library,
+            _library: Some(library),
             common,
             focuser,
         })
@@ -244,6 +256,22 @@ impl Sdk {
                 ));
             }
             Ok(info)
+        })
+    }
+
+    /// The serial number of an open device; `None` if it has none.
+    pub(crate) fn serial(&self, id: c_int) -> DeviceResult<Option<String>> {
+        let Some(read) = self.common.serial else {
+            return Ok(None);
+        };
+        self.locked(|| {
+            let mut bytes = [0; 64];
+            // SAFETY: the buffer is larger than the eight bytes the SDK writes.
+            let code = unsafe { read(id, &raw mut bytes) };
+            let serial = bytes
+                .first_chunk()
+                .map_or(0, |bytes| u64::from_be_bytes(*bytes));
+            Ok((code == 0 && serial != 0).then(|| format!("{serial:016x}")))
         })
     }
 
@@ -352,6 +380,83 @@ fn check_code(family: Family, operation: &CStr, code: c_int) -> DeviceResult<()>
             operation.to_string_lossy()
         ),
     ))
+}
+
+/// The SDK functions, answered by the calling thread like the real library.
+#[cfg(test)]
+pub(crate) mod fake {
+    use std::cell::Cell;
+
+    use super::*;
+
+    thread_local! {
+        /// The serial numbers of the connected devices; device `n` is entry `n`.
+        pub(crate) static PLUGGED: Cell<&'static [u8]> = const { Cell::new(&[]) };
+        static COUNTED: Cell<bool> = const { Cell::new(false) };
+        static OPEN: Cell<i32> = const { Cell::new(-1) };
+    }
+
+    unsafe extern "C" fn count() -> c_int {
+        COUNTED.set(true);
+        c_int::try_from(PLUGGED.get().len()).unwrap()
+    }
+    unsafe extern "C" fn get_id(index: c_int, id: *mut c_int) -> c_int {
+        // SAFETY: the caller passes a writable integer.
+        unsafe { *id = index };
+        0
+    }
+    /// A device is unknown until the devices were counted.
+    unsafe extern "C" fn open(id: c_int) -> c_int {
+        if !COUNTED.get() || usize::try_from(id).unwrap() >= PLUGGED.get().len() {
+            return 2;
+        }
+        OPEN.set(id);
+        0
+    }
+    unsafe extern "C" fn close(_: c_int) -> c_int {
+        OPEN.set(-1);
+        0
+    }
+    unsafe extern "C" fn properties(id: c_int, info: *mut Info) -> c_int {
+        if OPEN.get() != id {
+            return 9;
+        }
+        // SAFETY: the caller passes writable storage.
+        unsafe { ((*info).id, (*info).limit) = (id, 7) };
+        0
+    }
+    unsafe extern "C" fn position(_: c_int, _: *mut c_int) -> c_int {
+        0
+    }
+    unsafe extern "C" fn move_to(_: c_int, _: c_int) -> c_int {
+        0
+    }
+    unsafe extern "C" fn serial(id: c_int, bytes: *mut [u8; 64]) -> c_int {
+        if OPEN.get() != id {
+            return 9;
+        }
+        // SAFETY: the caller passes a writable buffer.
+        unsafe { (*bytes)[7] = PLUGGED.get()[usize::try_from(id).unwrap()] };
+        0
+    }
+
+    pub(crate) fn wheels() -> Sdk {
+        Sdk {
+            family: Family::Efw,
+            _library: None,
+            common: CommonFns {
+                count,
+                get_id,
+                open,
+                close,
+                properties,
+                position,
+                move_to,
+                serial: Some(serial),
+            },
+            focuser: None,
+        }
+    }
 }
 
 #[cfg(test)]

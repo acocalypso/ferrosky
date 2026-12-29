@@ -28,6 +28,10 @@ struct Rig {
 }
 
 async fn rig(deadman: Duration) -> Rig {
+    rig_with(deadman, true).await
+}
+
+async fn rig_with(deadman: Duration, sim: bool) -> Rig {
     let dir = tempfile::tempdir().unwrap();
     let roots = Roots::under(dir.path());
     let paths = roots.paths("test");
@@ -41,7 +45,10 @@ async fn rig(deadman: Duration) -> Rig {
         .unwrap();
         let id = store.active().id;
         store
-            .update_settings(id, |s| s.app.polling_interval_s = 0.1)
+            .update_settings(id, |s| {
+                s.app.polling_interval_s = 0.1;
+                s.devices.camera.device_id = Some("sim:camera".into());
+            })
             .unwrap();
         store.flush().await.unwrap();
     }
@@ -58,7 +65,7 @@ async fn rig(deadman: Duration) -> Rig {
             port: 0,
         },
     );
-    opts.sim = true;
+    opts.sim = sim;
     opts.jog_deadman = deadman;
     let core = Core::start(opts).await.unwrap();
     Rig { core, _dir: dir }
@@ -454,4 +461,19 @@ async fn camera_defaults_apply_on_connect_and_after_a_change() {
         ferrosky_core::frame::SensorType::Gbrg
     );
     shutdown(core, Duration::from_secs(5)).await;
+}
+
+/// Profiles made before 0.2.51 start with the simulated camera.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_the_simulator_no_profile_keeps_its_camera() {
+    let camera = |core: &CoreHandle| {
+        let profile = core.profiles().active();
+        profile.settings.devices.camera.device_id.clone()
+    };
+    let real = rig_with(Duration::from_millis(400), false).await;
+    assert_eq!(camera(&real.core), None);
+    shutdown(&real.core, Duration::from_secs(5)).await;
+    let simulated = rig(Duration::from_millis(400)).await;
+    assert_eq!(camera(&simulated.core).as_deref(), Some("sim:camera"));
+    shutdown(&simulated.core, Duration::from_secs(5)).await;
 }

@@ -44,6 +44,7 @@
   "core.error.device-disconnect-timeout": "The device did not disconnect in time.",
   "core.error.device-kind-unknown": "The device kind {kind} is unknown.",
   "core.error.device-no-setup-dialog": "This device has no native setup dialog.",
+  "core.error.device-not-plugged-in": "The device is not plugged in, or its number changed. Search again and choose it anew.",
   "core.error.device-not-connected": "The device is not connected.",
   "core.error.device-not-found": "The device {id} was not found.",
   "core.error.device-setup-needs-disconnect": "Disconnect the equipment before you open its setup dialog.",

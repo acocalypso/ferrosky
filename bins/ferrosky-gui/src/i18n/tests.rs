@@ -263,7 +263,8 @@ mod tests { fn g(ui: &mut Ui) { ui.label("Test text"); } }
     assert_eq!(lint::message_ids(src), [(16, "common-cancel".to_owned())]);
 }
 
-/// Every `.with_reason("id", ...)` literal in the daemon crates.
+/// Every `.with_reason("id", ...)` literal in the daemon crates. Reasons of the plugin SDK stay
+/// between a plugin and the daemon.
 fn daemon_reason_ids() -> BTreeSet<String> {
     fn walk(dir: &Path, ids: &mut BTreeSet<String>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -272,7 +273,12 @@ fn daemon_reason_ids() -> BTreeSet<String> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                walk(&path, ids);
+                if path
+                    .file_name()
+                    .is_some_and(|name| name != "tests" && name != "plugin")
+                {
+                    walk(&path, ids);
+                }
             } else if path.extension().is_some_and(|ext| ext == "rs") {
                 let Ok(text) = std::fs::read_to_string(&path) else {
                     continue;
@@ -330,24 +336,7 @@ fn daemon_reason_ids() -> BTreeSet<String> {
     }
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
     let mut ids = BTreeSet::new();
-    for name in [
-        "app",
-        "nina-import",
-        "coord",
-        "api",
-        "core",
-        "autofocus",
-        "dev-gphoto",
-        "indi",
-        "polar",
-        "polar-adjust",
-        "sequencer",
-        "platesolve",
-        "sdk-host",
-        "mcp",
-    ] {
-        walk(&crates.join(name).join("src"), &mut ids);
-    }
+    walk(&crates, &mut ids);
     ids
 }
 

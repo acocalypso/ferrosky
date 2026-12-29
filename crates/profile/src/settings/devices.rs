@@ -24,7 +24,7 @@ pub struct DeviceSelection {
 }
 
 /// Selections for all 12 device kinds.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 #[allow(missing_docs)]
 pub struct DeviceSelections {
@@ -40,29 +40,6 @@ pub struct DeviceSelections {
     pub safety_monitor: DeviceSelection,
     pub switch: DeviceSelection,
     pub weather: DeviceSelection,
-}
-
-impl Default for DeviceSelections {
-    fn default() -> Self {
-        let none = DeviceSelection::default();
-        Self {
-            camera: DeviceSelection {
-                device_id: Some("sim:camera".into()),
-                ..DeviceSelection::default()
-            },
-            guide_camera: none.clone(),
-            mount: none.clone(),
-            focuser: none.clone(),
-            filter_wheel: none.clone(),
-            rotator: none.clone(),
-            dome: none.clone(),
-            flat_device: none.clone(),
-            guider: none.clone(),
-            safety_monitor: none.clone(),
-            switch: none.clone(),
-            weather: none,
-        }
-    }
 }
 
 impl DeviceSelections {

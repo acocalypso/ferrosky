@@ -7,7 +7,7 @@
 
 #![allow(unsafe_code)] // All SDK ABI calls and pointer conversions are confined to this module.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{c_int, c_long, c_uchar};
 use std::mem::MaybeUninit;
 use std::path::Path;
@@ -29,7 +29,26 @@ pub(crate) const DEW_HEATER: i32 = 21;
 pub(crate) const RAW16: i32 = 2;
 
 // Multiple handles to one installed library share the SDK's native process state.
-static CALLS: Mutex<BTreeSet<i32>> = Mutex::new(BTreeSet::new());
+static CALLS: Mutex<Shared> = Mutex::new(Shared {
+    opened: BTreeSet::new(),
+    serials: BTreeMap::new(),
+});
+
+struct Shared {
+    /// The cameras this process has open.
+    opened: BTreeSet<i32>,
+    /// The serial numbers read so far; `None` for a camera without one.
+    serials: BTreeMap<i32, Option<String>>,
+}
+
+/// How a stored device id names its camera.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum CameraKey {
+    /// The number the SDK gave it. It changes when the cameras are plugged in another way.
+    Number(i32),
+    /// The serial number, used where several cameras are the same model.
+    Serial(String),
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -109,6 +128,8 @@ macro_rules! api {
             $($field: $signature,)+
             /// Missing in old libraries.
             dropped: Option<unsafe extern "C" fn(c_int, *mut c_int) -> c_int>,
+            /// Missing in old libraries.
+            serial: Option<unsafe extern "C" fn(c_int, *mut [u8; 64]) -> c_int>,
             _library: Option<Library>,
         }
 
@@ -123,6 +144,8 @@ macro_rules! api {
                     },)+
                     // SAFETY: as above; the export is optional.
                     dropped: unsafe { library.resolve(c"ASIGetDroppedFrames") }.ok(),
+                    // SAFETY: as above. The function writes eight bytes.
+                    serial: unsafe { library.resolve(c"ASIGetSerialNumber") }.ok(),
                     _library: Some(library),
                 })
             }
@@ -133,7 +156,6 @@ macro_rules! api {
 api! {
     camera_count: unsafe extern "C" fn() -> c_int = c"ASIGetNumOfConnectedCameras",
     camera_info: unsafe extern "C" fn(*mut CameraInfo, c_int) -> c_int = c"ASIGetCameraProperty",
-    camera_by_id: unsafe extern "C" fn(c_int, *mut CameraInfo) -> c_int = c"ASIGetCameraPropertyByID",
     open_camera: unsafe extern "C" fn(c_int) -> c_int = c"ASIOpenCamera",
     init_camera: unsafe extern "C" fn(c_int) -> c_int = c"ASIInitCamera",
     close_camera: unsafe extern "C" fn(c_int) -> c_int = c"ASICloseCamera",
@@ -155,8 +177,9 @@ api! {
 }
 
 impl Sdk {
+    /// The connected cameras. The SDK knows a camera only after this ran in the same process.
     pub(crate) fn cameras(&self) -> DeviceResult<Vec<CameraInfo>> {
-        let _guard = guard()?;
+        let mut shared = guard()?;
         // SAFETY: the library is live and the count function has no pointer arguments.
         let count = unsafe { (self.camera_count)() };
         if !(0..=128).contains(&count) {
@@ -179,23 +202,82 @@ impl Sdk {
             // SAFETY: the object is zero-initialized and its fields accept all bit patterns.
             cameras.push(unsafe { result.assume_init() });
         }
+        // Another camera can get the number of one that was unplugged.
+        shared
+            .serials
+            .retain(|id, _| cameras.iter().any(|camera: &CameraInfo| camera.id == *id));
         Ok(cameras)
     }
 
-    pub(crate) fn info(&self, id: i32) -> DeviceResult<CameraInfo> {
-        let _guard = guard()?;
-        let mut result = MaybeUninit::<CameraInfo>::zeroed();
-        // SAFETY: the SDK gets writable storage of the exact native CameraInfo size.
-        check(
-            unsafe { (self.camera_by_id)(id, result.as_mut_ptr()) },
-            "ASIGetCameraPropertyByID",
-        )?;
-        // SAFETY: the object is zero-initialized and its fields accept all bit patterns.
-        Ok(unsafe { result.assume_init() })
+    /// The connected cameras, with the serial numbers where several are the same model.
+    pub(crate) fn inventory(&self) -> DeviceResult<Vec<(CameraInfo, Option<String>)>> {
+        let cameras = self.cameras()?;
+        let twins = |name: &str| cameras.iter().filter(|c| c.name() == name).count() > 1;
+        cameras
+            .iter()
+            .map(|camera| {
+                let serial = if twins(&camera.name()) {
+                    self.serial(camera.id)?
+                } else {
+                    None
+                };
+                Ok((*camera, serial))
+            })
+            .collect()
+    }
+
+    /// The camera with `key`, as the SDK lists it now.
+    pub(crate) fn find(&self, key: &CameraKey) -> DeviceResult<CameraInfo> {
+        for camera in self.cameras()? {
+            let found = match key {
+                CameraKey::Number(id) => camera.id == *id,
+                CameraKey::Serial(serial) => self.serial(camera.id)?.as_ref() == Some(serial),
+            };
+            if found {
+                return Ok(camera);
+            }
+        }
+        Err(
+            DeviceError::new(ErrorKind::Disconnected, "the ASI camera is not plugged in")
+                .with_reason("device-not-plugged-in"),
+        )
+    }
+
+    /// The serial number of a camera; `None` if it has none or another program uses it.
+    fn serial(&self, id: i32) -> DeviceResult<Option<String>> {
+        let mut shared = guard()?;
+        if let Some(serial) = shared.serials.get(&id) {
+            return Ok(serial.clone());
+        }
+        let Some(read) = self.serial else {
+            return Ok(None);
+        };
+        let open = shared.opened.contains(&id);
+        // SAFETY: the calls take the scalar camera ID, and the buffer is larger than the eight
+        // bytes of a serial number. A camera that was closed before is closed again.
+        let bytes = unsafe {
+            if !open && (self.open_camera)(id) != 0 {
+                return Ok(None);
+            }
+            let mut bytes = [0; 64];
+            let code = read(id, &raw mut bytes);
+            if !open {
+                (self.close_camera)(id);
+            }
+            (code == 0).then_some(bytes)
+        };
+        let serial = bytes
+            .as_ref()
+            .and_then(|bytes| bytes.first_chunk())
+            .map(|bytes| u64::from_be_bytes(*bytes))
+            .filter(|serial| *serial != 0)
+            .map(|serial| format!("{serial:016x}"));
+        shared.serials.insert(id, serial);
+        Ok(shared.serials.get(&id).cloned().flatten())
     }
 
     pub(crate) fn open(&self, id: i32) -> DeviceResult<()> {
-        let mut opened = guard()?;
+        let opened = &mut guard()?.opened;
         if opened.contains(&id) {
             return Err(DeviceError::busy(
                 "ASI camera is already open in this process",
@@ -214,7 +296,7 @@ impl Sdk {
     }
 
     pub(crate) fn close(&self, id: i32) -> DeviceResult<()> {
-        let mut opened = guard()?;
+        let opened = &mut guard()?.opened;
         // SAFETY: the handle is live and this method is called for a camera owned by the worker.
         let result = check(unsafe { (self.close_camera)(id) }, "ASICloseCamera");
         if result.is_ok()
@@ -445,7 +527,7 @@ pub(crate) fn long_value(value: c_long) -> i64 {
     }
 }
 
-fn guard() -> DeviceResult<std::sync::MutexGuard<'static, BTreeSet<i32>>> {
+fn guard() -> DeviceResult<std::sync::MutexGuard<'static, Shared>> {
     CALLS
         .lock()
         .map_err(|_| DeviceError::new(ErrorKind::Internal, "ASI library call lock was poisoned"))
@@ -481,6 +563,10 @@ pub(crate) mod fake {
 
     thread_local! {
         pub(crate) static REMOVED: Cell<bool> = const { Cell::new(false) };
+        /// The serial numbers of the connected cameras; camera `n` is entry `n`.
+        pub(crate) static PLUGGED: Cell<&'static [u8]> = const { Cell::new(&[]) };
+        static COUNTED: Cell<bool> = const { Cell::new(false) };
+        static OPEN: Cell<i32> = const { Cell::new(-1) };
         static POLLS: Cell<u32> = const { Cell::new(0) };
         static ROI: Cell<[i32; 5]> = const { Cell::new([0; 5]) };
     }
@@ -502,13 +588,39 @@ pub(crate) mod fake {
     }
 
     unsafe extern "C" fn count() -> c_int {
+        COUNTED.set(true);
+        c_int::try_from(PLUGGED.get().len()).unwrap()
+    }
+    unsafe extern "C" fn info(info: *mut CameraInfo, index: c_int) -> c_int {
+        // SAFETY: the caller passes writable storage for one camera.
+        let info = unsafe { &mut *info };
+        info.id = index;
+        info.name[..6].copy_from_slice(b"ASI533");
+        info.formats = [RAW16, -1, 0, 0, 0, 0, 0, 0];
+        info.bins[0] = 1;
+        (info.max_width, info.max_height, info.bit_depth) = (64, 32, 14);
+        info.pixel_size = 3.76;
         0
     }
-    unsafe extern "C" fn info(_: *mut CameraInfo, _: c_int) -> c_int {
-        1
+    /// Like the real library: a camera is unknown until the cameras were counted.
+    unsafe extern "C" fn open(id: c_int) -> c_int {
+        if !COUNTED.get() || usize::try_from(id).unwrap() >= PLUGGED.get().len() {
+            return 2;
+        }
+        OPEN.set(id);
+        0
     }
-    unsafe extern "C" fn camera_by_id(_: c_int, _: *mut CameraInfo) -> c_int {
-        1
+    unsafe extern "C" fn close(_: c_int) -> c_int {
+        OPEN.set(-1);
+        0
+    }
+    unsafe extern "C" fn serial(id: c_int, bytes: *mut [u8; 64]) -> c_int {
+        if OPEN.get() != id {
+            return 4;
+        }
+        // SAFETY: the caller passes a writable buffer.
+        unsafe { (*bytes)[7] = PLUGGED.get()[usize::try_from(id).unwrap()] };
+        0
     }
     unsafe extern "C" fn ok(_: c_int) -> c_int {
         0
@@ -518,8 +630,10 @@ pub(crate) mod fake {
         unsafe { *value = 4 };
         0
     }
-    unsafe extern "C" fn control_caps(_: c_int, _: c_int, _: *mut ControlCaps) -> c_int {
-        3
+    unsafe extern "C" fn control_caps(_: c_int, _: c_int, caps: *mut ControlCaps) -> c_int {
+        // SAFETY: the caller passes writable storage for one control.
+        unsafe { *caps = ControlCaps::writable(EXPOSURE, 1, 1_000_000) };
+        0
     }
     unsafe extern "C" fn control_get(_: c_int, _: c_int, _: *mut c_long, _: *mut c_int) -> c_int {
         3
@@ -573,10 +687,9 @@ pub(crate) mod fake {
         Sdk {
             camera_count: count,
             camera_info: info,
-            camera_by_id,
-            open_camera: ok,
+            open_camera: open,
             init_camera: ok,
-            close_camera: ok,
+            close_camera: close,
             control_count: integer,
             control_caps,
             control_get,
@@ -593,6 +706,7 @@ pub(crate) mod fake {
             video_stop: ok,
             video_data,
             dropped: Some(integer),
+            serial: Some(serial),
             _library: None,
         }
     }

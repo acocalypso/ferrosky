@@ -360,3 +360,4 @@ error-instance-unknown = There is no instance { $instance }.
 error-instance-unreachable = The instance does not answer. Try again in a moment.
 error-instances-unsupported = This Ferrosky cannot manage further instances.
 error-internal = That did not work. The log tells why.
+error-device-not-plugged-in = The device is not plugged in, or its number changed. Search again and choose it anew.

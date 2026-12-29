@@ -18,24 +18,51 @@ use ferrosky_equipment::{
 use crate::native::{Family, Info, Sdk};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(5);
+const OPEN_RETRIES: u32 = 5;
+const OPEN_RETRY_PAUSE: Duration = Duration::from_millis(400);
 const READY_POLL: Duration = Duration::from_millis(50);
 const MOTION_GRACE: Duration = Duration::from_millis(500);
 const MOTION_TIMEOUT: Duration = Duration::from_secs(300);
 
-pub(crate) fn inventory(sdk: &Sdk) -> DeviceResult<Vec<(i32, String)>> {
-    let mut devices = Vec::new();
+/// How a stored device id names its device.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Key {
+    /// The number the SDK gave it. It changes when the devices are plugged in another way.
+    Number(i32),
+    /// The serial number, used where several devices of the family are connected.
+    Serial(String),
+}
+
+/// The numbers of the connected devices. The SDK knows a device only after this ran in the same
+/// process.
+fn numbers(sdk: &Sdk) -> DeviceResult<Vec<i32>> {
+    let mut numbers = Vec::new();
     for index in 0..sdk.count()? {
-        let id = match sdk.id(index) {
-            Ok(id) => id,
-            Err(error) if matches!(error.kind, ErrorKind::NotFound | ErrorKind::Disconnected) => {
-                continue;
-            }
+        match sdk.id(index) {
+            Ok(id) if numbers.contains(&id) => {}
+            Ok(id) => numbers.push(id),
+            Err(error) if matches!(error.kind, ErrorKind::NotFound | ErrorKind::Disconnected) => {}
             Err(error) => return Err(error),
-        };
-        if devices.iter().any(|(existing, _)| *existing == id) {
-            continue;
         }
-        let name = match sdk.properties(id) {
+    }
+    Ok(numbers)
+}
+
+/// The connected devices with their names. Several of one family are opened for a moment to read
+/// their serial numbers, which tell them apart.
+pub(crate) fn inventory(sdk: &Sdk) -> DeviceResult<Vec<(Key, String)>> {
+    let numbers = numbers(sdk)?;
+    let several = numbers.len() > 1;
+    let mut devices = Vec::new();
+    for id in numbers {
+        // Fails while this process or another program uses the device.
+        let opened = several && sdk.open(id).is_ok();
+        let serial = if opened { sdk.serial(id) } else { Ok(None) };
+        let properties = sdk.properties(id);
+        if opened {
+            let _ = sdk.close(id);
+        }
+        let name = match properties {
             Ok(info) => display_name(sdk.family(), id, &info),
             Err(error) if matches!(error.kind, ErrorKind::Busy | ErrorKind::NotConnected) => {
                 fallback_name(sdk.family(), id)
@@ -45,7 +72,18 @@ pub(crate) fn inventory(sdk: &Sdk) -> DeviceResult<Vec<(i32, String)>> {
             }
             Err(error) => return Err(error),
         };
-        devices.push((id, name));
+        devices.push(match serial? {
+            Some(serial) => {
+                let short = serial[serial.len() - 4..].to_uppercase();
+                let name = if name == fallback_name(sdk.family(), id) {
+                    sdk.family().name().to_owned()
+                } else {
+                    name
+                };
+                (Key::Serial(serial), format!("{name} ({short})"))
+            }
+            None => (Key::Number(id), name),
+        });
     }
     Ok(devices)
 }
@@ -65,7 +103,10 @@ fn display_name(family: Family, id: i32, info: &Info) -> String {
 
 struct Device {
     sdk: Sdk,
+    key: Key,
+    /// The number of the device in this process, once it is found.
     id: i32,
+    /// The name of a device that is only known by its number, or empty.
     expected_name: String,
     opened: bool,
     limit: Option<i32>,
@@ -75,10 +116,11 @@ struct Device {
 }
 
 impl Device {
-    fn new(sdk: Sdk, id: i32, expected_name: String) -> Self {
+    fn new(sdk: Sdk, key: Key, expected_name: String) -> Self {
         Self {
             sdk,
-            id,
+            key,
+            id: -1,
             expected_name,
             opened: false,
             limit: None,
@@ -93,24 +135,70 @@ impl Device {
             return Ok(());
         }
         if !self.opened {
-            // Discovery could have returned a temporary label while the device was busy.
-            if self.expected_name != fallback_name(self.sdk.family(), self.id) {
-                let current = self.wait_for_properties()?;
-                if display_name(self.sdk.family(), self.id, &current) != self.expected_name {
-                    return Err(DeviceError::new(
-                        ErrorKind::Disconnected,
-                        "ZWO device identity changed since discovery",
-                    ));
+            let mut tries = 0;
+            // Another instance of Ferrosky can have the device open for a moment to read its
+            // serial number.
+            while let Err(error) = self.open() {
+                tries += 1;
+                if tries >= OPEN_RETRIES {
+                    return Err(error);
                 }
+                std::thread::sleep(OPEN_RETRY_PAUSE);
             }
-            self.sdk.open(self.id)?;
-            self.opened = true;
         }
         if let Err(error) = self.initialize() {
             let _ = self.disconnect();
             return Err(error);
         }
         Ok(())
+    }
+
+    /// Find the device in the SDK's current list and open it.
+    fn open(&mut self) -> DeviceResult<()> {
+        let mut refused = None;
+        for id in numbers(&self.sdk)? {
+            if matches!(self.key, Key::Number(number) if number != id) {
+                continue;
+            }
+            if let Err(error) = self.sdk.open(id) {
+                refused = Some(error);
+                continue;
+            }
+            let found = match &self.key {
+                Key::Number(_) => self.keeps_name(id),
+                Key::Serial(serial) => self
+                    .sdk
+                    .serial(id)
+                    .map(|found| found.as_ref() == Some(serial)),
+            };
+            if matches!(found, Ok(true)) {
+                self.id = id;
+                self.opened = true;
+                return Ok(());
+            }
+            let _ = self.sdk.close(id);
+            if let Err(error) = found {
+                refused = Some(error);
+            }
+        }
+        Err(refused.unwrap_or_else(|| {
+            DeviceError::new(ErrorKind::Disconnected, "the ZWO device is not plugged in")
+                .with_reason("device-not-plugged-in")
+        }))
+    }
+
+    /// Whether the device with this number still has the name of the last search. A search that
+    /// met a busy device made a name up.
+    fn keeps_name(&self, id: i32) -> DeviceResult<bool> {
+        let family = self.sdk.family();
+        if self.expected_name.is_empty() || self.expected_name == fallback_name(family, id) {
+            return Ok(true);
+        }
+        match self.sdk.properties(id) {
+            Ok(info) => Ok(display_name(family, id, &info) == self.expected_name),
+            Err(error) if error.kind == ErrorKind::Busy => Ok(true),
+            Err(error) => Err(error),
+        }
     }
 
     fn initialize(&mut self) -> DeviceResult<()> {
@@ -321,11 +409,11 @@ pub(crate) struct FilterWheel(DeviceThread<Device>);
 async fn open_worker(
     directory: PathBuf,
     family: Family,
-    id: i32,
+    key: Key,
     name: String,
 ) -> DeviceResult<DeviceThread<Device>> {
     let thread = DeviceThread::spawn(family.name(), move || {
-        Sdk::load(&directory, family).map(|sdk| Device::new(sdk, id, name))
+        Sdk::load(&directory, family).map(|sdk| Device::new(sdk, key, name))
     })?;
     // Surface unavailable or incompatible SDKs to the caller before publishing a device actor.
     thread.call(|_| Ok(())).await?;
@@ -333,16 +421,16 @@ async fn open_worker(
 }
 
 impl Focuser {
-    pub(crate) async fn new(directory: PathBuf, id: i32, name: String) -> DeviceResult<Self> {
-        open_worker(directory, Family::Eaf, id, name)
+    pub(crate) async fn new(directory: PathBuf, key: Key, name: String) -> DeviceResult<Self> {
+        open_worker(directory, Family::Eaf, key, name)
             .await
             .map(Self)
     }
 }
 
 impl FilterWheel {
-    pub(crate) async fn new(directory: PathBuf, id: i32, name: String) -> DeviceResult<Self> {
-        open_worker(directory, Family::Efw, id, name)
+    pub(crate) async fn new(directory: PathBuf, key: Key, name: String) -> DeviceResult<Self> {
+        open_worker(directory, Family::Efw, key, name)
             .await
             .map(Self)
     }
@@ -412,6 +500,38 @@ impl FilterWheelDriver for FilterWheel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A search and a connection can run in two processes, and the numbers differ between them.
+    #[test]
+    fn a_wheel_connects_without_a_search_and_is_found_by_its_serial_number() {
+        use crate::native::fake;
+
+        let connect = |key: &Key, name: &str| {
+            let mut wheel = Device::new(fake::wheels(), key.clone(), name.to_owned());
+            wheel.connect().map(|()| {
+                assert_eq!(wheel.limit().unwrap(), 7);
+                let id = wheel.id;
+                wheel.disconnect().unwrap();
+                id
+            })
+        };
+        fake::PLUGGED.set(&[7, 8, 9]);
+        assert_eq!(connect(&Key::Number(1), "ZWO EFW 1").unwrap(), 1);
+        let nine = Key::Serial("0000000000000009".into());
+        assert_eq!(connect(&nine, "").unwrap(), 2);
+        let listed = inventory(&fake::wheels()).unwrap();
+        assert_eq!(listed[2], (nine.clone(), "ZWO EFW (0009)".to_owned()));
+        fake::PLUGGED.set(&[9, 7]);
+        assert_eq!(connect(&nine, "").unwrap(), 0);
+        fake::PLUGGED.set(&[7]);
+        assert_eq!(
+            connect(&nine, "").unwrap_err().kind,
+            ErrorKind::Disconnected
+        );
+        // One wheel alone needs no serial number.
+        let alone = inventory(&fake::wheels()).unwrap();
+        assert_eq!(alone, [(Key::Number(0), "ZWO EFW 0".to_owned())]);
+    }
 
     #[test]
     fn motion_waits_for_target_even_when_sdk_first_reports_old_stationary_slot() {

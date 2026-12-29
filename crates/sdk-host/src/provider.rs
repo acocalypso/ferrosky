@@ -88,6 +88,10 @@ impl DeviceProvider for IsolatedProvider {
         self.direct.claim_key(descriptor)
     }
 
+    fn resolve(&self, kind: DeviceKind, id: &str) -> Option<DeviceDescriptor> {
+        self.direct.resolve(kind, id)
+    }
+
     fn open(&self, ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
         Box::pin(async move {
             if !self.installed().await {

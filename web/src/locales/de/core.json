@@ -44,6 +44,7 @@
   "core.error.device-disconnect-timeout": "Das Gerät hat die Verbindung nicht rechtzeitig getrennt.",
   "core.error.device-kind-unknown": "Die Geräteart {kind} ist unbekannt.",
   "core.error.device-no-setup-dialog": "Dieses Gerät hat keinen eigenen Einrichtungsdialog.",
+  "core.error.device-not-plugged-in": "Das Gerät ist nicht angeschlossen, oder seine Nummer hat sich geändert. Suche neu und wähle es noch einmal aus.",
   "core.error.device-not-connected": "Das Gerät ist nicht verbunden.",
   "core.error.device-not-found": "Das Gerät {id} wurde nicht gefunden.",
   "core.error.device-setup-needs-disconnect": "Trenne die Ausrüstung, bevor du ihren Einrichtungsdialog öffnest.",

@@ -437,6 +437,8 @@ impl Core {
         let sim_enabled = sim || config.sim.is_some();
         if sim {
             seed_sim_selection(&profiles);
+        } else if !sim_enabled {
+            drop_sim_camera(&profiles);
         }
         crate::instances::group::follow_mount(&profiles, config.peers.as_ref(), &paths.data);
         // A group follower mirrors the leader's mount and guider (ARCHITECTURE 15.3).
@@ -1060,6 +1062,23 @@ fn seed_sim_selection(profiles: &ProfileStore) {
     });
     if let Err(e) = r {
         tracing::warn!(error = %e, "could not seed simulator selection");
+    }
+}
+
+/// New profiles started with the simulated camera until 0.2.50. Without the simulator it only
+/// shows an error, so the slot becomes empty.
+fn drop_sim_camera(profiles: &ProfileStore) {
+    for profile in profiles.list().iter().filter_map(|p| profiles.get(p.id)) {
+        let camera = profile.settings.devices.camera.device_id.as_deref();
+        if camera != Some(sim_ids::CAMERA_ID) {
+            continue;
+        }
+        let result = profiles.update_settings(profile.id, |settings| {
+            settings.devices.camera.device_id = None;
+        });
+        if let Err(error) = result {
+            tracing::warn!(%error, "could not remove the simulated camera");
+        }
     }
 }
 

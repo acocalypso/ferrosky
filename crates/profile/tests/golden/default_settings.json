@@ -31,7 +31,7 @@
   "devices": {
     "camera": {
       "autoConnect": false,
-      "deviceId": "sim:camera"
+      "deviceId": null
     },
     "dome": {
       "autoConnect": false,

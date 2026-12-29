@@ -10,6 +10,19 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.51] - 2026-12-29
+
+### Added
+
+- Several cameras, filter wheels or focusers of the same model from ZWO go by their serial number. The list shows its last four digits, and a
+  profile keeps its camera when the cables are plugged in another way. Profiles with the old numbers stay valid.
+
+### Fixed
+
+- Cameras, focusers and filter wheels from ZWO and cameras from QHY connect again. They were found, but connecting failed with "ASI error 2",
+  "ASI error 4" or "SDK error 2".
+- A new profile no longer starts with the simulated camera, and existing profiles lose it when the simulator is off.
+
 ## [0.2.50] - 2026-12-29
 
 ### Fixed
@@ -750,8 +763,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.50...HEAD
-[0.2.50]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.50
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.51...HEAD
+[0.2.51]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.51
 [0.2.48]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.48
 [0.2.46]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.46
 [0.2.45]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.45

@@ -13,10 +13,13 @@ use ferrosky_equipment::{
 };
 use futures::future::BoxFuture;
 
-use crate::driver::{FilterWheel, Focuser, inventory};
+use crate::driver::{FilterWheel, Focuser, Key, inventory};
 use crate::native::{Family, Sdk};
 
 const BACKEND: &str = "zwo";
+const SERIAL_PREFIX: &str = "sn:";
+/// The name of a device that the last search did not list under its stored id.
+const UNKNOWN_NAME: &str = "ZWO device";
 
 /// Provides ZWO EAF focusers and EFW filter wheels using installed native SDK libraries.
 ///
@@ -51,13 +54,9 @@ impl DeviceProvider for ZwoProvider {
             let devices = thread.call(|sdk| inventory(sdk)).await?;
             Ok(devices
                 .into_iter()
-                .map(|(id, name)| {
-                    let mut descriptor = DeviceDescriptor::new(
-                        format!("{}{id}", family.id_prefix()),
-                        name,
-                        BACKEND,
-                        kind,
-                    );
+                .map(|(key, name)| {
+                    let mut descriptor =
+                        DeviceDescriptor::new(stored_id(family, &key), name, BACKEND, kind);
                     descriptor.driver_info = format!("{} native SDK", family.name());
                     descriptor
                 })
@@ -66,22 +65,37 @@ impl DeviceProvider for ZwoProvider {
     }
 
     fn claim_key(&self, descriptor: &DeviceDescriptor) -> Option<String> {
-        let (family, id) = descriptor_id(descriptor.kind, descriptor)?;
-        Some(format!("{}{id}", family.id_prefix()))
+        let (family, key) = descriptor_id(descriptor.kind, descriptor)?;
+        Some(stored_id(family, &key))
+    }
+
+    /// A device is listed by its number or its serial number, depending on what else is plugged
+    /// in. A profile may hold either.
+    fn resolve(&self, kind: DeviceKind, id: &str) -> Option<DeviceDescriptor> {
+        let descriptor = DeviceDescriptor::new(id, UNKNOWN_NAME, BACKEND, kind);
+        descriptor_id(kind, &descriptor)?;
+        Some(descriptor)
     }
 
     fn open(&self, ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
         Box::pin(async move {
-            let (family, id) = descriptor_id(ctx.kind, &ctx.descriptor)
+            let (family, key) = descriptor_id(ctx.kind, &ctx.descriptor)
                 .ok_or_else(|| DeviceError::invalid("invalid ZWO device descriptor"))?;
-            let name = ctx.descriptor.name.clone();
+            // The number alone may have passed to another device since the search.
+            let name = match &key {
+                Key::Number(_) if ctx.descriptor.name != UNKNOWN_NAME => {
+                    ctx.descriptor.name.clone()
+                }
+                _ => String::new(),
+            };
             let directory = self.directory.clone();
             Ok(match family {
-                Family::Eaf => {
-                    AnyHandle::Focuser(spawn_focuser(Focuser::new(directory, id, name).await?, ctx))
-                }
+                Family::Eaf => AnyHandle::Focuser(spawn_focuser(
+                    Focuser::new(directory, key, name).await?,
+                    ctx,
+                )),
                 Family::Efw => AnyHandle::FilterWheel(spawn_filter_wheel(
-                    FilterWheel::new(directory, id, name).await?,
+                    FilterWheel::new(directory, key, name).await?,
                     ctx,
                 )),
             })
@@ -89,14 +103,25 @@ impl DeviceProvider for ZwoProvider {
     }
 }
 
-fn descriptor_id(kind: DeviceKind, descriptor: &DeviceDescriptor) -> Option<(Family, i32)> {
+fn descriptor_id(kind: DeviceKind, descriptor: &DeviceDescriptor) -> Option<(Family, Key)> {
     if descriptor.backend != BACKEND || descriptor.kind != kind {
         return None;
     }
     let family = Family::for_kind(kind)?;
     let text = descriptor.id.strip_prefix(family.id_prefix())?;
+    if let Some(serial) = text.strip_prefix(SERIAL_PREFIX) {
+        let valid = serial.len() == 16 && serial.bytes().all(|byte| byte.is_ascii_hexdigit());
+        return valid.then(|| (family, Key::Serial(serial.to_owned())));
+    }
     let id = text.parse().ok()?;
-    (id >= 0).then_some((family, id))
+    (id >= 0).then_some((family, Key::Number(id)))
+}
+
+fn stored_id(family: Family, key: &Key) -> String {
+    match key {
+        Key::Number(id) => format!("{}{id}", family.id_prefix()),
+        Key::Serial(serial) => format!("{}{SERIAL_PREFIX}{serial}", family.id_prefix()),
+    }
 }
 
 #[cfg(test)]

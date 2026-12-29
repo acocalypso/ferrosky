@@ -360,3 +360,4 @@ error-instance-unknown = Es gibt keine Instanz { $instance }.
 error-instance-unreachable = Die Instanz antwortet nicht. Versuche es gleich noch einmal.
 error-instances-unsupported = Dieses Ferrosky kann keine weiteren Instanzen verwalten.
 error-internal = Das hat nicht geklappt. Den Grund findest du im Protokoll.
+error-device-not-plugged-in = Das Gerät ist nicht angeschlossen, oder seine Nummer hat sich geändert. Suche neu und wähle es noch einmal aus.
