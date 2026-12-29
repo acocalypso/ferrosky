@@ -133,6 +133,7 @@
   "equipment.sendSite": "An Montierung senden",
   "equipment.takeSite": "Von Montierung übernehmen",
   "equipment.sendTimeAndSite": "Uhrzeit und Standort senden",
+  "equipment.mountUnknownNoSync": "Die Montierung kennt ihre Position noch nicht und lässt sich nicht synchronisieren. Fahre ein Ziel an oder richte sie mit der App des Herstellers aus.",
   "equipment.mountUnknownPosition": "Die Montierung kennt ihre Position noch nicht. Richte sie auf den Himmel und nutze „Bild lösen und synchronisieren“.",
   "equipment.moveBy": "Um Schritte bewegen",
   "equipment.moveEast": "Nach Osten bewegen, solange gedrückt",

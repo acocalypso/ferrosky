@@ -16,6 +16,7 @@ ferrosky-astrometry = { workspace = true }
 ferrosky-core = { workspace = true }
 ferrosky-equipment = { workspace = true }
 futures = { workspace = true }
+if-addrs = { workspace = true }
 jiff = { workspace = true }
 parking_lot = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }

@@ -168,8 +168,8 @@ impl MountDriver for Mount {
     async fn status(&mut self) -> DeviceResult<MountStatus> {
         // A mount without a reference answers "invalid operation" until the first sync. It must
         // connect all the same, or nobody could sync it.
-        let ra: Option<f64> = self.device.known("rightascension").await?;
-        let dec: Option<f64> = self.device.known("declination").await?;
+        let ra = self.device.coordinate("rightascension").await?;
+        let dec = self.device.coordinate("declination").await?;
         let position = ra.zip(dec);
         let (ra, dec) = position.unwrap_or((f64::NAN, f64::NAN));
         let coordinates = Equatorial {

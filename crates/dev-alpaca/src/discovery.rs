@@ -26,8 +26,38 @@ pub const BROADCAST: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::BROADCAST, PORT)
 /// are merged by the device's unique ID.
 pub const LOOPBACK: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT);
 
-/// Destinations of the standard scan: the local network and this host.
+/// Destinations every standard scan has: the network of the default interface and this host.
 pub const STANDARD: [SocketAddrV4; 2] = [BROADCAST, LOOPBACK];
+
+/// Destinations of the standard scan: [`STANDARD`] and the broadcast address of every network
+/// this computer is in.
+///
+/// Windows sends a limited broadcast through one interface only, the one with the lowest metric.
+/// On a computer with a VPN or virtual machines that is often not the home network.
+pub async fn destinations() -> Vec<SocketAddrV4> {
+    let interfaces = tokio::task::spawn_blocking(if_addrs::get_if_addrs)
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_default();
+    let networks: BTreeSet<_> = interfaces
+        .into_iter()
+        .filter_map(|interface| match interface.addr {
+            if_addrs::IfAddr::V4(v4) => directed_broadcast(v4.ip, v4.netmask),
+            if_addrs::IfAddr::V6(_) => None,
+        })
+        .map(|ip| SocketAddrV4::new(ip, PORT))
+        .collect();
+    STANDARD.into_iter().chain(networks).collect()
+}
+
+/// The broadcast address of a network, if it has one.
+fn directed_broadcast(ip: Ipv4Addr, netmask: Ipv4Addr) -> Option<Ipv4Addr> {
+    let host = !netmask.to_bits();
+    // Networks of one or two addresses (point-to-point links) have no broadcast address.
+    (!ip.is_loopback() && !ip.is_unspecified() && host > 1 && host != u32::MAX)
+        .then(|| Ipv4Addr::from_bits(ip.to_bits() | host))
+}
 
 const QUERY: &[u8] = b"alpacadiscovery1";
 
@@ -39,7 +69,8 @@ struct Reply {
 
 /// Listen on `bind_ip` and query the given discovery addresses for Alpaca HTTP servers.
 ///
-/// Use `BROADCAST` for the standard local network scan. Results contain the reply's source
+/// Use [`destinations`] for the standard local network scan. The query is sent again after half
+/// of `window`, because Wi-Fi loses broadcasts easily. Results contain the reply's source
 /// address and advertised HTTP port. Duplicate or malformed datagrams are discarded.
 pub async fn discover_ipv4(
     bind_ip: Ipv4Addr,
@@ -49,33 +80,27 @@ pub async fn discover_ipv4(
 ) -> DeviceResult<Vec<SocketAddr>> {
     let socket = UdpSocket::bind(SocketAddrV4::new(bind_ip, 0)).await?;
     socket.set_broadcast(true)?;
-    let mut asked = 0;
-    let mut unreachable = None;
-    for address in destinations {
-        tokio::select! {
-            biased;
-            () = cancel.cancelled() => return Err(DeviceError::cancelled()),
-            sent = socket.send_to(QUERY, address) => match sent {
-                Ok(_) => asked += 1,
-                // Without a network this host can still answer, and the other way round.
-                Err(error) => unreachable = Some(error),
-            }
-        }
-    }
-    if let Some(error) = unreachable.filter(|_| asked == 0) {
-        return Err(error.into());
-    }
+    let start = Instant::now();
+    ask(&socket, destinations, cancel).await?;
 
     let mut servers = BTreeSet::new();
     let mut buffer = [0; 1024];
-    let deadline = Instant::now() + window;
+    let deadline = start + window;
+    let mut again = Some(start + window / 2);
     while Instant::now() < deadline {
         let received = tokio::select! {
             biased;
             () = cancel.cancelled() => return Err(DeviceError::cancelled()),
-            result = timeout_at(deadline, socket.recv_from(&mut buffer)) => result,
+            result = timeout_at(again.unwrap_or(deadline), socket.recv_from(&mut buffer)) => result,
         };
-        let Ok(read) = received else { break };
+        let Ok(read) = received else {
+            if again.take().is_none() {
+                break;
+            }
+            // The first query went out, so a failure now does not end the scan.
+            let _ = ask(&socket, destinations, cancel).await;
+            continue;
+        };
         let (len, mut addr) = match read {
             Ok(read) => read,
             // Windows reports a destination without a listener (usually this host) as an error
@@ -93,6 +118,31 @@ pub async fn discover_ipv4(
     Ok(servers.into_iter().collect())
 }
 
+/// Send the query to every destination. Fails only when none of them could be reached.
+async fn ask(
+    socket: &UdpSocket,
+    destinations: &[SocketAddrV4],
+    cancel: &CancellationToken,
+) -> DeviceResult<()> {
+    let mut asked = 0;
+    let mut unreachable = None;
+    for address in destinations {
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => return Err(DeviceError::cancelled()),
+            sent = socket.send_to(QUERY, address) => match sent {
+                Ok(_) => asked += 1,
+                // Without a network this host can still answer, and the other way round.
+                Err(error) => unreachable = Some(error),
+            }
+        }
+    }
+    match unreachable.filter(|_| asked == 0) {
+        Some(error) => Err(error.into()),
+        None => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -104,6 +154,49 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn every_network_has_its_broadcast_address() {
+        let of = |ip: [u8; 4], mask: [u8; 4]| directed_broadcast(ip.into(), mask.into());
+        assert_eq!(
+            of([192, 168, 1, 31], [255, 255, 255, 0]),
+            Some([192, 168, 1, 255].into())
+        );
+        assert_eq!(
+            of([172, 19, 48, 1], [255, 255, 240, 0]),
+            Some([172, 19, 63, 255].into())
+        );
+        assert_eq!(of([100, 64, 0, 1], [255, 255, 255, 255]), None);
+        assert_eq!(of([10, 0, 0, 1], [255, 255, 255, 254]), None);
+        assert_eq!(of([127, 0, 0, 1], [255, 0, 0, 0]), None);
+    }
+
+    #[tokio::test]
+    async fn a_lost_query_is_repeated() {
+        let server = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let SocketAddr::V4(address) = server.local_addr().unwrap() else {
+            panic!("expected IPv4")
+        };
+        let respond = tokio::spawn(async move {
+            let mut buffer = [0; 32];
+            server.recv_from(&mut buffer).await.unwrap();
+            let (_, peer) = server.recv_from(&mut buffer).await.unwrap();
+            server
+                .send_to(br#"{"AlpacaPort":32323}"#, peer)
+                .await
+                .unwrap();
+        });
+        let found = discover_ipv4(
+            Ipv4Addr::LOCALHOST,
+            &[address],
+            Duration::from_millis(600),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        respond.await.unwrap();
+        assert_eq!(found.len(), 1);
+    }
 
     #[tokio::test]
     async fn discovers_the_advertised_http_port_and_deduplicates_replies() {

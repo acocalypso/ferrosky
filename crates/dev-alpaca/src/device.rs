@@ -7,6 +7,7 @@ use crate::{
     image::Image,
     transport::{AlpacaClient, DeviceAddress, lost_reply, unsupported},
 };
+use ferrosky_ascom_model::AscomError;
 use ferrosky_core::{
     error::{DeviceError, DeviceResult, ErrorKind},
     frame::FramePool,
@@ -26,6 +27,15 @@ const PAUSE: Duration = Duration::from_millis(50);
 const CONNECT_LIMIT: Duration = Duration::from_secs(60);
 /// How long the connection state may lag behind a finished change.
 const SETTLE: Duration = Duration::from_secs(5);
+
+/// The driver answered with an error number of its own (0x500 to 0xFFF).
+fn driver_specific(error: &DeviceError) -> bool {
+    error
+        .source
+        .as_deref()
+        .and_then(|source| source.downcast_ref::<AscomError>())
+        .is_some_and(|error| (0x500..=0xfff).contains(&error.raw()))
+}
 
 pub(crate) struct Device {
     client: AlpacaClient,
@@ -211,6 +221,19 @@ impl Device {
     ) -> DeviceResult<Option<T>> {
         match self.optional(member).await {
             Err(error) if error.kind == ErrorKind::Conflict => Ok(None),
+            result => result,
+        }
+    }
+
+    /// Read a coordinate the mount may not know yet: like [`Self::known`], and an error with a
+    /// number of the driver's own gives `None` as well. The DWARFLAB Draco answers with one until
+    /// it has solved an image of the sky. A lost connection stays an error.
+    pub(crate) async fn coordinate(&self, member: &str) -> DeviceResult<Option<f64>> {
+        match self.known(member).await {
+            Err(error) if driver_specific(&error) => {
+                tracing::debug!(member, %error, "the mount does not know its position");
+                Ok(None)
+            }
             result => result,
         }
     }

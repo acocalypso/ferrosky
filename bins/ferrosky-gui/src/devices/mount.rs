@@ -213,7 +213,7 @@ impl Panel {
         let mut output = Output::default();
         let mut send = None;
         let Some(inner) = device_card(ui, state, language, |ui, caps, status| {
-            send = notice(ui, status, language, context.ready);
+            send = notice(ui, status, caps.can_sync, language, context.ready);
             let ready =
                 context.ready && ui.is_enabled() && !status.slewing && !status.pulse_guiding;
             can_park = ready && caps.can_park && !status.at_park;
@@ -564,6 +564,7 @@ const SITE_LIMIT_KM: f64 = 1.0;
 fn notice(
     ui: &mut egui::Ui,
     status: &MountStatusDto,
+    can_sync: bool,
     language: Language,
     ready: bool,
 ) -> Option<Request> {
@@ -616,7 +617,11 @@ fn notice(
         };
     }
     if !status.pointing_known {
-        let text = language.t("devices-mount-unknown-position");
+        let text = language.t(if can_sync {
+            "devices-mount-unknown-position"
+        } else {
+            "devices-mount-unknown-no-sync"
+        });
         Banner::new(Severity::Warning, text).show(ui);
     }
     None
@@ -740,7 +745,7 @@ mod tests {
             .build_ui_state(
                 move |ui, sent: &mut Option<Request>| {
                     crate::theme::Theme::default().apply(ui.ctx());
-                    if let Some(request) = notice(ui, &status, language, true) {
+                    if let Some(request) = notice(ui, &status, true, language, true) {
                         *sent = Some(request);
                     }
                 },
@@ -809,6 +814,36 @@ mod tests {
                     ra_arcsec_per_s: 0.0,
                     dec_arcsec_per_s: 0.0,
                 }))
+            );
+        }
+    }
+
+    #[test]
+    fn a_mount_that_cannot_sync_is_not_told_to() {
+        let status: MountStatusDto = serde_json::from_value(json!({
+            "pointingKnown": false,
+            "coordinates": {"raDeg": 0.0, "decDeg": 0.0, "epoch": "jnow"},
+            "pierSide": "unknown", "slewing": false, "tracking": false,
+            "trackingMode": "stopped", "atPark": false, "atHome": false, "pulseGuiding": false,
+            "site": {"latitudeDeg": 48.0, "longitudeDeg": 11.0, "elevationM": 500.0},
+            "utc": "2026-12-22T18:00:00Z", "clockOffsetS": 0.4, "siteOffsetKm": 0.2,
+        }))
+        .unwrap();
+        for (can_sync, id) in [
+            (true, "devices-mount-unknown-position"),
+            (false, "devices-mount-unknown-no-sync"),
+        ] {
+            let status = status.clone();
+            let mut h = Harness::builder()
+                .with_size(egui::vec2(480.0, 300.0))
+                .build_ui(move |ui| {
+                    crate::theme::Theme::default().apply(ui.ctx());
+                    assert!(notice(ui, &status, can_sync, Language::English, true).is_none());
+                });
+            h.run_steps(4);
+            assert!(
+                h.query_by_label_contains(Language::English.t(id)).is_some(),
+                "{id}"
             );
         }
     }

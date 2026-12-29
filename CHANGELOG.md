@@ -10,6 +10,20 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.48] - 2026-12-29
+
+### Fixed
+
+- Alpaca devices such as the DWARFLAB Draco are listed when their server leaves out the error number in its device list, which the
+  Alpaca specification allows. Before, Ferrosky dropped the whole list, also for a server entered by hand.
+- A mount that answers with an error number of its own as long as it does not know its position, such as the DWARFLAB Draco, connects.
+  If it cannot be synchronised either, the page of the mount no longer asks for that.
+- The search for Alpaca devices reaches every network of the computer. On Windows it left through one network adapter only, so a VPN such as
+  Tailscale or a virtual machine could hide every Alpaca device in the home network.
+- An update of the desktop app no longer asks whether Ferrosky may be closed after the download. The update page says that it closes and
+  comes back by itself.
+- An Alpaca server that does not answer no longer hides the devices of the other servers.
+
 ### Changed
 
 - Ferrosky looks for new USB devices every two seconds. Before, it looked more often, which was more than half of its processor load
@@ -715,7 +729,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.46...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.48...HEAD
+[0.2.48]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.48
 [0.2.46]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.46
 [0.2.45]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.45
 [0.2.44]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.44

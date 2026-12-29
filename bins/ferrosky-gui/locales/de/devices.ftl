@@ -147,6 +147,7 @@ devices-mount-send-time = Uhrzeit an Montierung senden
 devices-mount-send-site = An Montierung senden
 devices-mount-take-site = Von Montierung übernehmen
 devices-mount-send-time-and-site = Uhrzeit und Standort senden
+devices-mount-unknown-no-sync = Die Montierung kennt ihre Position noch nicht und lässt sich nicht synchronisieren. Fahre ein Ziel an oder richte sie mit der App des Herstellers aus.
 devices-mount-unknown-position = Die Montierung kennt ihre Position noch nicht. Richte sie auf den Himmel und nutze „Bild lösen und synchronisieren“.
 devices-mount-busy = Die Montierung ist beschäftigt: { $job }
 devices-mount-guiding = Beende das Guiding, bevor du die Montierung bewegst

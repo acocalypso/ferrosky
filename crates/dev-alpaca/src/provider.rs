@@ -57,6 +57,14 @@ impl Default for AlpacaConfig {
     }
 }
 
+/// How long a scan waits for the answers of Alpaca servers. A device on Wi-Fi may need some
+/// hundred milliseconds.
+const DISCOVERY_WINDOW: Duration = Duration::from_millis(800);
+
+/// Longest wait for the device list of one server. It is shorter than the time limit of a whole
+/// scan (5 seconds), so a server that hangs does not hide the devices of the others.
+const LIST_TIMEOUT: Duration = Duration::from_secs(3);
+
 /// Provider for network-connected ASCOM Alpaca devices.
 pub struct AlpacaProvider {
     client: AlpacaClient,
@@ -130,8 +138,8 @@ impl AlpacaProvider {
         if self.discover {
             match discovery::discover_ipv4(
                 Ipv4Addr::UNSPECIFIED,
-                &discovery::STANDARD,
-                Duration::from_millis(350),
+                &discovery::destinations().await,
+                DISCOVERY_WINDOW,
                 &cancel,
             )
             .await
@@ -151,7 +159,20 @@ impl AlpacaProvider {
             .map(|endpoint| {
                 let cancel = &cancel;
                 async move {
-                    let devices = self.client.configured_devices(&endpoint, cancel).await;
+                    let devices = tokio::time::timeout(
+                        LIST_TIMEOUT,
+                        self.client.configured_devices(&endpoint, cancel),
+                    )
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(DeviceError::new(
+                            ErrorKind::Timeout,
+                            "Alpaca server did not list its devices in time",
+                        ))
+                    });
+                    if let Err(error) = &devices {
+                        tracing::info!(server = %endpoint.url(), %error, "no Alpaca device list");
+                    }
                     (endpoint, devices)
                 }
             })

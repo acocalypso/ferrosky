@@ -144,3 +144,38 @@ async fn sensors_are_discovered_claimable_and_report_typed_watch_state() {
     manager.shutdown().await;
     server.abort();
 }
+
+#[tokio::test]
+async fn a_server_that_hangs_does_not_hide_the_devices_of_another() {
+    let mut roots = Vec::new();
+    for router in [
+        Router::new().route("/management/v1/configureddevices", get(configured)),
+        Router::new().route(
+            "/management/v1/configureddevices",
+            get(|| async { std::future::pending::<Json<Value>>().await }),
+        ),
+    ] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        roots.push(format!("http://{}", listener.local_addr().unwrap()));
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    }
+    let claims = tempfile::tempdir().unwrap();
+    let manager = DeviceManager::new(ManagerConfig {
+        claims: Some(ClaimConfig::new(
+            claims.path().to_path_buf(),
+            "alpaca-fixture",
+        )),
+        ..ManagerConfig::default()
+    });
+    manager.register_provider(Arc::new(
+        AlpacaProvider::new(&AlpacaConfig {
+            discover: false,
+            direct: roots,
+            ..AlpacaConfig::default()
+        })
+        .unwrap(),
+    ));
+    let found = manager.rescan(DeviceKind::SafetyMonitor).await.unwrap();
+    assert_eq!(found.len(), 1);
+    manager.shutdown().await;
+}

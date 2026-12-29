@@ -147,6 +147,7 @@ devices-mount-send-time = Send time to the mount
 devices-mount-send-site = Send to the mount
 devices-mount-take-site = Take from the mount
 devices-mount-send-time-and-site = Send time and site
+devices-mount-unknown-no-sync = The mount does not know its position yet and cannot be synchronised. Go to a target, or align it with the app of its maker.
 devices-mount-unknown-position = The mount does not know its position yet. Point it at the sky and use "Solve and sync".
 devices-mount-busy = The mount is busy: { $job }
 devices-mount-guiding = Stop guiding before moving the mount

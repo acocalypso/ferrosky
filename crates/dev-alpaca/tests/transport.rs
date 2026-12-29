@@ -152,3 +152,48 @@ fn validates_manual_endpoint_roots() {
     assert!(Endpoint::parse("ftp://localhost").is_err());
     assert!(Endpoint::parse("http://localhost/?q=unexpected").is_err());
 }
+
+/// The Alpaca specification has no error number in the schema of the device list, and the server
+/// of the DWARFLAB Draco leaves it out. An answer of a device must have one.
+#[tokio::test]
+async fn only_the_device_list_may_come_without_an_error_number() {
+    let endpoint = start(
+        Router::new()
+            .route(
+                "/management/v1/configureddevices",
+                get(|| async {
+                    Json(json!({
+                        "Value": [
+                            {
+                                "DeviceName": "Draco TELE Camera", "DeviceType": "Camera",
+                                "DeviceNumber": 0,
+                                "UniqueID": "00000000-0000-8000-8000-000000000001"
+                            },
+                            {
+                                "DeviceName": "Draco TELE Filter Wheel",
+                                "DeviceType": "FilterWheel", "DeviceNumber": 0,
+                                "UniqueID": "00000000-0000-8000-8000-000000000002"
+                            }
+                        ],
+                        "ClientTransactionID": 0,
+                        "ServerTransactionID": 5
+                    }))
+                }),
+            )
+            .route(
+                "/api/v1/camera/7/connected",
+                get(|| async { Json(json!({"ClientTransactionID": 1, "Value": true})) }),
+            ),
+    )
+    .await;
+    let client = client();
+    let cancel = CancellationToken::new();
+    let devices = client.configured_devices(&endpoint, &cancel).await.unwrap();
+    assert_eq!(devices.len(), 2);
+    assert_eq!(devices[1].device_type(), Some(DeviceType::FilterWheel));
+    let error = client
+        .get::<bool>(&device(endpoint), "connected", &[], &cancel)
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Driver);
+}

@@ -147,6 +147,8 @@ enum Step {
     #[default]
     None,
     Running(Arc<Run>),
+    /// The package is there; this program closes as soon as the local daemon has ended.
+    Closing,
     /// Reason id of the failure.
     Failed(&'static str),
     /// The disk image is open.
@@ -307,7 +309,10 @@ impl Panel {
                 self.here.step = Step::ByHand;
                 None
             }
-            Ok(next) => Some(next),
+            Ok(next) => {
+                self.here.step = Step::Closing;
+                Some(next)
+            }
             Err(error) => {
                 self.here_failed(&error);
                 None
@@ -494,7 +499,8 @@ impl Panel {
         state: &UpdateStateDto,
         actions: &mut Vec<Action>,
     ) {
-        let under_way = self.running() || matches!(self.here.step, Step::Running(_));
+        let under_way =
+            self.running() || matches!(self.here.step, Step::Running(_) | Step::Closing);
         let next = state.available.as_ref();
         let by_daemon = state.method == UpdateMethod::Daemon;
         let by_us = !by_daemon && link.local && self.here.supported;
@@ -579,7 +585,7 @@ impl Panel {
                 reason_text(ui, language, reason);
             }
             self.here_result(ui, language);
-            if !self.here.supported || matches!(self.here.step, Step::Running(_)) {
+            if !self.here.supported || matches!(self.here.step, Step::Running(_) | Step::Closing) {
                 return;
             }
             ui.horizontal_wrapped(|ui| {
@@ -619,6 +625,9 @@ impl Panel {
                     run.cancel.cancel();
                 }
             }
+        } else if matches!(self.here.step, Step::Closing) {
+            busy(ui, language.t("platform-update-closing"));
+            muted(ui, language.t("platform-update-closing-hint"));
         } else if let Step::Failed(reason) = self.here.step {
             reason_text(ui, language, reason);
         } else if matches!(self.here.step, Step::ByHand) {
@@ -969,6 +978,9 @@ pub(crate) fn examples() -> Vec<(&'static str, Panel)> {
     let mut fetching = loaded(with(state(true), UpdateMethod::DesktopApp), None);
     fetching.here.supported = true;
     fetching.here_started();
+    let mut closing = loaded(with(state(true), UpdateMethod::DesktopApp), None);
+    closing.here.supported = true;
+    closing.here_prepared(Ok(Next::Installer("Ferrosky.msi".into())));
     let mut failed = loaded(with(state(true), UpdateMethod::DesktopApp), None);
     failed.here.supported = true;
     failed.here_failed(&UpdateError::Changed(String::new()));
@@ -1004,6 +1016,7 @@ pub(crate) fn examples() -> Vec<(&'static str, Panel)> {
         ),
         ("update-here", here),
         ("update-here-downloading", fetching),
+        ("update-here-closing", closing),
         ("update-here-failed", failed),
         ("update-unsupported", old),
     ]

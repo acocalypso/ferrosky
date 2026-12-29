@@ -161,7 +161,7 @@
         {/if}
       </div>
     {:else if status.pointingKnown === false}
-      <p class="notice" role="status">{t("equipment.mountUnknownPosition")}</p>
+      <p class="notice" role="status">{t(caps?.canSync === false ? "equipment.mountUnknownNoSync" : "equipment.mountUnknownPosition")}</p>
     {/if}
 
     <!-- Motion first: stop and the pad are what is needed at the telescope. -->

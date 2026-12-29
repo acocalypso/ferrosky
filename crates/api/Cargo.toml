@@ -15,7 +15,7 @@ default = ["mcp"]
 mcp = ["dep:ferrosky-mcp"]
 
 [dependencies]
-if-addrs = "0.16"
+if-addrs = { workspace = true }
 ferrosky-mcp = { workspace = true, optional = true }
 ferrosky-core = { workspace = true }
 ferrosky-astrometry = { workspace = true }

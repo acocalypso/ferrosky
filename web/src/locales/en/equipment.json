@@ -133,6 +133,7 @@
   "equipment.sendSite": "Send to the mount",
   "equipment.takeSite": "Take from the mount",
   "equipment.sendTimeAndSite": "Send time and site",
+  "equipment.mountUnknownNoSync": "The mount does not know its position yet and cannot be synchronised. Go to a target, or align it with the app of its maker.",
   "equipment.mountUnknownPosition": "The mount does not know its position yet. Point it at the sky and use \"Solve and sync\".",
   "equipment.moveBy": "Move by steps",
   "equipment.moveEast": "Move east while held",

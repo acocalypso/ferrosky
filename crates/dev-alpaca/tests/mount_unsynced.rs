@@ -54,7 +54,11 @@ async fn read(State(values): State<Values>, Path(member): Path<String>) -> Respo
         (None, "utcdate" | "sitelatitude" | "sitelongitude" | "siteelevation") => {
             return answer(json!({"ErrorNumber": 0x40b, "ErrorMessage": "not set yet"}));
         }
-        (None, "rightascension" | "declination" | "altitude" | "azimuth" | "siderealtime") => {
+        // The DWARFLAB Draco has a number of its own for this.
+        (None, "rightascension" | "declination") => {
+            return answer(json!({"ErrorNumber": 0x501, "ErrorMessage": "no coordinates"}));
+        }
+        (None, "altitude" | "azimuth" | "siderealtime") => {
             return answer(json!({"ErrorNumber": 0x402, "ErrorMessage": "sync first"}));
         }
         (None, "alignmentmode" | "trackingrate") => json!(0),

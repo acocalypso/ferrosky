@@ -80,6 +80,8 @@ impl App {
                     }
                 }
                 Step::Finished(Ok(()), _) => {
+                    // The person agreed to this when they confirmed the update.
+                    self.exit_approved = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 Step::Finished(Err(error), resume) => {
@@ -139,6 +141,46 @@ impl App {
             Some(ShellAction::HideUpdate)
         } else {
             None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::tests::{runtime_shutdown, workstation_fixture};
+    use crate::test_window::RunCtx as _;
+
+    /// One frame in which the system asks the window to close. Returns whether it stays open.
+    fn close(app: &mut App, ctx: &egui::Context) -> bool {
+        let mut input = egui::RawInput::default();
+        let window = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+        window.events.push(egui::ViewportEvent::Close);
+        let output = ctx.run_ctx(input, |ctx| app.close_dialog(ctx));
+        output.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .contains(&egui::ViewportCommand::CancelClose)
+    }
+
+    #[test]
+    fn a_confirmed_update_closes_the_program_without_a_second_question() {
+        let (daemon, mut app, ctx, _profile, _temp) = workstation_fixture();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            assert!(close(&mut app, &ctx));
+            assert!(app.confirm_exit, "a person who closes the window is asked");
+            app.confirm_exit = false;
+
+            app.update_steps
+                .0
+                .send(Step::Finished(Ok(()), false))
+                .unwrap();
+            app.update_steps(&ctx);
+            assert!(!close(&mut app, &ctx));
+            assert!(!app.confirm_exit);
+        }));
+        runtime_shutdown(daemon, app);
+        if let Err(panic) = result {
+            std::panic::resume_unwind(panic);
         }
     }
 }

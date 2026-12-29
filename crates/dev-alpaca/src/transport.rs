@@ -127,8 +127,9 @@ impl DeviceAddress {
 
 #[derive(Deserialize)]
 struct Envelope<'a> {
-    #[serde(rename = "ErrorNumber")]
-    error_number: i32,
+    /// Always present in device answers. The schema of the management answers does not have it.
+    #[serde(rename = "ErrorNumber", default)]
+    error_number: Option<i32>,
     #[serde(rename = "ErrorMessage", default)]
     error_message: String,
     #[serde(rename = "ClientTransactionID", alias = "ClientTransactionId", default)]
@@ -312,6 +313,8 @@ fn decode_json<T: DeserializeOwned>(bytes: &[u8], tx: Option<u32>) -> DeviceResu
     serde_json::from_str(json_value(bytes, tx)?).map_err(decode_error)
 }
 
+/// The `Value` of an answer. `tx` is the transaction ID of a device request and `None` for the
+/// management API, whose answers may come without an error number.
 pub(crate) fn json_value(bytes: &[u8], tx: Option<u32>) -> DeviceResult<&str> {
     let decoded: Envelope<'_> = serde_json::from_slice(bytes).map_err(decode_error)?;
     if let (Some(sent), Some(received)) = (tx, decoded.client_transaction_id)
@@ -322,8 +325,16 @@ pub(crate) fn json_value(bytes: &[u8], tx: Option<u32>) -> DeviceResult<&str> {
             "Alpaca response has a different transaction ID",
         ));
     }
-    if decoded.error_number != 0 {
-        return Err(AscomError::new(decoded.error_number, decoded.error_message).into());
+    match decoded.error_number {
+        Some(0) => {}
+        Some(number) => return Err(AscomError::new(number, decoded.error_message).into()),
+        None if tx.is_none() => {}
+        None => {
+            return Err(DeviceError::new(
+                ErrorKind::Driver,
+                "Alpaca response has no error number",
+            ));
+        }
     }
     Ok(decoded.value.map_or("null", RawValue::get))
 }
