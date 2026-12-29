@@ -50,7 +50,7 @@
 
   function number(next: number | null) {
     if (next === null && !row.nullable) return;
-    if (next !== null && row.above !== undefined && next <= row.above) {
+    if (next !== null && ((row.above !== undefined && next <= row.above) || (row.below !== undefined && next >= row.below))) {
       profile.refuse(pointer, t("system.settings.range"));
       return;
     }
@@ -81,7 +81,7 @@
     try {
       profile.set(pointer, typed.trim() === "" && row.nullable ? null : JSON.parse(typed));
     } catch (failure) {
-      profile.refuse(pointer, String(failure));
+      profile.refuse(pointer, t("core.json-invalid", { detail: failure instanceof Error ? failure.message : String(failure) }));
     }
   }
 

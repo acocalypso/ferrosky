@@ -29,23 +29,8 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "app/src/core.rs",
-        "DeviceError::new(guider_error_kind(&error),error.to_string())",
-        "guider engine or PHD2 message passed through",
-    ),
-    (
-        "app/src/core.rs",
         "DeviceError::new(ErrorKind::Timeout,report.error",
         "settle error text comes from the guider",
-    ),
-    (
-        "app/src/equipment_profile.rs",
-        "DeviceError::new(guider_error_kind(&error),error.to_string())",
-        "guider engine or PHD2 message passed through",
-    ),
-    (
-        "app/src/polar_adapters.rs",
-        "DeviceError::new(guider_error_kind(&error),error.to_string())",
-        "guider engine or PHD2 message passed through",
     ),
     (
         "app/src/indi/catalogue.rs",

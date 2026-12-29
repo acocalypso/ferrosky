@@ -258,12 +258,10 @@ impl Panel {
             .snapshot
             .as_ref()
             .is_some_and(|s| s.projects.is_empty());
+        let idle = etag.is_some();
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(
-                    enabled && etag.is_some(),
-                    Button::primary(l.t("scheduler-build")),
-                )
+                .add_enabled(enabled && idle, Button::primary(l.t("scheduler-build")))
                 .clicked()
             {
                 self.replace = etag;
@@ -282,6 +280,11 @@ impl Panel {
                 op = Some(Request::Refresh);
             }
         });
+        if !empty && !enabled && self.snapshot.is_some() {
+            ui.weak(l.t("scheduler-build-needs-project"));
+        } else if enabled && !idle {
+            ui.weak(l.t("scheduler-build-needs-idle"));
+        }
         let Some(data) = &self.snapshot else {
             return op;
         };

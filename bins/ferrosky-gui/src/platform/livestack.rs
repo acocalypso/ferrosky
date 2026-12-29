@@ -182,7 +182,8 @@ impl Action {
 struct Form {
     target: String,
     filter: String,
-    binning: u8,
+    /// `None` leaves it to the daemon.
+    binning: Option<u8>,
     combine: LivestackCombine,
 }
 
@@ -191,17 +192,10 @@ impl Default for Form {
         Self {
             target: String::new(),
             filter: String::new(),
-            binning: 1,
+            binning: None,
             combine: LivestackCombine::Mean,
         }
     }
-}
-
-/// What the preview slot shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shown {
-    Session(Uuid),
-    Composite,
 }
 
 /// State of the live-stack panel.
@@ -213,7 +207,10 @@ pub(crate) struct Panel {
     form: Form,
     prefilled: bool,
     texture: Option<egui::TextureHandle>,
-    shown: Option<Shown>,
+    /// The session whose stack `texture` shows.
+    shown: Option<Uuid>,
+    composite: Option<egui::TextureHandle>,
+    composite_error: Option<String>,
     preview_error: Option<String>,
     preview_pending: bool,
     stale: bool,
@@ -297,7 +294,7 @@ impl Panel {
     pub(crate) fn set_preview(&mut self, ctx: &egui::Context, image: egui::ColorImage) {
         self.texture =
             Some(ctx.load_texture("livestack-test", image, egui::TextureOptions::LINEAR));
-        self.shown = self.selected.map(Shown::Session);
+        self.shown = self.selected;
     }
 
     /// Show a note without a daemon (tests and the walkthrough).
@@ -352,6 +349,7 @@ impl Panel {
                             self.selected = None;
                             self.texture = None;
                             self.shown = None;
+                            self.composite = None;
                         }
                         self.note = Some(Ok(done));
                     }
@@ -368,12 +366,12 @@ impl Panel {
                             image,
                             egui::TextureOptions::LINEAR,
                         ));
-                        self.shown = Some(Shown::Session(id));
+                        self.shown = Some(id);
                         self.preview_error = None;
                     }
                     // A session without a stack yet has nothing to show; that is not an error.
                     Err(error) => {
-                        if self.shown == Some(Shown::Session(id)) {
+                        if self.shown == Some(id) {
                             self.shown = None;
                             self.texture = None;
                         }
@@ -385,15 +383,13 @@ impl Panel {
                 self.composite_pending = false;
                 match result {
                     Ok(image) => {
-                        self.texture = Some(ctx.load_texture(
+                        self.composite = Some(ctx.load_texture(
                             "livestack-composite",
                             image,
                             egui::TextureOptions::LINEAR,
                         ));
-                        self.shown = Some(Shown::Composite);
-                        self.preview_error = None;
                     }
-                    Err(error) => self.preview_error = Some(error),
+                    Err(error) => self.composite_error = Some(error),
                 }
             }
         }
@@ -428,7 +424,6 @@ impl Panel {
         if self.preview_stale
             && !self.preview_pending
             && ready
-            && self.shown != Some(Shown::Composite)
             && let Some(session) = self.selected_session()
             && session.width.is_some()
         {
@@ -552,9 +547,15 @@ impl Panel {
                 .text(ui, &mut self.form.filter);
         });
         ui.horizontal_wrapped(|ui| {
-            let binnings = [(1_u8, "1x1"), (2, "2x2"), (3, "3x3"), (4, "4x4")];
+            let binnings = [
+                (None, language.t("platform-live-binning-auto")),
+                (Some(1_u8), "1x1"),
+                (Some(2), "2x2"),
+                (Some(3), "3x3"),
+                (Some(4), "4x4"),
+            ];
             Field::new(language.t("platform-live-binning"))
-                .width(FieldWidth::Narrow)
+                .width(FieldWidth::Default)
                 .choice(ui, &mut self.form.binning, &binnings);
             let combines = [
                 (LivestackCombine::Mean, language.t("platform-live-mean")),
@@ -584,7 +585,7 @@ impl Panel {
             actions.push(Action::Create(Box::new(LivestackSessionCreate {
                 target: text(&self.form.target),
                 filter: text(&self.form.filter),
-                binning: Some(self.form.binning),
+                binning: self.form.binning,
                 combine: Some(self.form.combine),
                 kappa: None,
                 hfr_factor: None,
@@ -654,7 +655,7 @@ impl Panel {
         tokens: &crate::theme::Tokens,
         session: &LivestackSession,
     ) {
-        let shows_session = self.shown == Some(Shown::Session(session.id));
+        let shows_session = self.shown == Some(session.id);
         match (&self.texture, shows_session) {
             (Some(texture), true) => {
                 let size = texture.resolution_vec2();
@@ -832,6 +833,7 @@ impl Panel {
                     .clicked()
                 {
                     self.composite_pending = true;
+                    self.composite_error = None;
                     actions.push(Action::Composite {
                         red: self.rgb[0],
                         green: self.rgb[1],
@@ -841,9 +843,10 @@ impl Panel {
                 if self.composite_pending {
                     busy(ui, language.t("platform-working"));
                 }
-                if self.shown == Some(Shown::Composite)
-                    && let Some(texture) = &self.texture
-                {
+                if let Some(error) = &self.composite_error {
+                    status_text(ui, Severity::Danger, error.as_str());
+                }
+                if let Some(texture) = &self.composite {
                     let size = texture.resolution_vec2();
                     let width = ui.available_width().min(size.x.max(1.0));
                     let height_cap = ui.ctx().content_rect().height() * PREVIEW_HEIGHT_SHARE;
@@ -951,4 +954,102 @@ fn session_label(session: &LivestackSession, language: Language) -> String {
         filter = session.filter.as_deref().unwrap_or(any),
         frames = u64::from(session.frames)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_window::BuildCtx as _;
+    use crate::theme::Theme;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+
+    type Bench = (Panel, Vec<Action>);
+
+    fn session(id: u128) -> serde_json::Value {
+        serde_json::json!({
+            "id": Uuid::from_u128(id), "state": "running", "binning": 1, "combine": "mean",
+            "frames": 3, "rejectedFrames": 0, "rejections": {}, "memoryBytes": 0,
+            "width": 4, "height": 4, "channels": 1, "kappa": 2.5, "rejectedSamples": 0,
+            "startedAt": "2026-12-21T01:00:00Z",
+            "masters": {"bias": false, "dark": false, "flat": false}
+        })
+    }
+
+    fn panel() -> Panel {
+        let list = serde_json::from_value(serde_json::json!({
+            "items": [session(1), session(2)], "droppedFrames": 0,
+            "memoryUsedBytes": 0, "memoryBudgetBytes": 1000
+        }))
+        .unwrap();
+        let mut panel = Panel::default();
+        panel.set_list(list);
+        panel
+    }
+
+    fn picture() -> egui::ColorImage {
+        egui::ColorImage::filled([4, 4], egui::Color32::GRAY)
+    }
+
+    fn harness(panel: Panel) -> Harness<'static, Bench> {
+        let mut first = true;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(810.0, 2000.0))
+            .build_ctx_state(
+                move |ctx, (panel, sent): &mut Bench| {
+                    if std::mem::take(&mut first) {
+                        Theme::Dark.apply(ctx);
+                        ctx.request_repaint();
+                    } else {
+                        egui::CentralPanel::default().show(
+                            &mut crate::test_window::root(ctx),
+                            |ui| {
+                                let tokens = crate::theme::tokens(ui.ctx());
+                                sent.extend(panel.show(ui, Language::English, true, &tokens));
+                            },
+                        );
+                    }
+                },
+                (panel, Vec::new()),
+            );
+        h.run_steps(5);
+        h
+    }
+
+    #[test]
+    fn a_composite_leaves_the_previews_alone_and_shows_its_error() {
+        let mut h = harness(panel());
+        let ctx = h.ctx.clone();
+        let panel = &mut h.state_mut().0;
+        panel.apply(&ctx, Update::Composited(Ok(picture())));
+        panel.selected = Some(Uuid::from_u128(2));
+        panel.preview_stale = true;
+        panel.preview_pending = false;
+        panel.next = None;
+        h.run_steps(3);
+        assert!(
+            h.state()
+                .1
+                .iter()
+                .any(|a| matches!(a, Action::Preview(id) if *id == Uuid::from_u128(2)))
+        );
+        let panel = &mut h.state_mut().0;
+        panel.apply(&ctx, Update::Previewed(Uuid::from_u128(2), Ok(picture())));
+        panel.apply(&ctx, Update::Composited(Err("Sizes differ".to_owned())));
+        h.run_steps(3);
+        assert!(h.query_by_label("Sizes differ").is_some());
+    }
+
+    #[test]
+    fn binning_is_left_to_the_daemon_at_first() {
+        let mut h = harness(panel());
+        h.get_by_label(Language::English.t("platform-live-start"))
+            .click();
+        h.run_steps(3);
+        assert!(
+            h.state()
+                .1
+                .iter()
+                .any(|a| matches!(a, Action::Create(request) if request.binning.is_none()))
+        );
+    }
 }

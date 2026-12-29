@@ -7,7 +7,7 @@ use super::{device_card, finish};
 use crate::i18n::tr;
 use crate::theme::{
     self,
-    components::{Button, Field, FieldWidth, Glyph, Readout},
+    components::{Button, Field, FieldWidth, Glyph, Readout, Severity, status_text},
 };
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText};
@@ -98,7 +98,7 @@ impl Panel {
             advanced: false,
             focus_step: 100,
         };
-        self.show_page(ui, state, language, &controls, enabled)
+        self.page(ui, state, language, &controls, enabled, false)
             .request
     }
 
@@ -110,6 +110,19 @@ impl Panel {
         language: Language,
         controls: &super::ControlState,
         enabled: bool,
+    ) -> Output {
+        self.page(ui, state, language, controls, enabled, true)
+    }
+
+    /// The controls, with the way to the Focus page unless this is that page.
+    fn page(
+        &mut self,
+        ui: &mut egui::Ui,
+        state: Option<&FocuserStateDto>,
+        language: Language,
+        controls: &super::ControlState,
+        enabled: bool,
+        autofocus: bool,
     ) -> Output {
         let mut output = Output::default();
         let can_halt = controls.online;
@@ -159,9 +172,10 @@ impl Panel {
                         .clicked()
                         .then_some(Request::TemperatureCompensation(!current))
                 });
-            if ui
-                .add(Button::secondary(language.t("devices-run-autofocus")))
-                .clicked()
+            if autofocus
+                && ui
+                    .add(Button::secondary(language.t("devices-run-autofocus")))
+                    .clicked()
             {
                 output.run_autofocus = true;
             }
@@ -245,6 +259,11 @@ impl Panel {
                 .color(theme::tokens(ui.ctx()).color.ink_muted),
             );
         });
+        if ready && caps.absolute && !can_in(small) {
+            ui.weak(language.t("devices-focus-at-start"));
+        } else if ready && caps.absolute && !can_out(small) {
+            ui.weak(language.t("devices-focus-at-end"));
+        }
         action
     }
 
@@ -266,6 +285,7 @@ impl Panel {
             api_limit
         };
         let mut action = None;
+        let mut too_far = false;
         ui.horizontal_wrapped(|ui| {
             if caps.absolute && max_position > 0 {
                 let position = self.position.get_or_insert(current);
@@ -277,8 +297,8 @@ impl Panel {
                         .number(ui, &mut value, 0.0..=to_f64(max_position), None);
                 });
                 *position = from_f64(value).clamp(0, max_position);
-                let can_move = *position != current
-                    && current.abs_diff(*position) <= max_increment.unsigned_abs();
+                too_far = current.abs_diff(*position) > max_increment.unsigned_abs();
+                let can_move = *position != current && !too_far;
                 if ui
                     .add_enabled(
                         ready && can_move,
@@ -299,6 +319,10 @@ impl Panel {
                 action = Some(Request::Halt);
             }
         });
+        if too_far {
+            let text = tr!(language, "devices-focus-too-far", max = max_increment);
+            status_text(ui, Severity::Info, &text);
+        }
         action
     }
 }

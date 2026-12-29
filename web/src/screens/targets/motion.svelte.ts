@@ -19,7 +19,7 @@ export interface Motion {
 const KINDS: Record<string, MotionKind> = {
   "mount.slew": "slew",
   "observatory.center": "center",
-  "observatory.centerAndRotate": "center",
+  "observatory.center-and-rotate": "center",
 };
 
 let current = $state.raw<Motion | null>(null);

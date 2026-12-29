@@ -3,7 +3,7 @@
 <script lang="ts">
   /* The active profile, every slot at once, and a control card per connected device. */
   import { api, unwrap, type Schemas } from "$core/api";
-  import { problemText, t } from "$core/i18n.svelte";
+  import { problemText, reasonText, t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
   import { session } from "$core/session.svelte";
   import { Button, ErrorState, ProgressBar, Skeleton, confirm } from "$ui";
@@ -151,6 +151,11 @@
   const disconnecting = $derived(leaving || running.some((j) => j.kind === "equipment.disconnectAll"));
 
   const show = (kind: Kind) => document.getElementById(`equipment-card-${kind}`)?.scrollIntoView({ block: "start" });
+  function deviceError(kind: Kind): string | null {
+    const state = states[kind].data;
+    if (!state?.lastError) return null;
+    return reasonText(state.lastErrorReason, state.lastErrorReasonArgs, state.lastError);
+  }
   const reload = (kind: Kind) => () => void states[kind].reload();
   const toConnect = $derived(pending(slots).length);
   const loadError = $derived(devices.error ?? profile.error);
@@ -224,7 +229,7 @@
         name={slot.kind === "guider" ? null : summaries[slot.kind].name}
         chosen={slot.deviceId}
         value={slot.kind === "guider" ? (guider.data ? t(`equipment.guiderState.${guider.data.state}`) : "") : keyValue(slot.kind, states[slot.kind].data?.status)}
-        lastError={slot.kind === "guider" ? guider.data?.lastError : states[slot.kind].data?.lastError}
+        lastError={slot.kind === "guider" ? guider.data?.lastError : deviceError(slot.kind)}
         inUse={sequenceRunning || running.some((j) => j.resources.includes(slot.kind))}
         {reason}
         onchoose={(id) => choose(slot.kind, id)}

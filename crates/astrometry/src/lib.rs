@@ -19,6 +19,7 @@ pub mod precession;
 pub mod refraction;
 pub mod sidereal;
 pub mod sphere;
+pub mod tilt;
 pub mod time;
 pub mod transform;
 

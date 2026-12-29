@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::validate::{Violation, check_range};
+use crate::validate::{MAX_NAME, Violation, check_length, check_range};
 
 /// A point of the local horizon profile.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -23,16 +23,22 @@ pub struct HorizonPoint {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct SiteSettings {
     /// Site name.
+    #[schema(max_length = 200)]
     pub name: String,
     /// Observer (person) name written as FITS `OBSERVER`; empty to omit.
+    #[schema(max_length = 200)]
     pub observer: String,
     /// Observatory name written as FITS `OBSERVAT`; empty to omit.
+    #[schema(max_length = 200)]
     pub observatory: String,
     /// Geodetic latitude in degrees, north positive.
+    #[schema(minimum = -90.0, maximum = 90.0)]
     pub latitude_deg: f64,
     /// Longitude in degrees, east positive.
+    #[schema(minimum = -180.0, maximum = 180.0)]
     pub longitude_deg: f64,
     /// Elevation above sea level in metres.
+    #[schema(minimum = -500.0, maximum = 10000.0)]
     pub elevation_m: f64,
     /// Horizon profile.
     pub horizon: Vec<HorizonPoint>,
@@ -72,6 +78,9 @@ impl SiteSettings {
     }
 
     pub(crate) fn validate(&self, p: &str, out: &mut Vec<Violation>) {
+        check_length(out, p, "name", &self.name, MAX_NAME);
+        check_length(out, p, "observer", &self.observer, MAX_NAME);
+        check_length(out, p, "observatory", &self.observatory, MAX_NAME);
         check_range(out, p, "latitudeDeg", self.latitude_deg, -90.0, 90.0);
         check_range(out, p, "longitudeDeg", self.longitude_deg, -180.0, 180.0);
         check_range(out, p, "elevationM", self.elevation_m, -500.0, 10_000.0);

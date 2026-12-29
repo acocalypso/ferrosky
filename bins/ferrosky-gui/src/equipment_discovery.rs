@@ -270,7 +270,12 @@ impl Panel {
                     language.t("equipment-setup-usb-missing"),
                 );
                 for candidate in &device.candidates {
-                    ui.label(format!("{}: {}", candidate.name, candidate.install));
+                    let advice = candidate
+                        .install_reason
+                        .as_deref()
+                        .and_then(|reason| language.error_text(reason, &candidate.install_args));
+                    let advice = advice.as_deref().unwrap_or(&candidate.install);
+                    ui.label(format!("{}: {advice}", candidate.name));
                 }
             }
             ui.separator();

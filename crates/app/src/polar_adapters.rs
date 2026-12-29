@@ -54,14 +54,18 @@ impl CoreHandle {
         request: PolarStartRequest,
     ) -> Result<PolarSessionSnapshot, PolarServiceError> {
         if self.platesolver().is_none() {
-            return Err(PolarServiceError::Invalid("plate solving is disabled"));
+            return Err(PolarServiceError::Refused(
+                "polar-solver-off",
+                "plate solving is disabled",
+            ));
         }
         let camera = self
             .0
             .equipment
             .camera()
             .filter(|camera| camera.is_connected())
-            .ok_or(PolarServiceError::Invalid(
+            .ok_or(PolarServiceError::Refused(
+                "polar-no-camera",
                 "polar alignment requires a connected camera",
             ))?;
         let simulated = camera.state().device.id == sim_ids::CAMERA_ID;
@@ -89,7 +93,8 @@ impl CoreHandle {
             .then(|| self.polar_adjuster().permission())
             .flatten();
         if request.automatic == Some(true) && motors.is_none() {
-            return Err(PolarServiceError::Invalid(
+            return Err(PolarServiceError::Refused(
+                "polar-no-adjuster",
                 "automatic adjustment requires a connected polar adjuster",
             ));
         }
@@ -328,7 +333,8 @@ fn validate_mount(
     options: &PaOptions,
 ) -> Result<(), PolarServiceError> {
     let Some(state) = mount.map(|mount| mount.state()) else {
-        return Err(PolarServiceError::Invalid(
+        return Err(PolarServiceError::Refused(
+            "polar-no-mount",
             "automatic motion requires a connected mount",
         ));
     };
@@ -337,21 +343,25 @@ fn validate_mount(
         .as_ref()
         .is_some_and(|status| status.at_park || status.slewing)
     {
-        return Err(PolarServiceError::Invalid(
+        return Err(PolarServiceError::Refused(
+            "polar-mount-not-ready",
             "the mount must be unparked and stationary",
         ));
     }
-    let caps = state.capabilities.ok_or(PolarServiceError::Invalid(
+    let caps = state.capabilities.ok_or(PolarServiceError::Refused(
+        "polar-no-mount",
         "mount capabilities are unavailable",
     ))?;
     if options.start.is_some() && !caps.can_slew_alt_az {
-        return Err(PolarServiceError::Invalid(
+        return Err(PolarServiceError::Refused(
+            "polar-no-start",
             "the mount cannot slew to a horizontal start position",
         ));
     }
     if !options.manual_mode {
         if !caps.can_move_primary_axis || caps.alignment_mode == AlignmentMode::AltAz {
-            return Err(PolarServiceError::Invalid(
+            return Err(PolarServiceError::Refused(
+                "polar-no-axis",
                 "the mount cannot rotate its RA axis",
             ));
         }
@@ -361,7 +371,8 @@ fn validate_mount(
                 .iter()
                 .any(|range| (range.min_deg_s..=range.max_deg_s).contains(&options.rate_deg_s))
         {
-            return Err(PolarServiceError::Invalid(
+            return Err(PolarServiceError::Refused(
+                "polar-axis-rate",
                 "slewRateDegS is outside the RA axis rates the mount supports",
             ));
         }
@@ -514,9 +525,12 @@ impl PaGuider for SessionIo<'_> {
                 return Err(PaError::Cancelled);
             }
             if self.core.0.guider.active().is_some() {
-                self.core.0.guider.stop().await.map_err(|error| {
-                    DeviceError::new(guider_error_kind(&error), error.to_string())
-                })?;
+                self.core
+                    .0
+                    .guider
+                    .stop()
+                    .await
+                    .map_err(|error| guider_error(&error))?;
             }
             Ok(())
         })

@@ -65,7 +65,7 @@ pub(super) const ROWS: &[Row] = &[
         pointer: "/gnss/baud",
         name: "profile-gnss-baud",
         unit: Some("Baud"),
-        help: Some("profile-gnss-baud-help"),
+        help: None,
     },
     Row {
         pointer: "/gnss/gpsdHost",
@@ -138,6 +138,12 @@ pub(super) const ROWS: &[Row] = &[
         name: "profile-telescope-pier-side-reversed",
         unit: None,
         help: None,
+    },
+    Row {
+        pointer: "/telescope/mountType",
+        name: "profile-telescope-mount-type",
+        unit: None,
+        help: Some("profile-telescope-mount-type-help"),
     },
     Row {
         pointer: "/telescope/mountSiteSync",
@@ -251,7 +257,7 @@ pub(super) const ROWS: &[Row] = &[
         pointer: "/devices/readOnly",
         name: "profile-devices-read-only",
         unit: None,
-        help: None,
+        help: Some("profile-devices-read-only-help"),
     },
     Row {
         pointer: "/filters",
@@ -977,7 +983,7 @@ pub(super) const ROWS: &[Row] = &[
         pointer: "/imaging/saveQueueLength",
         name: "profile-imaging-save-queue-length",
         unit: Some("profile-unit-frames"),
-        help: None,
+        help: Some("profile-imaging-save-queue-length-help"),
     },
     Row {
         pointer: "/preview/debayer",
@@ -1100,12 +1106,6 @@ pub(super) const ROWS: &[Row] = &[
         help: None,
     },
     Row {
-        pointer: "/scheduler/defaultProject",
-        name: "profile-scheduler-default-project",
-        unit: None,
-        help: None,
-    },
-    Row {
         pointer: "/planetarium/preferred",
         name: "profile-planetarium-preferred",
         unit: None,
@@ -1139,12 +1139,27 @@ pub(super) const ROWS: &[Row] = &[
         pointer: "/app/pollingIntervalS",
         name: "profile-app-polling-interval-s",
         unit: Some("s"),
-        help: None,
+        help: Some("profile-after-restart"),
     },
 ];
 
 /// The options of the settings with a fixed list.
 pub(super) const CHOICES: &[Choice] = &[
+    Choice {
+        pointer: "/telescope/mountType",
+        value: "asReported",
+        name: "profile-telescope-mount-type-as-reported",
+    },
+    Choice {
+        pointer: "/telescope/mountType",
+        value: "altAzimuth",
+        name: "profile-telescope-mount-type-alt-azimuth",
+    },
+    Choice {
+        pointer: "/telescope/mountType",
+        value: "equatorial",
+        name: "profile-telescope-mount-type-equatorial",
+    },
     Choice {
         pointer: "/telescope/mountSiteSync",
         value: "ask",
@@ -1549,5 +1564,55 @@ pub(super) const CHOICES: &[Choice] = &[
         pointer: "/app/logLevel",
         value: "trace",
         name: "profile-app-log-level-trace",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "GoodMount",
+        name: "profile-scenario-good-mount",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "PoorPeriodicError",
+        name: "profile-scenario-poor-periodic-error",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "HighSeeing",
+        name: "profile-scenario-high-seeing",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "Backlash",
+        name: "profile-scenario-backlash",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "Clouds",
+        name: "profile-scenario-clouds",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "HotPixelHeavy",
+        name: "profile-scenario-hot-pixels",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "HarmonicDrive",
+        name: "profile-scenario-harmonic-drive",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "UMi20S",
+        name: "profile-scenario-umi20s",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "UMi20SHeavy",
+        name: "profile-scenario-umi20s-heavy",
+    },
+    Choice {
+        pointer: "/guiding/internal/simulatorScenario",
+        value: "UMi17R",
+        name: "profile-scenario-umi17r",
     },
 ];

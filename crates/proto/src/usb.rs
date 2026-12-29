@@ -4,6 +4,7 @@
 //! Attached USB hardware and matching driver suggestions.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use utoipa::ToSchema;
 
 /// Driver family used to reach attached hardware.
@@ -30,6 +31,12 @@ pub struct UsbDriverCandidateDto {
     pub installed: bool,
     /// How to install or configure the driver.
     pub install: String,
+    /// Stable id of the same advice, for a text in the reader's language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_reason: Option<String>,
+    /// Values for that text.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub install_args: BTreeMap<String, String>,
     /// ID of an INDI driver, as in `GET /indi/drivers`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub driver: Option<String>,

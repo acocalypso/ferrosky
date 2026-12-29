@@ -4,7 +4,7 @@
 //! Position, the direction pad, tracking and parking controls for the mount.
 
 use super::dpad::{self, DEFAULT_PRESET, Jog, PRESETS, Pad, Preset};
-use super::{device_card, finish_within};
+use super::{device_card, finish_within, mount_tilt};
 use crate::i18n::tr;
 use crate::shell::jobs_panel::job_label;
 use crate::theme::components::{
@@ -13,14 +13,17 @@ use crate::theme::components::{
 use crate::ui_preferences::Language;
 use eframe::egui;
 use ferrosky_client::Client;
+use ferrosky_proto::mount_tilt::{MountTiltRequest, MountTiltState, MountTiltUpdate};
 use ferrosky_proto::{
-    EpochDto, MountCapabilitiesDto, MountStateDto, MountStatusDto, MountTimeAndSiteRequest,
-    PulseDirectionDto, PulseRequest, SiteSyncRequest, SiteSyncSource, TrackingModeDto,
-    TrackingOffsetDto, TrackingRequest,
+    CaptureCamera, CaptureSolveRequest, EpochDto, LiveViewRequest, MountCapabilitiesDto,
+    MountStateDto, MountStatusDto, MountTimeAndSiteRequest, PulseDirectionDto, PulseRequest,
+    SiteSyncRequest, SiteSyncSource, TrackingModeDto, TrackingOffsetDto, TrackingRequest,
 };
 use std::time::Duration;
 
 const JOG_DURATION_S: f64 = 0.5;
+/// Exposure of the picture that tells a mount where it points.
+const SYNC_EXPOSURE_S: f64 = 5.0;
 /// Axis rate assumed when a mount reports none, degrees per second.
 const FALLBACK_MAX_DEG_S: f64 = 4.0;
 const MOVE_TIMEOUT: Duration = Duration::from_secs(600);
@@ -46,12 +49,23 @@ pub(crate) enum Request {
     TimeAndSite { time: bool, site: bool },
     /// Take the mount's site into the profile.
     SiteFromMount,
+    /// Take a picture, solve it and tell the mount where it points.
+    SolveAndSync,
+    /// Measure how the base leans, clockwise between two azimuths.
+    MeasureTilt {
+        from_deg: f64,
+        to_deg: f64,
+        exposure_s: f64,
+    },
+    /// Correct the measured tilt or not.
+    TiltCompensation(bool),
     /// Stop slews and axis motion.
     Stop,
 }
 
 impl Request {
     /// Dispatch the command and wait for any park or home job to finish.
+    #[allow(clippy::too_many_lines, reason = "one arm per request kind")]
     pub(crate) async fn execute(self, client: &Client) -> Result<(), String> {
         let job = match self {
             Self::Park => client.mount_park().await,
@@ -73,6 +87,36 @@ impl Request {
             Self::TrackingOffset(offset) => {
                 return client
                     .mount_tracking_offset(&offset)
+                    .await
+                    .map(|_| ())
+                    .map_err(|error| crate::i18n::client_error_text(&error));
+            }
+            Self::MeasureTilt {
+                from_deg,
+                to_deg,
+                exposure_s,
+            } => {
+                client
+                    .observatory_mount_tilt(
+                        &MountTiltRequest {
+                            capture: LiveViewRequest {
+                                camera: CaptureCamera::Camera,
+                                exposure_s,
+                                binning: None,
+                                subframe: None,
+                            },
+                            points: None,
+                            azimuth_from_deg: Some(from_deg),
+                            azimuth_to_deg: Some(to_deg),
+                            compensate: None,
+                        },
+                        None,
+                    )
+                    .await
+            }
+            Self::TiltCompensation(compensate) => {
+                return client
+                    .set_mount_tilt(&MountTiltUpdate { compensate })
                     .await
                     .map(|_| ())
                     .map_err(|error| crate::i18n::client_error_text(&error));
@@ -100,6 +144,21 @@ impl Request {
                     .await
                     .map(|_| ())
                     .map_err(|error| crate::i18n::client_error_text(&error));
+            }
+            Self::SolveAndSync => {
+                client
+                    .observatory_solve_and_sync(
+                        &CaptureSolveRequest {
+                            capture: LiveViewRequest {
+                                camera: CaptureCamera::Camera,
+                                exposure_s: SYNC_EXPOSURE_S,
+                                binning: None,
+                                subframe: None,
+                            },
+                        },
+                        None,
+                    )
+                    .await
             }
             Self::Stop => {
                 return client
@@ -143,6 +202,8 @@ pub(crate) struct Context {
     pub(crate) block: Option<Block>,
     /// The daemon refused a move a moment ago.
     pub(crate) refused: bool,
+    /// The tilt of an alt-azimuth mount; `None` for every other one.
+    pub(crate) tilt: Option<MountTiltState>,
 }
 
 /// What the mount page did this frame.
@@ -165,6 +226,7 @@ pub(crate) struct Panel {
     pad: Pad,
     rate: usize,
     refusal: Option<String>,
+    tilt: mount_tilt::Panel,
 }
 
 impl Default for Panel {
@@ -176,6 +238,7 @@ impl Default for Panel {
             pad: Pad::default(),
             rate: DEFAULT_PRESET,
             refusal: None,
+            tilt: mount_tilt::Panel::default(),
         }
     }
 }
@@ -281,6 +344,17 @@ impl Panel {
         if caps.can_set_tracking_offset {
             let comet = self.comet(ui, status, language, can_move);
             output.request = output.request.or(comet);
+        }
+        if let Some(tilt) = &context.tilt {
+            let azimuth = status.pointing_known.then_some(status.az_deg).flatten();
+            let asked = self.tilt.show(
+                ui,
+                tilt,
+                azimuth,
+                language,
+                can_move && context.block.is_none(),
+            );
+            output.request = output.request.or(asked);
         }
         output
     }
@@ -616,12 +690,15 @@ fn notice(
             _ => None,
         };
     }
+    if !status.pointing_known && can_sync {
+        let text = language.t("devices-mount-unknown-position");
+        let sync = language.t("devices-mount-solve-and-sync");
+        return show(ui, text, sync, None)
+            .0
+            .then_some(Request::SolveAndSync);
+    }
     if !status.pointing_known {
-        let text = language.t(if can_sync {
-            "devices-mount-unknown-position"
-        } else {
-            "devices-mount-unknown-no-sync"
-        });
+        let text = language.t("devices-mount-unknown-no-sync");
         Banner::new(Severity::Warning, text).show(ui);
     }
     None

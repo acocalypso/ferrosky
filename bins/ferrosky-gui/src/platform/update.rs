@@ -76,11 +76,11 @@ impl Action {
                     .map(Box::new)
                     .map_err(Into::into),
             ),
-            Self::Cancel(id) => {
-                // The next reading shows whether it stopped.
-                let _ = client.cancel_job(id).await;
-                Update::Loaded(load(&client).await)
-            }
+            // A refusal is shown; otherwise the next reading shows whether it stopped.
+            Self::Cancel(id) => match client.cancel_job(id).await {
+                Ok(_) => Update::Loaded(load(&client).await),
+                Err(error) => Update::Changed(Err(error.into())),
+            },
             Self::Look | Self::InstallHere(_) => return None,
         })
     }
@@ -998,7 +998,7 @@ pub(crate) fn examples() -> Vec<(&'static str, Panel)> {
     let mut failed = loaded(with(state(true), UpdateMethod::DesktopApp), None);
     failed.here.supported = true;
     failed.here_failed(&UpdateError::Changed(String::new()));
-    vec![
+    let mut all = vec![
         ("update-current", loaded(state(false), None)),
         ("update-available", loaded(state(true), None)),
         ("update-asking", asking),
@@ -1033,7 +1033,12 @@ pub(crate) fn examples() -> Vec<(&'static str, Panel)> {
         ("update-here-closing", closing),
         ("update-here-failed", failed),
         ("update-unsupported", old),
-    ]
+    ];
+    for (_, panel) in &mut all {
+        // The running program does not read its own state over the example.
+        panel.next_load = Some(Instant::now() + Duration::from_secs(3600));
+    }
+    all
 }
 
 #[cfg(test)]
@@ -1202,6 +1207,17 @@ mod tests {
         let h = harness(panel, LOCAL);
         assert!(h.query_by_label_contains("restarts").is_some());
         assert!(h.query_by_label("Install 99.1.0").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_cancel_that_fails_is_reported() {
+        // Nothing listens there.
+        let client = crate::network::connect("http://127.0.0.1:9", "").unwrap();
+        let answer = Action::Cancel(Uuid::from_u128(7)).execute(client).await;
+        assert!(matches!(
+            answer,
+            Some(Update::Changed(Err(Failure::Text(_))))
+        ));
     }
 
     #[test]

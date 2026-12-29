@@ -37,6 +37,7 @@ pub struct GnssSettings {
     /// gpsd host.
     pub gpsd_host: String,
     /// gpsd TCP port.
+    #[schema(maximum = 65535)]
     pub gpsd_port: u16,
 }
 

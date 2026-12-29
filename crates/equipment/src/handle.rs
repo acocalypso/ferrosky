@@ -17,6 +17,7 @@ use ferrosky_core::frame::RawFrame;
 use ferrosky_core::kind::DeviceKind;
 use tokio::sync::{mpsc, oneshot, watch};
 
+use crate::actor::PointingModel;
 use crate::actor::camera::{CameraCmd, Ramp};
 use crate::actor::core::{CommonCmd, Reply, gone};
 use crate::actor::dome::{DomeCmd, DomeMotion};
@@ -518,6 +519,40 @@ impl MountHandle {
     ) -> DeviceResult<()> {
         self.0
             .request(|reply| MountCmd::SetTrackingOffset {
+                ra_arcsec_per_s,
+                dec_arcsec_per_s,
+                reply,
+            })
+            .await
+    }
+
+    /// Give the mount a measured pointing model, or take it away. An `active` one corrects every
+    /// goto and the reported J2000 position, and a sync then changes the model and not the mount.
+    /// The model ends with the connection.
+    pub async fn set_pointing_model(
+        &self,
+        model: Option<std::sync::Arc<dyn PointingModel>>,
+        active: bool,
+    ) -> DeviceResult<()> {
+        self.0
+            .request(|reply| MountCmd::SetPointingModel {
+                model,
+                active,
+                reply,
+            })
+            .await
+    }
+
+    /// Track at a rate that makes up for a predicted drift, in arcseconds per second, on top of
+    /// [`Self::set_tracking_offset`]. Needs sidereal tracking and never starts it; a slew to
+    /// another target and a change of the tracking mode end it. The status does not show it.
+    pub async fn set_drift_rate(
+        &self,
+        ra_arcsec_per_s: f64,
+        dec_arcsec_per_s: f64,
+    ) -> DeviceResult<()> {
+        self.0
+            .request(|reply| MountCmd::SetDriftRate {
                 ra_arcsec_per_s,
                 dec_arcsec_per_s,
                 reply,

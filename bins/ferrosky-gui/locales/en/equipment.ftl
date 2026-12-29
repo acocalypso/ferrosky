@@ -121,3 +121,5 @@ equipment-indi-running-hint = INDI is running. Now choose the devices.
 equipment-search-again = Search again
 equipment-usb-notice = { $device }: no driver installed. See the attached devices and drivers.
 equipment-indi-copy = Copy
+equipment-connecting-help = The device is connecting.
+equipment-disconnect-one-question = Disconnect { $device }?

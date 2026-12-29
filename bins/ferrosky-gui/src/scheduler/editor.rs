@@ -6,6 +6,9 @@
 use super::{Button, Language, egui};
 use ferrosky_scheduler::model::{ExposureGoal, ExposureOrder, Project, SchedTarget, Twilight};
 
+/// Longest name of a project or target the daemon takes.
+const NAME_LIMIT: usize = 200;
+
 pub(super) struct Draft {
     pub pickers: std::collections::HashMap<ferrosky_proto::Uuid, crate::targets::Picker>,
     pub project: Project,
@@ -52,7 +55,13 @@ impl Draft {
                 if issue.pointer.ends_with("/name") {
                     ui.label(l.t("scheduler-name-required"));
                 } else {
-                    ui.label(format!("{}  {}", issue.pointer, issue.message));
+                    let field = issue.pointer.rsplit('/').next().unwrap_or_default();
+                    let item = ferrosky_proto::ValidationErrorItem::new(
+                        &issue.pointer,
+                        issue.message.clone(),
+                    );
+                    let why = crate::i18n::refused_value_text(&item, l);
+                    ui.label(format!("{field}: {why}"));
                 }
             }
         });
@@ -74,12 +83,15 @@ impl Draft {
         let mut action = Action::None;
         let p = &mut self.project;
         let label = ui.label(l.t("scheduler-name"));
-        ui.add(crate::theme::components::input(
-            ui,
-            &mut p.name,
-            crate::theme::components::FieldWidth::Default,
-            "",
-        ))
+        ui.add(
+            crate::theme::components::input(
+                ui,
+                &mut p.name,
+                crate::theme::components::FieldWidth::Default,
+                "",
+            )
+            .char_limit(NAME_LIMIT),
+        )
         .labelled_by(label.id);
         ui.horizontal_wrapped(|ui| {
             ui.label(l.t("scheduler-minimum"));
@@ -154,6 +166,9 @@ impl Draft {
         {
             p.targets.append(&mut draft.project.targets);
         }
+        if p.targets.len() >= 64 {
+            ui.weak(l.t("scheduler-target-limit"));
+        }
 
         action
     }
@@ -183,12 +198,15 @@ fn catalogue(
 
 fn target(ui: &mut egui::Ui, l: Language, t: &mut SchedTarget, data: Option<&super::Snapshot>) {
     let label = ui.label(l.t("scheduler-target"));
-    ui.add(crate::theme::components::input(
-        ui,
-        &mut t.name,
-        crate::theme::components::FieldWidth::Default,
-        "",
-    ))
+    ui.add(
+        crate::theme::components::input(
+            ui,
+            &mut t.name,
+            crate::theme::components::FieldWidth::Default,
+            "",
+        )
+        .char_limit(NAME_LIMIT),
+    )
     .labelled_by(label.id);
     ui.horizontal_wrapped(|ui| {
         ui.label(l.t("scheduler-ra"));
@@ -232,6 +250,9 @@ fn target(ui: &mut egui::Ui, l: Language, t: &mut SchedTarget, data: Option<&sup
         && let Ok(g) = serde_json::from_value(serde_json::json!({"wanted":10,"exposureS":60.0}))
     {
         t.goals.push(g);
+    }
+    if t.goals.len() >= 16 {
+        ui.weak(l.t("scheduler-goal-limit"));
     }
 }
 
@@ -349,12 +370,12 @@ fn limits(ui: &mut egui::Ui, l: Language, p: &mut Project) {
             ui.add(
                 crate::theme::components::number_drag(start)
                     .speed(0.1)
-                    .range(-12.0..=12.0),
+                    .range(-12.0..=(*end - 0.1).max(-12.0)),
             );
             ui.add(
                 crate::theme::components::number_drag(end)
                     .speed(0.1)
-                    .range(-12.0..=12.0),
+                    .range((*start + 0.1).min(12.0)..=12.0),
             );
         }
     });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! Simulated German equatorial mount.
+//! Simulated mount: German equatorial, or alt-azimuth when the configuration says so.
 //!
 //! The model keeps `JNow` coordinates; sidereal time, altitude/azimuth and pier side come from
 //! `ferrosky-astrometry`. Without tracking the right ascension drifts at the sidereal rate.
@@ -30,6 +30,7 @@ const GUIDE_RATE: f64 = 0.5;
 
 const POLAR_AZIMUTH: &str = "polarAzimuthErrorArcmin";
 const POLAR_ALTITUDE: &str = "polarAltitudeErrorArcmin";
+const EAST_LEAN: &str = "eastLeanArcmin";
 
 fn rate_arcsec_s(mode: TrackingMode) -> f64 {
     match mode {
@@ -78,18 +79,22 @@ pub struct MountModel {
     /// Reported minus nominal optical coordinates (RA, Dec), before applying the polar error.
     pointing_error: [f64; 2],
     polar_error: PolarAxisError,
+    alt_azimuth: bool,
+    takes_offset: bool,
+    takes_pulses: bool,
 }
 
-/// The two mechanical offsets relative to the perfectly aligned mount base.
+/// The mechanical offsets relative to the perfectly aligned mount base, in arc minutes.
 #[derive(Clone, Copy)]
 struct PolarAxisError {
-    azimuth_arcmin: f64,
-    altitude_arcmin: f64,
+    azimuth: f64,
+    altitude: f64,
+    east: f64,
 }
 
 impl PolarAxisError {
     fn is_zero(self) -> bool {
-        self.azimuth_arcmin == 0.0 && self.altitude_arcmin == 0.0
+        self.azimuth == 0.0 && self.altitude == 0.0 && self.east == 0.0
     }
 
     fn rotate(self, field: Horizontal) -> Horizontal {
@@ -97,32 +102,29 @@ impl PolarAxisError {
         // Then the azimuth knob turns about the vertical, carrying that tilt with it.
         let (sa, ca) = field.alt.rad().sin_cos();
         let (sz, cz) = field.az.rad().sin_cos();
-        let (sh, ch) = (-Angle::from_arcmin(self.altitude_arcmin)).rad().sin_cos();
-        let (sv, cv) = (-Angle::from_arcmin(self.azimuth_arcmin)).rad().sin_cos();
+        let (sh, ch) = (-Angle::from_arcmin(self.altitude)).rad().sin_cos();
+        let (sv, cv) = (-Angle::from_arcmin(self.azimuth)).rad().sin_cos();
         let x = ca * cz;
         let y = -ca * sz;
         let tilted_x = x * ch + sa * sh;
         let tilted_z = sa * ch - x * sh;
         let rotated_x = tilted_x * cv - y * sv;
         let rotated_y = tilted_x * sv + y * cv;
+        // Last the whole base leans towards east.
+        let (se, ce) = Angle::from_arcmin(self.east).rad().sin_cos();
+        let leaned_y = rotated_y * ce - tilted_z * se;
+        let leaned_z = rotated_y * se + tilted_z * ce;
         Horizontal {
-            alt: Angle::from_rad(tilted_z.atan2(rotated_x.hypot(rotated_y))),
-            az: Angle::from_rad((-rotated_y).atan2(rotated_x)).wrap_0_360(),
+            alt: Angle::from_rad(leaned_z.atan2(rotated_x.hypot(leaned_y))),
+            az: Angle::from_rad((-leaned_y).atan2(rotated_x)).wrap_0_360(),
         }
     }
 
     fn properties(self) -> Vec<DeviceProperty> {
         [
-            (
-                POLAR_AZIMUTH,
-                "Polar axis azimuth error",
-                self.azimuth_arcmin,
-            ),
-            (
-                POLAR_ALTITUDE,
-                "Polar axis altitude error",
-                self.altitude_arcmin,
-            ),
+            (POLAR_AZIMUTH, "Polar axis azimuth error", self.azimuth),
+            (POLAR_ALTITUDE, "Polar axis altitude error", self.altitude),
+            (EAST_LEAN, "Lean of the base to the east", self.east),
         ]
         .into_iter()
         .map(|(name, label, value)| DeviceProperty {
@@ -143,8 +145,9 @@ impl PolarAxisError {
     fn patched(mut self, values: &Map<String, Value>) -> DeviceResult<Self> {
         for (name, value) in values {
             let slot = match name.as_str() {
-                POLAR_AZIMUTH => &mut self.azimuth_arcmin,
-                POLAR_ALTITUDE => &mut self.altitude_arcmin,
+                POLAR_AZIMUTH => &mut self.azimuth,
+                POLAR_ALTITUDE => &mut self.altitude,
+                EAST_LEAN => &mut self.east,
                 other => return Err(DeviceError::invalid(format!("unknown property {other}"))),
             };
             let range = -MAX_POLAR_ERROR_ARCMIN..=MAX_POLAR_ERROR_ARCMIN;
@@ -202,9 +205,13 @@ impl MountModel {
                 cfg.mount.pointing_error_dec_arcsec / 3600.0,
             ],
             polar_error: PolarAxisError {
-                azimuth_arcmin: cfg.mount.polar_azimuth_error_arcmin,
-                altitude_arcmin: cfg.mount.polar_altitude_error_arcmin,
+                azimuth: cfg.mount.polar_azimuth_error_arcmin,
+                altitude: cfg.mount.polar_altitude_error_arcmin,
+                east: cfg.mount.east_lean_arcmin,
             },
+            alt_azimuth: cfg.mount.alt_azimuth,
+            takes_offset: cfg.mount.tracking_offset,
+            takes_pulses: cfg.mount.pulse_guiding,
         }
     }
 
@@ -268,6 +275,9 @@ impl MountModel {
     }
 
     fn pier(&self, t: jiff::Timestamp) -> PierSide {
+        if self.alt_azimuth {
+            return PierSide::Unknown;
+        }
         self.pier_override
             .unwrap_or_else(|| astro::expected_pier_side(Angle::from_deg(self.ra), self.lst(t)))
     }
@@ -279,17 +289,14 @@ impl MountModel {
             (error + by).clamp(-MAX_POLAR_ERROR_ARCMIN, MAX_POLAR_ERROR_ARCMIN)
         };
         let error = &mut self.polar_error;
-        error.azimuth_arcmin = turned(error.azimuth_arcmin, azimuth_arcmin);
-        error.altitude_arcmin = turned(error.altitude_arcmin, altitude_arcmin);
+        error.azimuth = turned(error.azimuth, azimuth_arcmin);
+        error.altitude = turned(error.altitude, altitude_arcmin);
     }
 
     /// Polar error left, in arcminutes: azimuth, altitude.
     #[must_use]
     pub fn polar_error_arcmin(&self) -> [f64; 2] {
-        [
-            self.polar_error.azimuth_arcmin,
-            self.polar_error.altitude_arcmin,
-        ]
+        [self.polar_error.azimuth, self.polar_error.altitude]
     }
 
     /// Current true optical pointing in J2000, with both pointing-model and polar-axis error.
@@ -318,12 +325,33 @@ impl MountModel {
 
     /// Direction of the mount's north in the picture, east of the north of J2000.
     fn north_angle(&self, at: Timestamp) -> Angle {
+        if self.alt_azimuth {
+            return self.up_angle(at);
+        }
         let nominal = self.nominal_optical_jnow();
         // The equator side is there for every declination.
         let side = if nominal.dec.deg() > 0.0 { 180.0 } else { 0.0 };
         let towards = astro::sphere::along(nominal, Angle::from_deg(side), Angle::from_deg(0.1));
         let [center, towards] = [nominal, towards].map(|point| self.on_the_sky(point, at));
         astro::sphere::bearing(center, towards) - Angle::from_deg(side)
+    }
+
+    /// Direction of the mount's zenith in the picture, east of the north of J2000: the camera of
+    /// an alt-azimuth mount is fixed to the altitude axis, so the picture turns.
+    fn up_angle(&self, at: Timestamp) -> Angle {
+        let nominal = self.nominal_optical_jnow();
+        let sky = astro::Astrometry::new(at, 0.0);
+        let mut below = sky.to_horizontal(nominal, &self.site);
+        below.alt = below.alt - Angle::from_deg(0.1);
+        let lst = sky.local_sidereal_time(self.site.longitude);
+        let (ra, dec) = self.hor_to_jnow_at_lst(below, lst);
+        let below = Equatorial {
+            ra: Angle::from_deg(ra),
+            dec: Angle::from_deg(dec),
+            epoch: Epoch::JNow,
+        };
+        let [center, below] = [nominal, below].map(|point| self.on_the_sky(point, at));
+        astro::sphere::bearing(center, below) - Angle::from_deg(180.0)
     }
 
     /// Where a direction of the perfectly aligned mount is on the sky.
@@ -497,6 +525,9 @@ impl MountModel {
     pub fn set_tracking_offset(&mut self, ra: f64, dec: f64) -> DeviceResult<()> {
         self.advance(Instant::now());
         self.require_free()?;
+        if !self.takes_offset {
+            return Err(DeviceError::not_supported("a tracking rate offset"));
+        }
         self.offset = [ra, dec];
         Ok(())
     }
@@ -527,6 +558,9 @@ impl MountModel {
     pub fn pulse(&mut self, dir: GuideDirection, duration: Duration) -> DeviceResult<()> {
         self.advance(Instant::now());
         self.require_free()?;
+        if !self.takes_pulses {
+            return Err(DeviceError::not_supported("pulse guiding"));
+        }
         let arcsec = GUIDE_RATE * SIDEREAL_ARCSEC_S * duration.as_secs_f64();
         let deg = arcsec / 3600.0;
         match dir {
@@ -575,10 +609,10 @@ impl MountModel {
             can_unpark: true,
             can_set_park: true,
             can_find_home: true,
-            can_pulse_guide: true,
-            can_set_pier_side: true,
+            can_pulse_guide: self.takes_pulses,
+            can_set_pier_side: !self.alt_azimuth,
             can_set_tracking: true,
-            can_set_tracking_offset: true,
+            can_set_tracking_offset: self.takes_offset,
             can_move_primary_axis: true,
             can_move_secondary_axis: true,
             axis_rates: vec![
@@ -595,7 +629,11 @@ impl MountModel {
                 TrackingMode::King,
                 TrackingMode::Stopped,
             ],
-            alignment_mode: AlignmentMode::GermanPolar,
+            alignment_mode: if self.alt_azimuth {
+                AlignmentMode::AltAz
+            } else {
+                AlignmentMode::GermanPolar
+            },
             equatorial_system: EquatorialSystem::JNow,
         }
     }
@@ -915,6 +953,30 @@ mod tests {
             })
             .unwrap();
         assert!(separation_arcsec(before, model.optical_j2000(at)) < 0.01);
+    }
+
+    #[test]
+    fn an_alt_azimuth_mount_turns_the_picture_and_leans_to_the_east() {
+        let at = "2026-11-26T20:00:00Z".parse::<Timestamp>().unwrap();
+        let mut config = SimConfig::default();
+        config.mount.alt_azimuth = true;
+        let model = MountModel::new(&config);
+        let turn = |minutes: i64| {
+            let later = at + jiff::SignedDuration::from_mins(minutes);
+            model.north_angle(later).wrap_pm180().deg()
+        };
+        assert!((turn(60) - turn(0)).abs() > 1.0, "{} {}", turn(0), turn(60));
+        assert_eq!(model.pier(at), PierSide::Unknown);
+
+        config.mount.east_lean_arcmin = 60.0;
+        let model = MountModel::new(&config);
+        let up = Horizontal {
+            alt: Angle::from_deg(90.0),
+            az: Angle::from_deg(0.0),
+        };
+        let leaned = model.polar_error.rotate(up);
+        assert!((leaned.alt.deg() - 89.0).abs() < 1e-9, "{leaned:?}");
+        assert!((leaned.az.deg() - 90.0).abs() < 1e-6, "{leaned:?}");
     }
 
     #[test]

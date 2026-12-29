@@ -121,3 +121,5 @@ equipment-indi-running-hint = INDI läuft. Wähle jetzt die Geräte.
 equipment-search-again = Erneut suchen
 equipment-usb-notice = { $device }: kein Treiber installiert. Siehe angeschlossene Geräte und Treiber.
 equipment-indi-copy = Kopieren
+equipment-connecting-help = Das Gerät wird verbunden.
+equipment-disconnect-one-question = { $device } trennen?

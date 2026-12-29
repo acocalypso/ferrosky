@@ -19,6 +19,7 @@ use ferrosky_sequencer::{
 use serde_json::Value;
 
 use super::history::Step;
+use crate::i18n::tr;
 use crate::network::Target;
 
 /// The active document paired with the revision checked on load.
@@ -492,21 +493,18 @@ async fn classify(client: &Client, error: &ClientError) -> EditFailure {
     }
 }
 
-/// The detail of a problem, followed by its validation messages.
+/// Why the daemon refused: every value it names, else the problem itself.
 fn problem_message(problem: &ferrosky_proto::Problem) -> String {
-    let mut parts: Vec<String> = problem
-        .extensions
-        .get("errors")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|item| item.get("message").and_then(Value::as_str))
-        .map(str::to_owned)
-        .collect();
-    if parts.is_empty() {
-        parts.push(crate::i18n::problem_text(problem));
+    let refused = crate::i18n::refused_values(problem);
+    if refused.is_empty() {
+        return crate::i18n::problem_text(problem);
     }
-    parts.join("\n")
+    let language = crate::i18n::error_language();
+    refused
+        .iter()
+        .map(|item| crate::i18n::refused_value_text(item, language))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Keep the current start and end areas and all stable IDs. The daemon
@@ -558,13 +556,19 @@ async fn build_and_load(
 }
 
 async fn import(client: &Client, path: String) -> Result<Box<ImportResult>, String> {
+    let language = crate::i18n::error_language();
     let path = path.trim().trim_matches('"').to_owned();
     if path.is_empty() {
-        return Err("Enter the path of a N.I.N.A. sequence file (.json).".to_owned());
+        return Err(language.t("sequence-import-no-path").to_owned());
     }
-    let bytes = tokio::fs::read(&path)
-        .await
-        .map_err(|error| format!("Cannot read {path}: {error}"))?;
+    let bytes = tokio::fs::read(&path).await.map_err(|error| {
+        tr!(
+            language,
+            "sequence-import-unreadable",
+            path = path.as_str(),
+            error = error.to_string()
+        )
+    })?;
     // The simple sequencer and target sets write XML.
     if bytes
         .iter()
@@ -573,8 +577,13 @@ async fn import(client: &Client, path: String) -> Result<Box<ImportResult>, Stri
     {
         return import_xml(client, &path, bytes).await;
     }
-    let source: Value =
-        serde_json::from_slice(&bytes).map_err(|error| format!("The file is not JSON: {error}"))?;
+    let source: Value = serde_json::from_slice(&bytes).map_err(|error| {
+        tr!(
+            language,
+            "sequence-import-not-json",
+            error = error.to_string()
+        )
+    })?;
     client
         .sequence_import_nina(&source)
         .await
@@ -716,10 +725,9 @@ async fn start(client: &Client, revision: &str) -> Result<Uuid, String> {
         .await
         .map_err(|error| crate::i18n::client_error_text(&error))?;
     if state.structure_revision != revision {
-        return Err(
-            "The active sequence changed. Review the refreshed definition before starting."
-                .to_owned(),
-        );
+        return Err(crate::i18n::error_language()
+            .t("sequence-changed-before-start")
+            .to_owned());
     }
     client
         .sequencer_start(false, None)

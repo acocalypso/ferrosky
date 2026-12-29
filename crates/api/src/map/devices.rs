@@ -104,6 +104,8 @@ pub(super) fn disconnected<C, S>(slot: DeviceKind) -> DeviceStateDto<C, S> {
         connected: false,
         faulted: false,
         last_error: None,
+        last_error_reason: None,
+        last_error_reason_args: BTreeMap::new(),
         device: None,
         capabilities: None,
         status: None,
@@ -116,11 +118,18 @@ pub(super) fn from_state<C, S, WireCaps, WireStatus>(
     map_status: impl FnOnce(&S, Option<&C>) -> WireStatus,
 ) -> DeviceStateDto<WireCaps, WireStatus> {
     let caps = value.capabilities.as_ref().filter(|_| value.connected);
+    let (last_error_reason, last_error_reason_args) = value
+        .last_error_reason
+        .map_or_else(Default::default, |reason| {
+            (Some(reason.id.into_owned()), reason.args)
+        });
     DeviceStateDto {
         kind: kind(value.device.kind),
         connected: value.connected,
         faulted: value.faulted,
         last_error: value.last_error,
+        last_error_reason,
+        last_error_reason_args,
         device: value.connected.then(|| descriptor(&value.device)),
         capabilities: caps.map(map_caps),
         status: value
@@ -448,6 +457,8 @@ fn erase<C: Serialize, S: Serialize>(state: DeviceStateDto<C, S>) -> GenericDevi
         connected: state.connected,
         faulted: state.faulted,
         last_error: state.last_error,
+        last_error_reason: state.last_error_reason,
+        last_error_reason_args: state.last_error_reason_args,
         device: state.device,
         capabilities: state.capabilities.and_then(json),
         status: state.status.and_then(json),

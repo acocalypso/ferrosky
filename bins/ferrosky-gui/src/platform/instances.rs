@@ -261,6 +261,27 @@ fn tidy(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
+/// Why the daemon would refuse this name (`[a-z0-9-]{1,32}`), as the message id to show;
+/// `missing` is the one for an empty name.
+fn name_problem(name: &str, missing: &'static str) -> Option<&'static str> {
+    let name = tidy(name);
+    let allowed = |c: u8| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-';
+    if name.is_empty() {
+        Some(missing)
+    } else if name.len() > NAME_MAX || !name.bytes().all(allowed) {
+        Some("instances-name-rule")
+    } else {
+        None
+    }
+}
+
+/// The line under a blocked button.
+fn reason(ui: &mut egui::Ui, language: Language, problem: Option<&'static str>) {
+    if let Some(problem) = problem {
+        status_text(ui, Severity::Info, language.t(problem));
+    }
+}
+
 /// A question before an action.
 #[derive(Clone, Debug)]
 enum Question {
@@ -481,13 +502,15 @@ impl Panel {
                     .text_options(ui, &mut self.name, NAME_MAX, false)
                     .lost_focus()
                     && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let problem = name_problem(&self.name, "instances-name-missing");
                 let name = tidy(&self.name);
-                let ready = self.working.is_none() && !name.is_empty();
+                let ready = self.working.is_none() && problem.is_none();
                 let creating = matches!(self.working, Some(Action::Create(_)));
                 let button = Button::primary(language.t("instances-create")).loading(creating);
                 if ui.add_enabled(ready, button).clicked() || (entered && ready) {
                     self.run(Action::Create(name), actions);
                 }
+                reason(ui, language, problem);
             });
     }
 
@@ -733,9 +756,15 @@ impl Panel {
             "instances-group-form"
         }))
         .loading(forming);
-        let ready = self.working.is_none() && !draft.name.trim().is_empty();
+        let problem = name_problem(&draft.name, "instances-group-name-missing");
+        let ready = self.working.is_none() && problem.is_none();
         let clicked = ui.add_enabled(ready, button).clicked();
+        reason(ui, language, problem);
         let request = draft.request();
+        // With one instance the line above already says it.
+        if names.len() > 1 && request.followers.is_empty() && request.remote.is_empty() {
+            status_text(ui, Severity::Info, language.t("instances-group-alone"));
+        }
         if draft != known {
             self.draft = Some(draft);
         }
@@ -762,14 +791,16 @@ impl Panel {
                     NAME_MAX,
                     false,
                 );
+                let problem = name_problem(&self.guest, "instances-name-missing");
                 let name = tidy(&self.guest);
                 let working = matches!(self.working, Some(Action::Invite(_)));
                 let button =
                     Button::secondary(language.t("instances-group-invite")).loading(working);
-                let ready = self.working.is_none() && !name.is_empty();
+                let ready = self.working.is_none() && problem.is_none();
                 if ui.add_enabled(ready, button).clicked() {
                     self.run(Action::Invite(name), actions);
                 }
+                reason(ui, language, problem);
                 let Some(invitation) = &self.invitation else {
                     return;
                 };
@@ -807,12 +838,18 @@ impl Panel {
                     .width(FieldWidth::Wide)
                     .text(ui, &mut self.code);
                 let working = matches!(self.working, Some(Action::Join { .. }));
-                let ready = self.working.is_none() && !self.code.trim().is_empty();
+                let missing = self.code.trim().is_empty();
+                let ready = self.working.is_none() && !missing;
                 let button = Button::secondary(language.t("instances-group-join")).loading(working);
                 if ui.add_enabled(ready, button).clicked() {
                     let code = self.code.trim().to_owned();
                     self.run(Action::Join { code, force: false }, actions);
                 }
+                reason(
+                    ui,
+                    language,
+                    missing.then_some("instances-group-code-missing"),
+                );
             });
     }
 

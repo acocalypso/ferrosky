@@ -4,6 +4,7 @@
 //! Local candidates for astronomy USB devices. Common bridge-chip vendor IDs also
 //! require a product match or an identifying descriptor.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use ferrosky_dev_serial::FlatModel;
@@ -354,33 +355,45 @@ impl Drivers {
     fn candidates(&self, config: &SdkConfig, roots: &[PathBuf]) -> Vec<UsbDriverCandidateDto> {
         let mut items = Vec::with_capacity(3);
         if let Some(sdk) = self.native {
-            items.push(candidate(
-                format!("{} SDK", self.brand),
-                UsbDriverBackend::Native,
-                sdk.installed(config, roots),
-                sdk.install(self.vendor),
+            items.push(advised(
+                candidate(
+                    format!("{} SDK", self.brand),
+                    UsbDriverBackend::Native,
+                    sdk.installed(config, roots),
+                    sdk.install(self.vendor),
+                ),
+                sdk.advice(),
+                [("vendor", self.vendor)],
             ));
         }
         if cfg!(unix) && self.indi == DSLR.indi {
-            items.push(candidate(
-                format!("{} (libgphoto2)", self.brand),
-                UsbDriverBackend::Native,
-                ferrosky_dev_gphoto::library_installed(),
-                "Built-in driver: install the package libgphoto2 (Debian and Ubuntu: libgphoto2-6, macOS: \
-                 brew install libgphoto2) and search again."
-                    .to_owned(),
+            items.push(advised(
+                candidate(
+                    format!("{} (libgphoto2)", self.brand),
+                    UsbDriverBackend::Native,
+                    ferrosky_dev_gphoto::library_installed(),
+                    "Built-in driver: install the package libgphoto2 (Debian and Ubuntu: \
+                     libgphoto2-6, macOS: brew install libgphoto2) and search again."
+                        .to_owned(),
+                ),
+                "driver-install-gphoto",
+                [],
             ));
         }
         items.push(UsbDriverCandidateDto {
             driver: Some(self.indi.to_owned()),
-            ..candidate(
-                format!("{} INDI", self.brand),
-                UsbDriverBackend::Indi,
-                crate::indi::catalogue::installed(self.indi),
-                format!(
-                    "Install the {} package on the INDI host (driver {}).",
-                    self.package, self.indi
+            ..advised(
+                candidate(
+                    format!("{} INDI", self.brand),
+                    UsbDriverBackend::Indi,
+                    crate::indi::catalogue::installed(self.indi),
+                    format!(
+                        "Install the {} package on the INDI host (driver {}).",
+                        self.package, self.indi
+                    ),
                 ),
+                "driver-install-indi",
+                [("package", self.package), ("driver", self.indi)],
             )
         });
         items
@@ -395,14 +408,18 @@ impl Drivers {
                     .split(|ch: char| !ch.is_ascii_alphanumeric())
                     .any(|word| self.ascom.iter().any(|prefix| word.starts_with(prefix)))
         });
-        candidate(
-            driver.map_or_else(
-                || format!("{} ASCOM", self.brand),
-                |driver| driver.name.clone(),
+        advised(
+            candidate(
+                driver.map_or_else(
+                    || format!("{} ASCOM", self.brand),
+                    |driver| driver.name.clone(),
+                ),
+                UsbDriverBackend::Ascom,
+                driver.is_some(),
+                format!("Install the Windows ASCOM driver from {}.", self.vendor),
             ),
-            UsbDriverBackend::Ascom,
-            driver.is_some(),
-            format!("Install the Windows ASCOM driver from {}.", self.vendor),
+            "driver-install-ascom",
+            [("vendor", self.vendor)],
         )
     }
 }
@@ -418,11 +435,38 @@ fn candidate(
         backend,
         installed,
         install,
+        install_reason: None,
+        install_args: BTreeMap::new(),
         driver: None,
     }
 }
 
+/// `candidate` with its advice as a stable id and values, for a text in the reader's language.
+fn advised<const N: usize>(
+    candidate: UsbDriverCandidateDto,
+    reason: &str,
+    values: [(&str, &str); N],
+) -> UsbDriverCandidateDto {
+    UsbDriverCandidateDto {
+        install_reason: Some(reason.to_owned()),
+        install_args: values
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect(),
+        ..candidate
+    }
+}
+
 impl Native {
+    /// The id of [`Self::install`].
+    fn advice(self) -> &'static str {
+        match self {
+            Self::Atik | Self::Moravian => "driver-install-vendor",
+            Self::Canon => "driver-install-canon",
+            _ => "driver-install-library",
+        }
+    }
+
     fn install(self, vendor: &str) -> String {
         match self {
             Self::Atik => {

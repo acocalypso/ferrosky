@@ -340,6 +340,22 @@ test.describe("system", () => {
     await shot(page, "settings-refused");
   });
 
+  test("a notification channel is refused at its fields and then saved", async ({ page }) => {
+    await page.goto(`${daemon.url}/#/system/notifications`);
+    await page.getByText("Add channel", { exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill("Phone");
+    await page.getByLabel(/^Server/).fill("ntfy.sh");
+    await page.getByLabel(/^Topic/).fill("my topic");
+    await page.getByRole("button", { name: "Save channel" }).click();
+    await expect(page.getByText("Use 1 to 64 letters, digits, hyphens or underscores.")).toBeVisible();
+    await expect(page.getByText("Enter a complete address that starts with http:// or https://.")).toBeVisible();
+    await expect(page.getByLabel(/^Topic/)).toHaveValue("my topic");
+    await page.getByLabel(/^Server/).fill("https://ntfy.sh");
+    await page.getByLabel(/^Topic/).fill("my-topic");
+    await page.getByRole("button", { name: "Save channel" }).click();
+    await expect(page.getByRole("heading", { name: "Phone" })).toBeVisible();
+  });
+
   test("every settings page opens at every size", async ({ page }) => {
     const pages = ["telescope", "guiding", "solvers", "planning", "planetarium", "combined", "logging", "camera", "mount", "filterWheel"];
     for (const size of SIZES) {
@@ -539,7 +555,7 @@ test.describe("system", () => {
     await context.setGeolocation({ latitude: 50.1, longitude: 8.6 });
     await page.goto(`${daemon.url}/#/system/site`);
     await page.getByRole("button", { name: "Take time from this device" }).click();
-    await expect(page.getByText("Daemon clock corrected by 4.2 s.")).toBeVisible();
+    await expect(page.getByText("Ferrosky clock corrected by 4.2 s.")).toBeVisible();
     await page.getByRole("button", { name: "Take position from this device" }).click();
     await expect(page.getByRole("dialog")).toContainText("342.0 km");
     await page.getByRole("dialog").getByRole("button", { name: "Use the new site" }).click();

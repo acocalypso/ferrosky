@@ -4,6 +4,7 @@
 //! Published device snapshots, capabilities and statuses.
 
 use ferrosky_core::coords::{Equatorial, PierSide, Site};
+use ferrosky_core::error::ErrorReason;
 use ferrosky_core::frame::SensorType;
 use ferrosky_core::units::Angle;
 use serde::{Deserialize, Serialize};
@@ -23,6 +24,8 @@ pub struct DeviceState<C, S> {
     pub faulted: bool,
     /// Message of the last error, cleared by the next successful poll.
     pub last_error: Option<String>,
+    /// Stable reason of the last error, for a text in the reader's language.
+    pub last_error_reason: Option<ErrorReason>,
     /// Identity of the device.
     pub device: DeviceDescriptor,
     /// Static capabilities, read once at connect.

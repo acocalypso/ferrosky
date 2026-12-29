@@ -81,3 +81,6 @@ focus-open-rig = Open Rig
 focus-edit-settings = Edit autofocus settings
 focus-previous-step = Previous step
 focus-next-step = Next step
+focus-why-camera-busy = The camera is taking a picture.
+focus-why-moving = The focuser is moving.
+focus-why-unread = The focuser has not reported its position yet.

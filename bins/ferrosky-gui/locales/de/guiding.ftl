@@ -215,3 +215,4 @@ guiding-alert-explanation-DitherFailed = Dithern braucht ein laufendes, kalibrie
 guiding-alert-fix-DitherFailed = Starte das Guiding, bevor du ditherst.
 guiding-alert-explanation-Internal = Im Guider ist ein unerwarteter Fehler aufgetreten.
 guiding-alert-fix-Internal = Details stehen im Protokoll. Melde das Problem.
+guiding-select-needs-loop = Starte zuerst die Guidekamera in Schleife, um einen Leitstern zu wählen.

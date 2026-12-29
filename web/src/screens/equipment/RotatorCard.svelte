@@ -58,8 +58,8 @@
       <details>
         <summary>{t("equipment.more")}</summary>
         <div class="fields">
-          {#if caps.canMoveMechanical}<Button disabled={moving || !valid} {...extra} onclick={() => move("/devices/rotator/move-mechanical")}>{t("equipment.rotateMechanical")}</Button>{/if}
-          {#if caps.canSync}<Button disabled={moving || !valid} busy={act.busy("sync")} {...extra} onclick={sync}>{t("equipment.syncAngle")}</Button>{/if}
+          {#if caps.canMoveMechanical}<Button checks disabled={moving || !valid} {...extra} onclick={() => move("/devices/rotator/move-mechanical")}>{t("equipment.rotateMechanical")}</Button>{/if}
+          {#if caps.canSync}<Button checks disabled={moving || !valid} busy={act.busy("sync")} {...extra} onclick={sync}>{t("equipment.syncAngle")}</Button>{/if}
           {#if caps.canReverse}
             <Switch label={t("equipment.reverseRotation")} checked={status.reversed === true} onLabel={t("equipment.on")} offLabel={t("equipment.off")} busy={act.busy("reverse")} {...extra} onchange={(reversed) => void act.run("reverse", () => unwrap(api.PUT("/devices/rotator/reverse", { body: { reversed } })))} />
           {/if}

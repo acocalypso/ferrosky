@@ -108,7 +108,9 @@ impl<D: FocuserDriver> FocuserActor<D> {
             return Err(DeviceError::invalid(format!(
                 "position {position} outside 0..={}",
                 caps.max_step
-            )));
+            ))
+            .with_reason("focuser-position-range")
+            .with_arg("max", caps.max_step.to_string()));
         }
         if ct.is_cancelled() {
             return Err(DeviceError::cancelled());

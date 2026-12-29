@@ -7,7 +7,7 @@ use super::{device_card, finish_within};
 use crate::i18n::tr;
 use crate::theme::{
     self,
-    components::{Button, Field, Readout},
+    components::{Button, Field, FieldWidth, Readout},
 };
 use crate::ui_preferences::Language;
 use eframe::egui;
@@ -120,13 +120,15 @@ impl Panel {
                     self.trend(ui, language);
                 }
                 request = self.thermal(ui, (caps, status), language, ready);
-                if !ready && caps.can_set_temperature && !status.temperature_ramp.active {
-                    ui.weak(language.t("capture-mode-busy"));
-                }
                 ui.add_space(theme::space(ui).stack);
             }
             facts(ui, caps, status, language);
             let usb = self.usb_limit(ui, caps, status, language, ready);
+            let has_controls =
+                caps.can_set_temperature || caps.has_dew_heater || caps.usb_limit.can_set;
+            if !ready && has_controls && !status.temperature_ramp.active {
+                ui.weak(language.t("capture-mode-busy"));
+            }
             request.or(usb)
         })
         .flatten()
@@ -209,34 +211,49 @@ impl Panel {
             .or(status.target_temperature_c)
             .filter(|target| TARGET_RANGE.contains(target))
             .unwrap_or(-10.0);
+        // Beside other controls the buttons join their row, so the row breaks only where it must.
+        let in_a_row = ui.layout().is_horizontal();
         if Field::new(language.t("devices-cooling-target"))
+            .width(if in_a_row {
+                FieldWidth::Narrow
+            } else {
+                FieldWidth::Default
+            })
             .read_only(!enabled)
             .number(ui, &mut target_c, TARGET_RANGE, Some("°C"))
             .changed()
         {
             self.target_override = Some(target_c);
         }
-        ui.horizontal_wrapped(|ui| {
+        let buttons = |ui: &mut egui::Ui| {
             let cool = ui.add_enabled(
                 enabled,
                 Button::primary(language.t("devices-cool-to-target")),
             );
-            let warm = ui.add_enabled(
-                enabled && status.cooler_on != Some(false),
-                Button::secondary(language.t("devices-warm-camera")),
-            );
+            let cooling = status.cooler_on != Some(false);
+            // The row of the capture page has no room for a button that cannot do anything.
+            let warm = (cooling || !in_a_row).then(|| {
+                ui.add_enabled(
+                    enabled && cooling,
+                    Button::secondary(language.t("devices-warm-camera")),
+                )
+            });
             if cool.clicked() {
                 Some(Request::Cool(CoolingRequest {
                     target_c,
                     duration_s: None,
                 }))
-            } else if warm.clicked() {
+            } else if warm.is_some_and(|warm| warm.clicked()) {
                 Some(Request::Warm(WarmingRequest::default()))
             } else {
                 None
             }
-        })
-        .inner
+        };
+        if in_a_row {
+            buttons(ui)
+        } else {
+            ui.horizontal_wrapped(buttons).inner
+        }
     }
 
     fn trend(&self, ui: &mut egui::Ui, language: Language) {
@@ -260,6 +277,8 @@ impl Panel {
             .height(t.size.control_height * 3.0)
             .x_axis_label(language.t("devices-time-min"))
             .y_axis_label("°C")
+            .x_axis_formatter(move |mark, _| language.axis(mark))
+            .y_axis_formatter(move |mark, _| language.axis(mark))
             .allow_drag(false)
             .allow_scroll(false)
             .allow_zoom(false)
@@ -472,6 +491,7 @@ mod tests {
                                 ready: true,
                                 block: None,
                                 refused: false,
+                                tilt: None,
                             };
                             if let Some(request) = mount_panel
                                 .show(ui, Some(&mount), Language::English, &context)

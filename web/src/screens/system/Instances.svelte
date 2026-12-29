@@ -131,7 +131,7 @@
           <form onsubmit={create}>
             <TextInput label={t("system.inst.name")} help={t("system.inst.nameHelp")} bind:value={name} name="instance" autocomplete="off" maxlength={32} />
             <div class="actions">
-              <Button type="submit" variant="primary" busy={working === "create"} disabledReason={reason}>{t("system.inst.create")}</Button>
+              <Button type="submit" variant="primary" busy={working === "create"} disabledReason={reason ?? (name.trim() ? undefined : t("system.group.nameFirst"))}>{t("system.inst.create")}</Button>
             </div>
           </form>
         {/if}

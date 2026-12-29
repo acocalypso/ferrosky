@@ -13,9 +13,12 @@
   let { focuser, running }: { focuser: Focuser; running: boolean } = $props();
 
   const act = actions();
-  let size = $state("100");
-  let target = $state<number | null>(null);
   const status = $derived(focuser.status);
+  const most = $derived(Math.min(focuser.capabilities?.maxIncrement ?? Infinity, status?.maxStep ?? Infinity));
+  const sizes = $derived(["1", "10", "100", "500", "1000"].filter((size) => Number(size) <= Math.max(most, 1)));
+  let picked = $state("100");
+  const size = $derived(sizes.includes(picked) ? picked : (sizes.at(-1) ?? "1"));
+  let target = $state<number | null>(null);
   const reason = $derived(blocked() ?? (running ? t("focus.blocked.running") : undefined));
   const moveReason = $derived(reason ?? (status?.moving ? t("focus.blocked.moving") : undefined));
 
@@ -35,8 +38,8 @@
   </div>
   <Segmented
     label={t("focus.focuser.step")}
-    bind:value={size}
-    options={["10", "100", "500", "1000"].map((value) => ({ value, label: value }))}
+    bind:value={() => size, (next) => (picked = next)}
+    options={sizes.map((value) => ({ value, label: value }))}
   />
   <div class="row">
     <Button disabledReason={moveReason} onclick={() => move({ delta: -Number(size) })}>− {t("focus.focuser.in")}</Button>
@@ -58,6 +61,7 @@
         invalidText={t("focus.focuser.range", { max: status?.maxStep ?? 0 })}
       />
       <Button
+        checks
         disabledReason={moveReason ?? (target === null ? t("focus.focuser.noTarget") : undefined)}
         onclick={() => move({ position: Math.round(target ?? 0) })}
       >

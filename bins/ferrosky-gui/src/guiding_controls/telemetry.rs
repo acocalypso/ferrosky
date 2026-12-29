@@ -277,6 +277,8 @@ impl Telemetry {
                     .height(height)
                     .x_axis_label(language.t("guiding-time-s"))
                     .y_axis_label(unit)
+                    .x_axis_formatter(move |mark, _| language.axis(mark))
+                    .y_axis_formatter(move |mark, _| language.axis(mark))
                     .include_y(0.0)
                     .legend(Legend::default())
                     .allow_scroll(false)

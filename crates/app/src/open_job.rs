@@ -12,6 +12,7 @@ use super::safety_jobs::{Steps, check_cancelled};
 use super::{CoreHandle, Preemption};
 use crate::dome_follow::FollowError;
 use crate::jobs::{JobCtx, JobError, JobSnapshot, ResourceId};
+use ferrosky_core::error::{DeviceError, ErrorKind};
 use ferrosky_core::kind::DeviceKind;
 use ferrosky_equipment::TrackingMode;
 use ferrosky_equipment::state::ShutterState;
@@ -88,7 +89,14 @@ impl CoreHandle {
             .filter(|monitor| monitor.is_connected());
         match monitor {
             None if chosen => {
-                steps.failed(STEP, "the safety monitor is not connected");
+                steps.failed_by(
+                    STEP,
+                    &DeviceError::new(
+                        ErrorKind::NotConnected,
+                        "the safety monitor is not connected",
+                    )
+                    .with_reason("observatory-safety-missing"),
+                );
                 END
             }
             None => {
@@ -100,7 +108,14 @@ impl CoreHandle {
                     steps.done(STEP, "the safety monitor reports safe");
                     GO
                 } else {
-                    steps.failed(STEP, "the safety monitor does not report safe");
+                    steps.failed_by(
+                        STEP,
+                        &DeviceError::new(
+                            ErrorKind::Conflict,
+                            "the safety monitor does not report safe",
+                        )
+                        .with_reason("observatory-not-safe"),
+                    );
                     END
                 }
             }
@@ -121,21 +136,32 @@ impl CoreHandle {
         {
             // A shutter worked by hand: it may report where it is, and then it counts.
             if matches!(shutter(), Some(position) if position != ShutterState::Open) {
-                steps.failed(STEP, "the shutter is not open; open it by hand");
+                steps.failed_by(
+                    STEP,
+                    &DeviceError::new(
+                        ErrorKind::Conflict,
+                        "the shutter is not open; open it by hand",
+                    )
+                    .with_reason("observatory-open-by-hand"),
+                );
                 return END;
             }
             steps.skipped(STEP, "the dome has no shutter control");
             return GO;
         }
         if let Err(error) = self.move_shutter(true, &ctx.token).await {
-            steps.failed(STEP, error.to_string());
+            steps.failed_by(STEP, &error);
             return END;
         }
         if shutter().is_none_or(|shutter| shutter == ShutterState::Open) {
             steps.done(STEP, "the dome shutter is open");
             GO
         } else {
-            steps.failed(STEP, "the shutter does not report open");
+            steps.failed_by(
+                STEP,
+                &DeviceError::new(ErrorKind::Driver, "the shutter does not report open")
+                    .with_reason("observatory-shutter-not-open"),
+            );
             END
         }
     }
@@ -157,11 +183,11 @@ impl CoreHandle {
         }
         if mount.state().status.is_some_and(|status| status.at_park) {
             if let Err(error) = self.check_unpark() {
-                steps.failed("unpark_mount", error.to_string());
+                steps.failed_by("unpark_mount", &error);
                 return END;
             }
             if let Err(error) = mount.unpark().await {
-                steps.failed("unpark_mount", error.to_string());
+                steps.failed_by("unpark_mount", &error);
                 return END;
             }
             steps.done("unpark_mount", "the mount is unparked");
@@ -173,7 +199,7 @@ impl CoreHandle {
             steps.skipped("start_tracking", "the mount tracks already");
         } else if state.capabilities.is_some_and(|caps| caps.can_set_tracking) {
             if let Err(error) = mount.set_tracking(TrackingMode::Sidereal).await {
-                steps.failed("start_tracking", error.to_string());
+                steps.failed_by("start_tracking", &error);
                 return END;
             }
             steps.done("start_tracking", "the mount tracks the stars");
@@ -196,7 +222,7 @@ impl CoreHandle {
                 steps.skipped(STEP, error.to_string());
             }
             Err(error) => {
-                steps.failed(STEP, error.to_string());
+                steps.failed_by(STEP, &follow_error(error));
                 return END;
             }
         }
@@ -227,7 +253,7 @@ impl CoreHandle {
                 GO
             }
             Err(error) => {
-                steps.failed(STEP, error.to_string());
+                steps.failed_by(STEP, &error);
                 END
             }
         }
@@ -264,9 +290,40 @@ impl CoreHandle {
                 GO
             }
             Err(error) => {
-                steps.failed(STEP, error.to_string());
+                steps.failed_by(STEP, &job_error(&error));
                 END
             }
+        }
+    }
+}
+
+/// Why the dome does not follow, as a device error with its reason.
+fn follow_error(error: FollowError) -> DeviceError {
+    let reason = match error {
+        FollowError::NoGeometry => "dome-geometry-missing",
+        FollowError::GemAxis => "dome-geometry-gem-axis",
+        _ => "dome-follow-unavailable",
+    };
+    DeviceError::new(ErrorKind::Conflict, error.to_string()).with_reason(reason)
+}
+
+/// Why the cooling did not start, as a device error with its reason.
+fn job_error(error: &JobError) -> DeviceError {
+    let text = error.to_string();
+    match error {
+        JobError::ResourceBusy {
+            resource,
+            blocking_job,
+            ..
+        } => DeviceError::new(ErrorKind::Busy, text)
+            .with_reason("resource-busy")
+            .with_arg("resource", resource.0)
+            .with_arg("job", blocking_job.to_string()),
+        JobError::PeerReadOnly { leader, .. } => DeviceError::new(ErrorKind::PeerReadOnly, text)
+            .with_reason("peer-read-only")
+            .with_arg("leader", leader.as_deref().unwrap_or("-")),
+        JobError::ShuttingDown => {
+            DeviceError::new(ErrorKind::Conflict, text).with_reason("daemon-shutting-down")
         }
     }
 }

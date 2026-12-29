@@ -35,6 +35,8 @@ const REFRESH_INTERVAL: Duration = Duration::from_millis(500);
 const FRAME_LOG: usize = 10;
 /// Entries a run accepts (API.md §9.6).
 const MAX_ENTRIES: usize = 64;
+/// Pause before a failed load is tried again.
+const RELOAD: Duration = Duration::from_secs(5);
 /// Frames an entry accepts.
 const MAX_COUNT: u32 = 10_000;
 
@@ -337,6 +339,8 @@ fn validate(rows: &[FlatEntryRequest], language: Language) -> Vec<Issue> {
         }
         if !(0.0..1.0).contains(&entry.tolerance_fraction) || entry.tolerance_fraction <= 0.0 {
             push("flats-error-tolerance");
+        } else if entry.target_fraction * (1.0 + entry.tolerance_fraction) >= 1.0 {
+            push("flats-error-too-bright");
         }
     }
     issues
@@ -350,11 +354,7 @@ fn start_issues(error: &ClientError) -> Vec<Issue> {
             text: error.to_string(),
         }];
     };
-    let items: Vec<ferrosky_proto::ValidationErrorItem> = problem
-        .extensions
-        .get("errors")
-        .and_then(|errors| serde_json::from_value(errors.clone()).ok())
-        .unwrap_or_default();
+    let items = crate::i18n::refused_values(problem);
     if items.is_empty() {
         return vec![Issue {
             row: None,
@@ -369,10 +369,11 @@ fn start_issues(error: &ClientError) -> Vec<Issue> {
                 .then(|| parts.next().and_then(|index| index.parse().ok()))
                 .flatten();
             let field = parts.next().unwrap_or_default();
+            let why = crate::i18n::refused_value_text(&item, crate::i18n::error_language());
             let text = if field.is_empty() {
-                item.message
+                why
             } else {
-                format!("{field}: {}", item.message)
+                format!("{field}: {why}")
             };
             Issue { row, text }
         })
@@ -483,6 +484,10 @@ pub(super) struct Panel {
     loaded: bool,
     load_pending: bool,
     load_error: Option<String>,
+    /// When a failed load is tried again.
+    next_load: Instant,
+    /// The lines "Clear list" removed, for its undo.
+    cleared: Vec<FlatEntryRequest>,
     issues: Vec<Issue>,
     start_pending: bool,
     run: Option<Run>,
@@ -512,6 +517,8 @@ impl Default for Panel {
             loaded: false,
             load_pending: false,
             load_error: None,
+            next_load: Instant::now(),
+            cleared: Vec::new(),
             issues: Vec::new(),
             start_pending: false,
             run: None,
@@ -584,7 +591,7 @@ impl Panel {
     /// Requests due now: the first load and the refresh of an active run.
     pub(super) fn due_requests(&mut self) -> Vec<Request> {
         let mut requests = Vec::new();
-        if !self.loaded && !self.load_pending {
+        if !self.loaded && !self.load_pending && Instant::now() >= self.next_load {
             self.load_pending = true;
             requests.push(Request::Load(self.resume));
         }
@@ -623,7 +630,11 @@ impl Panel {
                             Err(error) => self.trained_error = Some(error),
                         }
                     }
-                    Err(error) => self.load_error = Some(error),
+                    Err(error) => {
+                        self.load_error = Some(error);
+                        self.next_load = Instant::now() + RELOAD;
+                        self.loaded = false;
+                    }
                 }
             }
             Update::Started(result) => {
@@ -847,10 +858,19 @@ impl Panel {
                 self.rows.push(entry);
             }
             if !self.rows.is_empty() && ui.button(language.t("flats-clear-list")).clicked() {
-                self.rows.clear();
+                self.cleared = std::mem::take(&mut self.rows);
                 self.issues.clear();
             }
+            if self.rows.is_empty()
+                && !self.cleared.is_empty()
+                && ui.button(language.t("flats-undo-clear")).clicked()
+            {
+                self.rows = std::mem::take(&mut self.cleared);
+            }
         });
+        if self.rows.len() >= MAX_ENTRIES {
+            ui.weak(language.t("flats-run-holds-at-most-64-lines"));
+        }
     }
 
     fn rows_view(&mut self, ui: &mut egui::Ui, language: Language, advanced: bool) {
@@ -1347,7 +1367,9 @@ impl Panel {
                     status_text(ui, Severity::Danger, error);
                 }
                 let Some(items) = &self.trained else {
-                    ui.label(language.t("flats-loading"));
+                    if self.trained_error.is_none() {
+                        ui.label(language.t("flats-loading"));
+                    }
                     return;
                 };
                 if items.is_empty() {

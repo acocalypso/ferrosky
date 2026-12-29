@@ -50,7 +50,8 @@ pub(crate) fn job_label(kind: &str, language: Language) -> String {
         "equipment.switchProfile" => language.t("shell-job-equipment-switch-profile").to_owned(),
         "equipment.connectAll" => language.t("shell-job-equipment-connect-all").to_owned(),
         "equipment.disconnectAll" => language.t("shell-job-equipment-disconnect-all").to_owned(),
-        "sequence.run" => language.t("shell-job-sequence-run").to_owned(),
+        "sequence.run" => language.t("shell-job-sequence").to_owned(),
+        "observatory.mount-tilt" => language.t("shell-job-observatory-mount-tilt").to_owned(),
         "observatory.open" => language.t("shell-job-observatory-open").to_owned(),
         "observatory.secure" => language.t("shell-job-observatory-secure").to_owned(),
         "observatory.stop" => language.t("shell-job-observatory-stop").to_owned(),
@@ -89,6 +90,12 @@ pub(crate) fn job_label(kind: &str, language: Language) -> String {
         "dome.slew" => language.t("shell-job-dome-slew").to_owned(),
         "dome.park" => language.t("shell-job-dome-park").to_owned(),
         "indi.server" => language.t("shell-job-indi-server").to_owned(),
+        "livestack.master" => language.t("shell-job-livestack-master").to_owned(),
+        "livestack.save" => language.t("shell-job-livestack-save").to_owned(),
+        "notifications.send-report" => language.t("shell-job-notifications-report").to_owned(),
+        "notifications.test" => language.t("shell-job-notifications-test").to_owned(),
+        "site.sync" => language.t("shell-job-site-sync").to_owned(),
+        "landscapes.custom" => language.t("shell-job-landscapes-custom").to_owned(),
         other => tr!(language, "shell-job-other", kind = other),
     }
 }
@@ -96,8 +103,8 @@ pub(crate) fn job_label(kind: &str, language: Language) -> String {
 /// The area a job belongs to, for the status strip link.
 pub(crate) fn job_area(kind: &str) -> Area {
     match kind.split('.').next().unwrap_or_default() {
-        "surveys" => Area::Atlas,
-        "camera" | "platesolve" => Area::Capture,
+        "surveys" | "landscapes" | "framing" => Area::Atlas,
+        "camera" | "platesolve" | "livestack" => Area::Capture,
         "observatory" => Area::Targets,
         "mount" | "device" | "equipment" | "dome" | "rotator" | "indi" | "filterWheel"
         | "switch" => Area::Rig,
@@ -106,6 +113,7 @@ pub(crate) fn job_area(kind: &str) -> Area {
         "polar" | "polarAdjuster" => Area::Polar,
         "sequence" => Area::Sequence,
         "flats" | "flat-device" => Area::Calibration,
+        "plugin" | "update" | "notifications" | "site" => Area::Settings,
         _ => Area::Tonight,
     }
 }
@@ -233,7 +241,7 @@ mod tests {
     use egui_kittest::{Harness, kittest::Queryable};
 
     /// Every job kind the daemon starts. Add new kinds here and to [`job_label`].
-    const KINDS: [&str; 60] = [
+    const KINDS: [&str; 79] = [
         "autofocus.run",
         "camera.capture",
         "camera.configure",
@@ -260,30 +268,46 @@ mod tests {
         "flat-device.light",
         "flats.run",
         "focuser.move",
+        "framing.file",
         "guider.connect",
         "guider.dark-library",
         "guider.dither",
         "guider.guide",
         "guider.settle",
+        "guider.start",
         "guider.stop",
         "indi.server",
+        "landscapes.custom",
+        "livestack.master",
+        "livestack.save",
         "mount.flip",
         "mount.home",
         "mount.jog",
         "mount.meridianFlip",
         "mount.park",
         "mount.slew",
+        "mount.slewAltAz",
         "mount.tracking",
         "mount.unpark",
+        "notifications.send-report",
+        "notifications.test",
         "observatory.center",
         "observatory.center-and-rotate",
+        "observatory.mount-tilt",
         "observatory.open",
         "observatory.secure",
-        "observatory.stop",
         "observatory.solve-and-rotate",
         "observatory.solve-and-sync",
+        "observatory.stop",
+        "platesolve.capture",
+        "platesolve.file",
         "platesolve.skyshot.install",
         "platesolve.solve",
+        "plugin.frameStream",
+        "plugin.install",
+        "plugin.remove",
+        "plugin.rollback",
+        "plugin.update",
         "polar.alignment",
         "polarAdjuster.calibrate",
         "polarAdjuster.connect",
@@ -292,8 +316,11 @@ mod tests {
         "rotator.move",
         "rotator.move-mechanical",
         "sequence.run",
+        "site.sync",
+        "surveys.delete",
         "surveys.download",
         "switch.set-channel",
+        "update.install",
     ];
 
     fn job(kind: &str, state: JobState, fraction: Option<f64>) -> Job {
@@ -312,6 +339,45 @@ mod tests {
             result: None,
             error: None,
         }
+    }
+
+    /// The kinds the daemon crates name where they start a job.
+    fn started(directory: &std::path::Path, kinds: &mut Vec<String>) {
+        for entry in std::fs::read_dir(directory).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|name| name != "tests") {
+                    started(&path, kinds);
+                }
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let code = text.split("#[cfg(test)]").next().unwrap();
+            for (at, call) in code.match_indices("run_job(") {
+                let Some(rest) = code[at + call.len()..].trim_start().strip_prefix('"') else {
+                    continue;
+                };
+                let kind = rest.split('"').next().unwrap();
+                if !kind.starts_with('/') {
+                    kinds.push(kind.to_owned());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_list_of_jobs_is_the_daemons() {
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+        let mut found = Vec::new();
+        for name in ["app", "api"] {
+            started(&crates.join(name).join("src"), &mut found);
+        }
+        assert!(found.len() > 20, "{found:?}");
+        found.retain(|kind| !KINDS.contains(&kind.as_str()));
+        assert!(found.is_empty(), "add to KINDS: {found:?}");
     }
 
     #[test]

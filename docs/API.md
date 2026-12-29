@@ -219,7 +219,7 @@ Content-Type: application/problem+json
 | 409 | `not-connected`, `already-connected`, `resource-busy`, `invalid-state` (e.g. mount parked), `sequence-running`, `device-claimed` (another Ferrosky instance holds the device; `claimedBy: {instance, pid}`), `peer-read-only` (follower attempted a mount/guider write) |
 | 412 | `precondition-failed` |
 | 415 | `unsupported-media-type` |
-| 422 | `validation-failed` with `errors: [{ "pointer": "/telescope/focalLengthMm", "message": "must be > 0" }]` |
+| 422 | `validation-failed` with `errors: [{ "pointer": "/telescope/focalLengthMm", "message": "must be > 0", "reason": "value-positive" }]`. `reason` and `reasonArgs` of an item are ids as in [Reasons](#51-localizable-reasons-reason-reasonargs), see "Refused values" below. A body that does not parse (`400 bad-request`, reason `request-body-invalid`) names the field the same way when it is known |
 | 429 | `too-many-requests` (`retryAfterS` and a `Retry-After` header; e.g. repeated wrong passwords) |
 | 501 | `not-supported` (the device lacks the capability) |
 | 502 | `driver-error` (`driverCode` included) |
@@ -269,18 +269,18 @@ Reason ids (arguments in braces):
 
 | Area | Ids |
 |---|---|
-| Mount | `slew-below-horizon` {altitudeDeg, horizonDeg}, `mount-busy` {job}, `mount-polar-alignment-active`, `mount-parked`, `mount-stop-guiding-first`, `mount-jog-rate-invalid`, `mount-tracking-offset-range` {max}, `mount-tracking-offset-unsupported` |
-| Connect / generic | `device-not-connected`, `no-device-connected` {device}, `no-device-selected`, `device-already-open` {device, slot}, `device-setup-needs-disconnect`, `operation-cancelled`, `resource-busy` {resource, job}, `daemon-shutting-down` |
+| Mount | `slew-below-horizon` {altitudeDeg, horizonDeg}, `mount-busy` {job}, `mount-polar-alignment-active`, `mount-parked`, `mount-stop-guiding-first`, `mount-jog-rate-invalid`, `mount-tracking-offset-range` {max}, `mount-tracking-offset-unsupported`, `mount-tilt-equatorial`, `mount-tilt-range` {min}, `mount-tilt-unknown`, `mount-tilt-horizon`, `mount-tilt-too-few` {solved}, `mount-tilt-too-close`, `mount-tilt-no-fit`, `mount-tilt-no-position` |
+| Connect / generic | `device-not-connected`, `no-device-connected` {device}, `no-device-selected`, `device-already-open` {device, slot}, `device-setup-needs-disconnect`, `operation-cancelled`, `resource-busy` {resource, job}, `daemon-shutting-down`, `device-driver-stopped` |
 | Vendor libraries | `vendor-library-crashed` {library}, `vendor-library-hung` {library}, `vendor-library-paused` {library, seconds}, `vendor-library-not-started` {library} |
 | Camera / capture | `camera-disconnected`, `camera-not-exposing`, `camera-usb-claimed`, `camera-mode-not-manual`, `camera-needs-bulb`, `camera-raw-decoder-missing`, `camera-raw-format-unavailable`, `camera-shutter-stuck`, `capture-filter-wheel-missing` |
-| Guiding | `guiding-stopped-before-dither`, `guider-not-connected`, `guider-busy`, `guider-cancelled` |
-| Polar alignment | `polar-session-conflict`, `polar-session-none`, `polar-field-far-from-pole` {degrees, limit}, `polar-same-field`, `polar-turn-too-small` {degrees, limit}, `polar-turned-other-axis` {degrees} |
+| Guiding | `guiding-stopped-before-dither`, `guider-not-connected`, `guider-busy`, `guider-cancelled`, `guider-invalid-state` {detail}, `guider-unsupported` {detail}, `guider-timeout` {detail}, `guider-failed` {detail}, `guider-entry-not-found`, `coach-busy`, `coach-near-pole` {declination, max}, `coach-not-started` {detail} |
+| Polar alignment | `polar-session-conflict`, `polar-session-none`, `polar-field-far-from-pole` {degrees, limit}, `polar-same-field`, `polar-turn-too-small` {degrees, limit}, `polar-turned-other-axis` {degrees}, `polar-solver-off`, `polar-no-camera`, `polar-no-adjuster`, `polar-no-mount`, `polar-mount-not-ready`, `polar-no-start`, `polar-no-axis`, `polar-axis-rate` |
 | Polar adjuster: use | `polar-adjuster-none`, `polar-adjuster-simulator-only`, `polar-adjuster-address-invalid` {address}, `polar-adjuster-settings-invalid` {detail}, `polar-adjuster-move-cap-unconfirmed` {arcmin}, `polar-adjuster-connected`, `polar-adjuster-not-connected`, `polar-adjuster-connect-failed` {detail}, `polar-adjuster-lost`, `polar-adjuster-busy`, `polar-adjuster-session-active`, `polar-adjuster-move-range` {limit}, `polar-adjuster-no-home`, `polar-adjuster-external` |
 | Polar adjuster: other program | `polar-controller-missing`, `polar-controller-name`, `polar-controller-taken` {name}, `polar-controller-not-ready` {name}, `polar-controller-request-closed`, `polar-controller-failed` {detail}, `polar-controller-silent` {name}, `polar-controller-left` {name}, `polar-controller-timeout` {name}, `polar-controller-stop-unconfirmed` |
 | Polar adjuster: motion | `polar-adjuster-stop-failed`, `polar-adjuster-stuck`, `polar-adjuster-ended-early`, `polar-adjuster-move-failed` {detail}, `polar-adjuster-limit`, `polar-adjuster-refused`, `polar-adjuster-fault`, `polar-adjuster-cannot-align`, `polar-adjuster-gear-ratio`, `polar-adjuster-not-converging`, `polar-adjuster-wrong-direction` |
 | Polar adjuster: calibration | `polar-adjuster-cannot-calibrate`, `polar-adjuster-calibration`, `polar-adjuster-calibration-equipment`, `polar-adjuster-calibration-failed` {detail}, `polar-adjuster-calibration-field`, `polar-adjuster-calibration-frame`, `polar-adjuster-calibration-solve` {detail}, `polar-adjuster-calibration-steps` {limit} |
 | Plate solving | `platesolve-no-solver`, `platesolve-needs-fits` {image} |
-| Autofocus | `autofocus-device-missing`, `autofocus-focuser-busy`, `autofocus-preview-unavailable` |
+| Autofocus | `autofocus-device-missing`, `autofocus-focuser-busy`, `autofocus-preview-unavailable`, `autofocus-wrong-camera`, `focuser-position-range` {max} |
 | Flats / sequence | `flat-device-power-unsupported`, `flat-safety-disconnected`, `flat-safety-unsafe`, `flat-safety-no-status`, `flat-run-not-found` {id}, `flat-exposure-not-found` {id}, `sequence-running`, `sequence-definition-locked`, `recovery-camera-selection-changed`, `recovery-camera-wrong-device`, `recovery-focuser-no-temperature`, `recovery-focuser-move-overflow`, `recovery-focuser-move-range` |
 | Access / pairing | `auth-required`, `auth-token-required`, `auth-token-invalid`, `auth-address-not-allowed`, `auth-read-only`, `auth-scope-required` {scope}, `access-password-rules`, `access-setup-closed`, `access-no-password`, `access-wrong-password`, `access-rate-limited` {seconds}, `pairing-code-invalid`, `pairing-rate-limited` {seconds}, `pairing-revoke-not-paired`, `token-name-taken` {name}, `token-last-admin`, `token-unknown` {name} |
 | Request handling | `request-body-unreadable`, `request-body-invalid`, `request-patch-not-object`, `request-content-type-invalid`, `request-header-invalid`, `request-wait-invalid`, `request-if-match-invalid`, `request-path-invalid`, `etag-mismatch`, `cursor-invalid`, `route-not-found`, `ws-message-invalid`, `ws-binary-unsupported` |
@@ -291,6 +291,10 @@ Reason ids (arguments in braces):
 | Plugins | `plugin-unknown`, `plugin-already-installed`, `plugin-incompatible`, `plugin-signature-invalid`, `plugin-hash-mismatch`, `plugin-in-use`, `plugin-busy`, `plugin-unavailable`, `plugin-permission-denied`, `plugin-invalid`, `plugin-no-previous-version` (all {plugin}), `plugin-catalog-unavailable`, `plugin-catalog-invalid`, `plugin-download-failed`, `plugin-stream-failed` |
 | INDI jobs | `indi-operation-cancelled`, `indi-operation-running` (a failed INDI server job keeps the reason of the job) |
 | INDI setup | `indi-server-not-configured`, `indi-restart-to-apply`, `indi-managed-unsupported`, `indi-server-missing`, `indi-port-in-use` {port}, `indi-device-unreachable` {device}, `indi-driver-not-installed` {driver}, `indi-server-not-started`, `indi-host-timeout`, `indi-host-unresolved` {host}, `indi-host-no-address` {host} |
+| Refused values | `value-at-least` {min}, `value-at-most` {max}, `value-below` {max}, `value-duplicate`, `value-empty`, `value-flip-order`, `value-hfd-order`, `value-host`, `value-invalid` {detail}, `value-length` {min, max}, `value-odd` {min, max}, `value-out-of-range` {min, max}, `value-port-name`, `value-positive`, `value-required`, `value-taken`, `value-template-braces`, `value-template-token` {name}, `value-topic`, `value-unsupported`, `value-url`, `value-whole-number`: in the items of `errors` |
+| Observatory steps | `observatory-safety-missing`, `observatory-not-safe`, `observatory-open-by-hand`, `observatory-shutter-not-open`, `observatory-shutter-not-closed`: in `reason` and `reasonArgs` of a failed step of `ObservatoryResult`, which can also carry the reason of a device |
+| Driver advice | `driver-install-indi` {package, driver}, `driver-install-vendor` {vendor}, `driver-install-library` {vendor}, `driver-install-canon`, `driver-install-gphoto`, `driver-install-ascom` {vendor}: in `installReason` and `installArgs` of a USB driver candidate |
+| Live stack | `livestack-io` |
 
 ## 6. Jobs
 
@@ -602,9 +606,26 @@ solver and `409 resource-busy` when a claimed resource is busy. Each claims `pla
 | `POST /observatory/solve-and-sync` | `{"capture":{...}}` | `SolveAndSyncResult` |
 | `POST /observatory/center` | `CenterRequest` | `CenterResult` |
 | `POST /observatory/center-and-rotate` | `CenterRequest` with `positionAngleDeg` | `CenterResult` |
+| `POST /observatory/mount-tilt` | `MountTiltRequest`, see below | `MountTiltState` |
 | `POST /observatory/open` | `{"followDome"?, "coolCamera"?}` | `ObservatoryResult` |
 | `POST /observatory/stop` | none | `ObservatoryResult` |
 | `POST /observatory/secure` | `{"warmCamera"?}` | `ObservatoryResult` |
+
+**Mount tilt** measures how far the base of an alt-azimuth mount leans (job `observatory.mount-tilt`). The
+body has `capture`, optional `points` (3 to 8, default 4), `azimuthFromDeg` and `azimuthToDeg` (clockwise,
+at least 40 degrees; the default is 60 degrees to both sides of where the mount points) and `compensate` (default
+true). The mount slews to each direction, low and high in turn and above the horizon of the site, takes an
+exposure and solves it. A field that does not solve is taken once more and then left out; three are needed. It
+needs a mount that reports itself as alt-azimuth or the setting `telescope.mountType` = `altAzimuth`.
+
+`GET /devices/mount/tilt` (scope `read`) returns `applies`, `measured` (`leanDeg`, `lowSideAzimuthDeg`,
+`uncertaintyDeg`, `residualArcsec`, the zero points `azimuthOffsetDeg` and `altitudeOffsetDeg`, `points`,
+`measuredAt`), `compensate`, `tracking` and `driftArcsecPerS`, the drift on the sky that the lean causes where the
+mount points. `PUT` with `{"compensate": true}` switches the correction, `DELETE` forgets the measurement (both
+scope `control`). While it is on, gotos to equatorial coordinates and `coordinatesJ2000` go through the model, and a
+sync changes the zero points of the model instead of the mount. `tracking` says how the drift is handled: `rate`
+(the mount takes a tracking rate), `pulses` (guide pulses), `gotoOnly` (it takes neither), `guiding` (the guider
+does it), `waiting`, `tooFast` or `off`. The measurement ends with the connection of the mount.
 
 **Open** prepares a night (job `observatory.open`, scope `control`, `Prefer: wait=N`). Its steps are
 `check_safety`, `open_dome`, `unpark_mount`, `start_tracking`, `follow_dome`, `open_cover` and
@@ -1064,7 +1085,7 @@ broker.
 | `GET /devices/usb` | `read` | USB inventory on the daemon host with installed and suggested driver candidates |
 | `GET /devices/alpaca/hosts` | `read` | The active profile's explicit Alpaca servers |
 | `PUT /devices/alpaca/hosts` | `admin` | Store explicit Alpaca servers for the specified active profile |
-| `POST /profiles/active/equipment/connect` | `control` | Connect saved slots in dependency order and report a job |
+| `POST /profiles/active/equipment/connect` | `control` | Connect saved slots in dependency order and report a job. The error of a failed job has the device it stopped at in `slot`, for example `filterwheel` |
 | `POST /profiles/active/equipment/disconnect` | `control` | Disconnect the rig in reverse dependency order and report a job |
 | `GET /indi/drivers` | `read` | Installed and described drivers, those of other makers too: family, manufacturer, version, all `models`, whether the program is installed, and `suggestedFor` with the attached USB devices that need it |
 | `GET /indi/server` | `read` | Configured endpoint, active session and managed server support; `setup` says whether `indiserver` is installed, how to install it, whether another server answers on port 7624, which running drivers found no device (`silentDrivers`) and which settings fit |
@@ -1720,6 +1741,7 @@ DeviceProperty = { "name":"fanSpeed", "label":"Fan speed", "type":"integer", "va
 ```json
 DeviceState<camera> = {
   "kind":"camera", "connected":true, "faulted":false, "lastError":null, "device": DeviceDescriptor,
+  // "lastErrorReason" and "lastErrorReasonArgs" follow when the last error has a reason id
   "capabilities": { "widthPx":3008, "heightPx":3008, "pixelSizeUm":3.76, "bitDepth":16, "sensorType":"rggb", "bayerOffsetPx":[0,0],
      "maxBin":4, "binningModes":[1,2,3,4], "hasShutter":false, "canSetTemperature":true, "hasDewHeater":false,
      "gain":{"canSet":true,"min":0,"max":600,"default":100,"presets":[]}, "offset":{"canSet":true,"min":0,"max":100,"default":10},
@@ -1797,6 +1819,7 @@ capabilities = { "canSlew","canSlewAltAz","canSync","canPark","canUnpark","canSe
 | POST `/devices/mount/flip` | control | 202 Job `mount.flip`; result `{"flipped":bool}` |
 | POST `/devices/mount/stop` | control | 200; aborts slews, stops axis motion, cancels slew jobs |
 | PUT `/devices/mount/tracking` `{"mode":"sidereal"}` (`stopped` to stop) | control | 200 `DeviceState` |
+| GET, PUT, DELETE `/devices/mount/tilt` | read, control | 200 `MountTiltState`. The measured tilt of an alt-azimuth mount and its correction, see `POST /observatory/mount-tilt` |
 | PUT `/devices/mount/tracking-offset` `{"raArcsecPerS","decArcsecPerS"}` | control | 200 `DeviceState`. A rate on top of sidereal for a comet or asteroid: change of RA (not multiplied by cos Dec) and Dec in arcseconds per SI second; zeros stop it. Capability `canSetTrackingOffset`, active value `status.trackingOffset`. Turns sidereal tracking on first. Any change of the tracking mode, a park, a find-home, a slew to alt-az and a slew further than 1° from the current position end it; 422 above 1800"/s, 501 if the mount cannot |
 | POST `/devices/mount/park-position` | control | 200 (sets current position as park) |
 | POST `/devices/mount/pulse` `{"direction":"north","durationS":0.5}` | control | 200 after the pulse ends |

@@ -4,7 +4,7 @@
   /* Read-only recommendations of the guiding coach (internal guider only). */
   import { api, unwrap, type Schemas } from "$core/api";
   import { formatDateTime } from "$core/format";
-  import { t } from "$core/i18n.svelte";
+  import { problemText, t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
   import { Badge, Card, Skeleton, type Tone } from "$ui";
   import { findingText } from "./texts";
@@ -51,8 +51,11 @@
     {:else if report}
       <p class="muted">{t("guiding.coach.from", { time: formatDateTime(report.timestamp) })}</p>
     {/if}
+    {#if history.error ?? hints.error}
+      <p class="muted" role="status">{t("guiding.coach.unread")} {problemText(history.error ?? hints.error)}</p>
+    {/if}
     {#if findings.length === 0}
-      <p class="muted">{t("guiding.coach.none")}</p>
+      {#if !history.error && !hints.error}<p class="muted">{t("guiding.coach.none")}</p>{/if}
     {:else}
       <ul>{@render finding(findings[0] as Finding)}</ul>
       {#if findings.length > 1}

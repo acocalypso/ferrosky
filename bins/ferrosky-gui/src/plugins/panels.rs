@@ -151,10 +151,24 @@ async fn call(
     if (200..300).contains(&answer.status) {
         return Ok(answer.body.to_vec());
     }
+    Err(refusal_text(
+        &answer.body,
+        answer.status,
+        crate::i18n::error_language(),
+    ))
+}
+
+/// What a refused call says: the translated reason of a problem that has one, else its own
+/// words.
+fn refusal_text(body: &[u8], status: u16, language: Language) -> String {
+    let parsed = serde_json::from_slice::<ferrosky_proto::Problem>(body);
+    if let Some(problem) = parsed.ok().filter(|problem| problem.reason.is_some()) {
+        return short(&crate::i18n::problem_text_in(&problem, language));
+    }
     // A problem of the daemon or of the plugin says what went wrong.
-    let problem: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+    let problem: Value = serde_json::from_slice(body).unwrap_or_default();
     let text = problem["detail"].as_str().or(problem["title"].as_str());
-    Err(text.map_or_else(|| format!("HTTP {}", answer.status), short))
+    text.map_or_else(|| format!("HTTP {status}"), short)
 }
 
 fn decode(bytes: &[u8]) -> Result<egui::ColorImage, String> {
@@ -908,6 +922,18 @@ mod tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, label)
             .click();
         h.run_steps(4);
+    }
+
+    #[test]
+    fn a_refusal_with_a_reason_is_translated() {
+        let body = json!({
+            "type": "about:blank", "title": "Conflict", "status": 409, "code": "invalid-state",
+            "detail": "a sequence is running", "reason": "time-sync-busy"
+        });
+        let said = refusal_text(body.to_string().as_bytes(), 409, Language::German);
+        assert!(said.starts_with("Eine "), "{said}");
+        let plain = refusal_text(br#"{"detail":"ring stuck"}"#, 500, Language::German);
+        assert_eq!(plain, "ring stuck");
     }
 
     #[test]

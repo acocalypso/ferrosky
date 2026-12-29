@@ -237,7 +237,7 @@
       <form onsubmit={invite}>
         <TextInput label={t("system.group.inviteName")} bind:value={guest} name="guest" autocomplete="off" maxlength={32} />
         <div class="actions">
-          <Button type="submit" busy={working === "invite"} disabledReason={reason}>{t("system.group.invite")}</Button>
+          <Button type="submit" busy={working === "invite"} disabledReason={reason ?? (guest.trim() ? undefined : t("system.group.nameFirst"))}>{t("system.group.invite")}</Button>
         </div>
       </form>
       {#if invitation}
@@ -254,7 +254,7 @@
       <form onsubmit={join}>
         <TextInput label={t("system.group.joinCode")} bind:value={code} name="code" autocomplete="off" />
         <div class="actions">
-          <Button type="submit" busy={working === "join"} disabledReason={reason}>{t("system.group.join")}</Button>
+          <Button type="submit" busy={working === "join"} disabledReason={reason ?? (code.trim() ? undefined : t("system.group.codeFirst"))}>{t("system.group.join")}</Button>
         </div>
       </form>
     </Card>

@@ -25,7 +25,7 @@ pub use self::dome::spawn_dome;
 pub use self::filterwheel::spawn_filter_wheel;
 pub use self::flat_device::spawn_flat_device;
 pub use self::focuser::spawn_focuser;
-pub use self::mount::spawn_mount;
+pub use self::mount::{PointingModel, spawn_mount};
 pub use self::rotator::spawn_rotator;
 pub use self::sensors::{spawn_safety_monitor, spawn_weather};
 pub use self::switch::spawn_switch;

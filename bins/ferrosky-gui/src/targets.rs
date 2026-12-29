@@ -9,6 +9,7 @@ use ferrosky_client::TargetFavorite;
 use ferrosky_proto::{Coordinates, EpochDto};
 use ferrosky_sequencer::build::{ExposurePlan, J2000, TargetSpec};
 
+use crate::i18n::tr;
 use crate::network::Target;
 use crate::theme::{Palette, components::Button};
 use crate::ui_preferences::Language;
@@ -106,6 +107,8 @@ pub(crate) struct Search {
     pub(crate) filter: Filter,
 }
 
+/// Matches asked for in one search by name.
+pub(crate) const MATCHES: usize = 20;
 /// First limit of the surface brightness; the middle of the catalogue is at 23.3.
 const SURFACE: f64 = 22.5;
 
@@ -261,6 +264,16 @@ impl Picker {
             }
             None => {}
         }
+        if self
+            .results
+            .as_ref()
+            .is_some_and(|results| results.as_ref().is_ok_and(|r| r.len() == MATCHES))
+        {
+            ui.label(
+                RichText::new(tr!(language, "targets-first-matches", count = MATCHES))
+                    .color(palette.muted),
+            );
+        }
         selected.map(|target| {
             self.selected = Some(target.id.clone());
             Action::Select(Box::new(target))
@@ -268,15 +281,17 @@ impl Picker {
     }
 }
 
-/// Sexagesimal or decimal value: "05 35 17.3", "05:35:17.3", "5h35m17.3s", "5.588".
+/// Sexagesimal or decimal value: "05 35 17.3", "05:35:17.3", "5h35m17.3s", "5.588", "5,588".
 fn sexagesimal(text: &str) -> Option<(bool, f64)> {
     let text = text.trim();
-    let negative = text.starts_with('-');
+    let negative = text.starts_with(['-', '\u{2212}']);
     let cleaned: String = text
-        .trim_start_matches(['-', '+'])
+        .trim_start_matches(['-', '\u{2212}', '+'])
         .chars()
         .map(|c| match c {
-            'h' | 'H' | 'm' | 'M' | 's' | 'S' | 'd' | 'D' | ':' | '\'' | '"' | '\u{b0}' => ' ',
+            ',' => '.',
+            'h' | 'H' | 'm' | 'M' | 's' | 'S' | 'd' | 'D' | ':' | '\'' | '"' | '\u{b0}'
+            | '\u{2032}' | '\u{2033}' => ' ',
             c => c,
         })
         .collect();
@@ -287,8 +302,10 @@ fn sexagesimal(text: &str) -> Option<(bool, f64)> {
         .ok()?;
     let value = match parts.as_slice() {
         [whole] => *whole,
-        [whole, minutes] if *minutes < 60.0 => whole + minutes / 60.0,
-        [whole, minutes, seconds] if *minutes < 60.0 && *seconds < 60.0 => {
+        [whole, minutes] if (0.0..60.0).contains(minutes) => whole + minutes / 60.0,
+        [whole, minutes, seconds]
+            if (0.0..60.0).contains(minutes) && (0.0..60.0).contains(seconds) =>
+        {
             whole + minutes / 60.0 + seconds / 3600.0
         }
         _ => return None,
@@ -296,10 +313,13 @@ fn sexagesimal(text: &str) -> Option<(bool, f64)> {
     (value.is_finite() && value >= 0.0).then_some((negative, value))
 }
 
-/// Right ascension in hours (0..24), returned in degrees.
+/// Right ascension in degrees: read as hours, or as degrees when a degree mark or "d" says so.
 pub(crate) fn parse_ra(text: &str) -> Option<f64> {
-    let (negative, hours) = sexagesimal(text)?;
-    (!negative && hours < 24.0).then_some(hours * 15.0)
+    let (negative, value) = sexagesimal(text)?;
+    let hours = text.contains(['h', 'H']);
+    let degrees = !hours && text.contains(['d', 'D', '\u{b0}']);
+    let ra = if degrees { value } else { value * 15.0 };
+    (!negative && ra < 360.0).then_some(ra)
 }
 
 /// Declination in degrees (-90..=90).
@@ -311,7 +331,21 @@ pub(crate) fn parse_dec(text: &str) -> Option<f64> {
 
 #[cfg(test)]
 mod tests {
-    use super::Picker;
+    use super::{Picker, parse_dec, parse_ra};
+
+    #[test]
+    fn coordinates_take_a_decimal_comma_and_degrees() {
+        let close = |a: Option<f64>, b: f64| a.is_some_and(|a| (a - b).abs() < 1e-9);
+        assert!(close(parse_ra("5,5"), 82.5));
+        assert!(close(parse_ra("5d"), 5.0));
+        assert!(close(parse_ra("83,82\u{b0}"), 83.82));
+        assert!(close(parse_ra("5h"), 75.0));
+        assert!(close(parse_dec("-5,39"), -5.39));
+        assert!(close(parse_dec("\u{2212}5 30"), -5.5));
+        for wrong in ["360d", "24", "5 -3", "5 61", "-1", ""] {
+            assert_eq!(parse_ra(wrong), None, "{wrong}");
+        }
+    }
 
     #[test]
     fn picker_ignores_outdated_reply_even_for_identical_query() {

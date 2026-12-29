@@ -140,7 +140,21 @@ impl Planner {
                 .number(ui, &mut self.rotation, -360.0..=360.0, Some("°"))
                 .changed();
             if self.columns * self.rows > 1 {
-                count(ui, "atlas-overlap", &mut self.percent, 95, Some("%"));
+                let mut overlap = f64::from(self.percent);
+                if Input::new(lang.t("atlas-overlap"))
+                    .width(FieldWidth::Narrow)
+                    .number(ui, &mut overlap, 0.0..=90.0, Some("%"))
+                    .changed()
+                {
+                    #[allow(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_sign_loss,
+                        reason = "the field keeps the number in range"
+                    )]
+                    let percent = overlap.round().clamp(0.0, 90.0) as u32;
+                    self.percent = percent;
+                    changed = true;
+                }
             }
         });
         changed |= turned;

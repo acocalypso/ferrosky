@@ -122,3 +122,5 @@ flats-mode-trained = Trainierte Belichtung
 flats-mode-trained-dark = Nur Dark-Flats (trainiert)
 flats-level-value = Pegel { $level } Prozent des Vollausschlags
 flats-level-value-target = Pegel { $level } Prozent des Vollausschlags, Ziel { $target } Prozent
+flats-error-too-bright = Zielwert und Toleranz erreichen zusammen die Vollaussteuerung. Verringere eins von beiden.
+flats-undo-clear = Rückgängig

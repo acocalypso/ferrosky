@@ -37,6 +37,15 @@ interface ProblemInit {
   requiredScope?: Scope | undefined;
   code?: string | undefined;
   detail?: string | undefined;
+  errors?: RefusedValue[] | undefined;
+}
+
+/** One entry of `errors` in a `validation-failed` problem. */
+export interface RefusedValue {
+  pointer: string;
+  message: string;
+  reason?: string | null;
+  reasonArgs?: Record<string, string>;
 }
 
 /** A failed request. `status` 0 means the daemon gave no usable answer. */
@@ -47,6 +56,8 @@ export class ApiProblem extends Error {
   requiredScope?: Scope | undefined;
   code?: string | undefined;
   detail?: string | undefined;
+  /** The refused values of a request, empty for any other failure. */
+  errors: RefusedValue[];
 
   constructor(status: number, init: ProblemInit = {}) {
     super(init.detail ?? init.reason ?? `HTTP ${status}`);
@@ -57,6 +68,7 @@ export class ApiProblem extends Error {
     this.requiredScope = init.requiredScope;
     this.code = init.code;
     this.detail = init.detail;
+    this.errors = init.errors ?? [];
   }
 
   /** Build from a response body: a problem object, its JSON text, or anything else. */
@@ -82,6 +94,7 @@ export class ApiProblem extends Error {
       requiredScope: text(p.requiredScope) as Scope | undefined,
       code: text(p.code),
       detail: text(p.detail) ?? text(p.title),
+      errors: Array.isArray(p.errors) ? p.errors.filter((e) => typeof e?.pointer === "string" && typeof e?.message === "string") : [],
     });
   }
 }

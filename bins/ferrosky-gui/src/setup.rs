@@ -73,11 +73,24 @@ impl Preferences {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct Site {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Site {
     latitude: f64,
     longitude: f64,
     elevation: f64,
+}
+
+impl Site {
+    /// The site of the active profile; `None` when it cannot be read.
+    pub(super) async fn load(client: &Client) -> Option<Self> {
+        let site = client.site().await.ok()?;
+        let number = |key: &str| site.get(key).and_then(serde_json::Value::as_f64);
+        Some(Self {
+            latitude: number("latitudeDeg")?,
+            longitude: number("longitudeDeg")?,
+            elevation: number("elevationM").unwrap_or(0.0),
+        })
+    }
 }
 
 /// An explicit setup submission.
@@ -155,6 +168,10 @@ pub(super) struct Panel {
     picker: crate::path_picker::Picker,
     profile: Option<Uuid>,
     site: Option<Site>,
+    /// The site of the active profile, where the coordinates start.
+    current: Option<Site>,
+    /// The site was asked for since the dialog opened.
+    asked: bool,
     error: Option<String>,
 }
 
@@ -168,8 +185,21 @@ impl Panel {
             .map_or_else(String::new, |path| path.to_string_lossy().into_owned());
         self.profile = None;
         self.site = None;
+        self.current = None;
+        self.asked = false;
         self.error = None;
         self.open = true;
+    }
+
+    /// Whether the open dialog needs the site of the profile now.
+    pub(super) fn wants_site(&mut self, ready: bool) -> bool {
+        let wants = self.open && ready && !self.asked;
+        self.asked |= wants;
+        wants
+    }
+
+    pub(super) fn set_current_site(&mut self, site: Option<Site>) {
+        self.current = site;
     }
 
     pub(super) fn apply(&mut self, result: Result<Preferences, String>) -> Option<Preferences> {
@@ -321,11 +351,15 @@ impl Panel {
             });
         crate::theme::components::named(list.response, language.t("equipment-profile"));
         let mut locations = self.site.is_some();
+        // Without the stored coordinates the fields would start at 0 and overwrite them.
         if ui
-            .checkbox(&mut locations, language.t("setup-set-site"))
+            .add_enabled(
+                self.current.is_some(),
+                egui::Checkbox::new(&mut locations, language.t("setup-set-site")),
+            )
             .changed()
         {
-            self.site = locations.then(Site::default);
+            self.site = self.current.filter(|_| locations);
         }
         if let Some(site) = &mut self.site {
             ui.add(
@@ -350,5 +384,43 @@ impl Panel {
             );
         }
         ui.weak(language.t("setup-devices-in-rig"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+
+    #[test]
+    fn the_coordinates_start_with_those_of_the_profile() {
+        let language = Language::English;
+        let stored = Site {
+            latitude: 48.1,
+            longitude: 11.6,
+            elevation: 520.0,
+        };
+        let mut panel = Panel::default();
+        panel.open(&Preferences::default());
+        assert!(panel.wants_site(true) && !panel.wants_site(true));
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(480.0, 400.0))
+            .build_ui_state(
+                move |ui, panel: &mut Panel| {
+                    crate::theme::Theme::default().apply(ui.ctx());
+                    panel.site_and_profile(ui, &[], language);
+                },
+                panel,
+            );
+        h.run_steps(4);
+        // Not known yet: a click must not write 0, 0.
+        h.get_by_label(language.t("setup-set-site")).click();
+        h.run_steps(4);
+        assert_eq!(h.state().site, None);
+        h.state_mut().set_current_site(Some(stored));
+        h.run_steps(2);
+        h.get_by_label(language.t("setup-set-site")).click();
+        h.run_steps(4);
+        assert_eq!(h.state().site, Some(stored));
     }
 }

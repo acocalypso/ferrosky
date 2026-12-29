@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
-  import { api, unwrap, type Schemas } from "$core/api";
+  import { api, ApiProblem, unwrap, type Schemas } from "$core/api";
   import { formatDateTime, formatNumber } from "$core/format";
   import { problemText, t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
@@ -38,8 +38,10 @@
     async (signal) => {
       try {
         return await unwrap(api.GET("/guider/calibration", { signal }));
-      } catch {
-        return null; // Not connected, or a guider without calibration data.
+      } catch (error) {
+        // Not connected, or a guider without calibration data. Anything else is shown.
+        if (error instanceof ApiProblem && error.status >= 400 && error.status < 500) return null;
+        throw error;
       }
     },
     {
@@ -195,7 +197,7 @@
               placeholder={t("guiding.source.profile")}
               closeLabel={t("guiding.close")}
               emptyText={t("guiding.none")}
-              options={["", "internal", "phd2", "direct", "mgen2", "mgen3"].map((value) => ({
+              options={["", "internal", "phd2", "direct", "mgen2", "mgen3", "peer", "simulator"].map((value) => ({
                 value,
                 label: t(`guiding.source.${value || "profile"}`),
               }))}
@@ -235,7 +237,7 @@
                 unit="px"
                 bind:value={pixels}
                 min={0.1}
-                max={50}
+                max={100}
                 help={t("guiding.ditherHelp")}
                 invalidText={t("guiding.invalid")}
               />
@@ -288,7 +290,14 @@
 
     <div class="data">
       {#if g.source !== "direct"}<GuideGraph />{/if}
-      {#if calibration.data}
+      {#if calibration.error && !calibration.loading}
+        <Card title={t("guiding.calibration.title")}>
+          <p class="banner danger" role="alert">{problemText(calibration.error)}</p>
+          <div class="row">
+            <Button onclick={() => void calibration.reload()}>{t("guiding.calibration.retry")}</Button>
+          </div>
+        </Card>
+      {:else if calibration.data}
         <Card title={t("guiding.calibration.title")}>
           {#if calibration.data.calibrated}
             <p>{t("guiding.calibration.from", { time: formatDateTime(calibration.data.at) })}</p>

@@ -229,6 +229,7 @@
       "main": [
         {
           "rows": [
+            "/telescope/mountType",
             "/telescope/flipEarliestMinutes",
             "/telescope/flipLatestMinutes",
             "/telescope/flipPauseMinutes",
@@ -587,8 +588,7 @@
         {
           "rows": [
             "/scheduler/exposureThrottlePercent",
-            "/scheduler/retainChildren",
-            "/scheduler/defaultProject"
+            "/scheduler/retainChildren"
           ]
         }
       ],
@@ -672,6 +672,9 @@
     "/app/pollingIntervalS": {
       "default": 1.0,
       "editor": "number",
+      "help": "profile.after-restart",
+      "max": 60,
+      "min": 0.1,
       "name": "profile.app-polling-interval-s",
       "unit": "s"
     },
@@ -713,7 +716,8 @@
     "/autofocus/framesPerPoint": {
       "default": 1,
       "editor": "integer",
-      "min": 0,
+      "max": 16,
+      "min": 1,
       "name": "profile.autofocus-frames-per-point"
     },
     "/autofocus/metric": {
@@ -733,18 +737,22 @@
     "/autofocus/minRSquared": {
       "default": 0.8,
       "editor": "number",
+      "max": 1,
+      "min": 0,
       "name": "profile.autofocus-min-rsquared"
     },
     "/autofocus/samples": {
       "default": 9,
       "editor": "integer",
       "help": "profile.autofocus-samples-help",
-      "min": 0,
+      "max": 31,
+      "min": 5,
       "name": "profile.autofocus-samples"
     },
     "/autofocus/settleMs": {
       "default": 0,
       "editor": "integer",
+      "max": 60000,
       "min": 0,
       "name": "profile.autofocus-settle-ms",
       "unit": "ms"
@@ -773,7 +781,7 @@
       "default": 100,
       "editor": "integer",
       "help": "profile.autofocus-step-size-help",
-      "min": 0,
+      "min": 1,
       "name": "profile.autofocus-step-size",
       "unitText": "profile.unit-steps"
     },
@@ -826,12 +834,15 @@
       ],
       "default": 1,
       "editor": "integer",
-      "min": 0,
+      "max": 16,
+      "min": 1,
       "name": "profile.camera-binning"
     },
     "/camera/coolingDurationS": {
       "default": 300.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.camera-cooling-duration-s",
       "need": "cooler",
       "unit": "s"
@@ -839,6 +850,8 @@
     "/camera/coolingTargetC": {
       "default": -10.0,
       "editor": "number",
+      "max": 40,
+      "min": -80,
       "name": "profile.camera-cooling-target-c",
       "need": "cooler",
       "unit": "°C"
@@ -847,12 +860,15 @@
       "default": 60.0,
       "editor": "number",
       "help": "profile.camera-download-timeout-s-help",
+      "max": 3600,
+      "min": 1,
       "name": "profile.camera-download-timeout-s",
       "unit": "s"
     },
     "/camera/gain": {
       "editor": "integer",
       "help": "profile.camera-gain-help",
+      "min": 0,
       "name": "profile.camera-gain",
       "need": "gain",
       "nullable": true
@@ -860,6 +876,7 @@
     "/camera/offset": {
       "editor": "integer",
       "help": "profile.camera-offset-help",
+      "min": 0,
       "name": "profile.camera-offset",
       "need": "offset",
       "nullable": true
@@ -880,6 +897,8 @@
     "/camera/warmingDurationS": {
       "default": 300.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.camera-warming-duration-s",
       "need": "cooler",
       "unit": "s"
@@ -927,6 +946,7 @@
     "/devices/mount/readOnly": {
       "default": false,
       "editor": "boolean",
+      "help": "profile.devices-read-only-help",
       "name": "profile.devices-read-only"
     },
     "/devices/rotator/autoConnect": {
@@ -952,6 +972,8 @@
     "/dome/azimuthToleranceDeg": {
       "default": 2.0,
       "editor": "number",
+      "max": 30,
+      "min": 0.001,
       "name": "profile.dome-azimuth-tolerance-deg",
       "unit": "°",
       "when": [
@@ -967,6 +989,8 @@
     "/dome/decOffsetMm": {
       "default": 0.0,
       "editor": "number",
+      "max": 100000,
+      "min": -100000,
       "name": "profile.dome-dec-offset-mm",
       "unit": "mm",
       "when": [
@@ -982,6 +1006,8 @@
     "/dome/gemAxisMm": {
       "default": 0.0,
       "editor": "number",
+      "max": 100000,
+      "min": -100000,
       "name": "profile.dome-gem-axis-mm",
       "unit": "mm",
       "when": [
@@ -997,6 +1023,8 @@
     "/dome/lateralAxisMm": {
       "default": 0.0,
       "editor": "number",
+      "max": 100000,
+      "min": -100000,
       "name": "profile.dome-lateral-axis-mm",
       "unit": "mm",
       "when": [
@@ -1012,6 +1040,8 @@
     "/dome/mountEastMm": {
       "default": 0.0,
       "editor": "number",
+      "max": 100000,
+      "min": -100000,
       "name": "profile.dome-mount-east-mm",
       "unit": "mm",
       "when": [
@@ -1027,6 +1057,8 @@
     "/dome/mountNorthMm": {
       "default": 0.0,
       "editor": "number",
+      "max": 100000,
+      "min": -100000,
       "name": "profile.dome-mount-north-mm",
       "unit": "mm",
       "when": [
@@ -1042,6 +1074,8 @@
     "/dome/mountUpMm": {
       "default": 0.0,
       "editor": "number",
+      "max": 100000,
+      "min": -100000,
       "name": "profile.dome-mount-up-mm",
       "unit": "mm",
       "when": [
@@ -1058,6 +1092,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.dome-radius-mm-help",
+      "max": 100000,
+      "min": 1,
       "name": "profile.dome-radius-mm",
       "nullable": true,
       "unit": "mm"
@@ -1065,6 +1101,8 @@
     "/dome/syncTimeoutS": {
       "default": 120.0,
       "editor": "number",
+      "max": 900,
+      "min": 1,
       "name": "profile.dome-sync-timeout-s",
       "unit": "s",
       "when": [
@@ -1120,9 +1158,46 @@
       "name": "profile.filters"
     },
     "/gnss/baud": {
+      "choices": [
+        {
+          "name": "profile.automatic",
+          "value": 0
+        },
+        {
+          "label": "2400",
+          "value": 2400
+        },
+        {
+          "label": "4800",
+          "value": 4800
+        },
+        {
+          "label": "9600",
+          "value": 9600
+        },
+        {
+          "label": "19200",
+          "value": 19200
+        },
+        {
+          "label": "38400",
+          "value": 38400
+        },
+        {
+          "label": "57600",
+          "value": 57600
+        },
+        {
+          "label": "115200",
+          "value": 115200
+        },
+        {
+          "label": "230400",
+          "value": 230400
+        }
+      ],
       "default": 0,
       "editor": "integer",
-      "help": "profile.gnss-baud-help",
       "min": 0,
       "name": "profile.gnss-baud",
       "unit": "Baud",
@@ -1153,6 +1228,7 @@
     "/gnss/gpsdPort": {
       "default": 2947,
       "editor": "integer",
+      "max": 65535,
       "min": 0,
       "name": "profile.gnss-gpsd-port",
       "when": [
@@ -1247,12 +1323,15 @@
       ],
       "default": 1,
       "editor": "integer",
-      "min": 0,
+      "max": 16,
+      "min": 1,
       "name": "profile.camera-binning"
     },
     "/guideCamera/coolingDurationS": {
       "default": 300.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.camera-cooling-duration-s",
       "need": "cooler",
       "unit": "s"
@@ -1260,6 +1339,8 @@
     "/guideCamera/coolingTargetC": {
       "default": -10.0,
       "editor": "number",
+      "max": 40,
+      "min": -80,
       "name": "profile.camera-cooling-target-c",
       "need": "cooler",
       "unit": "°C"
@@ -1268,12 +1349,15 @@
       "default": 60.0,
       "editor": "number",
       "help": "profile.camera-download-timeout-s-help",
+      "max": 3600,
+      "min": 1,
       "name": "profile.camera-download-timeout-s",
       "unit": "s"
     },
     "/guideCamera/gain": {
       "editor": "integer",
       "help": "profile.camera-gain-help",
+      "min": 0,
       "name": "profile.camera-gain",
       "need": "gain",
       "nullable": true
@@ -1281,6 +1365,7 @@
     "/guideCamera/offset": {
       "editor": "integer",
       "help": "profile.camera-offset-help",
+      "min": 0,
       "name": "profile.camera-offset",
       "need": "offset",
       "nullable": true
@@ -1301,6 +1386,8 @@
     "/guideCamera/warmingDurationS": {
       "default": 300.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.camera-warming-duration-s",
       "need": "cooler",
       "unit": "s"
@@ -1309,6 +1396,7 @@
       "default": 1,
       "editor": "integer",
       "help": "profile.guiding-dither-every-nexposures-help",
+      "max": 1000,
       "min": 0,
       "name": "profile.guiding-dither-every-nexposures",
       "unitText": "profile.unit-frames"
@@ -1316,6 +1404,8 @@
     "/guiding/dither/pixels": {
       "default": 5.0,
       "editor": "number",
+      "max": 100,
+      "min": 0,
       "name": "profile.guiding-dither-pixels",
       "unit": "px"
     },
@@ -1327,18 +1417,24 @@
     "/guiding/dither/settle/pixels": {
       "default": 1.5,
       "editor": "number",
+      "max": 50,
+      "min": 0.1,
       "name": "profile.guiding-dither-settle-pixels",
       "unit": "px"
     },
     "/guiding/dither/settle/timeS": {
       "default": 10.0,
       "editor": "number",
+      "max": 600,
+      "min": 0,
       "name": "profile.guiding-dither-settle-time-s",
       "unit": "s"
     },
     "/guiding/dither/settle/timeoutS": {
       "default": 40.0,
       "editor": "number",
+      "max": 3600,
+      "min": 1,
       "name": "profile.guiding-dither-settle-timeout-s",
       "unit": "s"
     },
@@ -1400,13 +1496,21 @@
           "values": [
             true
           ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "predictive"
+          ]
         }
       ]
     },
     "/guiding/internal/backlashPulseMs": {
       "default": 20,
       "editor": "integer",
-      "min": 0,
+      "max": 8000,
+      "min": 20,
       "name": "profile.guiding-internal-backlash-pulse-ms",
       "unit": "ms",
       "when": [
@@ -1431,6 +1535,8 @@
       "default": 5.0,
       "editor": "number",
       "help": "profile.guiding-internal-backlash-remeasure-after-slew-deg-help",
+      "max": 180,
+      "min": 0,
       "name": "profile.guiding-internal-backlash-remeasure-after-slew-deg",
       "unit": "°",
       "when": [
@@ -1447,6 +1553,13 @@
           "pointer": "/guiding/internal/backlashCompensation",
           "values": [
             true
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "predictive"
           ]
         },
         {
@@ -1479,7 +1592,8 @@
       ],
       "default": 1,
       "editor": "integer",
-      "min": 0,
+      "max": 4,
+      "min": 1,
       "name": "profile.guiding-internal-binning",
       "when": [
         {
@@ -1496,6 +1610,7 @@
       "default": 0,
       "editor": "integer",
       "help": "profile.guiding-internal-calibration-step-ms-help",
+      "max": 10000,
       "min": 0,
       "name": "profile.guiding-internal-calibration-step-ms",
       "unit": "ms",
@@ -1514,6 +1629,8 @@
       "default": 1.0,
       "editor": "number",
       "help": "profile.guiding-internal-axis-aggression-help",
+      "max": 1,
+      "min": 0,
       "name": "profile.guiding-internal-axis-aggression",
       "when": [
         {
@@ -1525,11 +1642,11 @@
           ]
         },
         {
-          "not": true,
+          "not": false,
           "pointer": "/guiding/internal/dec/algorithm",
           "values": [
-            "none",
-            "lowpass2"
+            "hysteresis",
+            "resistSwitch"
           ]
         }
       ]
@@ -1577,6 +1694,8 @@
     "/guiding/internal/dec/correctionPace": {
       "default": 0.5,
       "editor": "number",
+      "max": 1,
+      "min": 0.2,
       "name": "profile.guiding-internal-axis-correction-pace",
       "when": [
         {
@@ -1621,6 +1740,8 @@
     "/guiding/internal/dec/hysteresis": {
       "default": 0.1,
       "editor": "number",
+      "max": 0.5,
+      "min": 0,
       "name": "profile.guiding-internal-axis-hysteresis",
       "when": [
         {
@@ -1643,6 +1764,8 @@
     "/guiding/internal/dec/lowpass2AggressivenessPct": {
       "default": 80.0,
       "editor": "number",
+      "max": 120,
+      "min": 0,
       "name": "profile.guiding-internal-axis-lowpass2-aggressiveness-pct",
       "unit": "%",
       "when": [
@@ -1667,6 +1790,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.guiding-internal-axis-min-move-px-help",
+      "max": 5,
+      "min": 0,
       "name": "profile.guiding-internal-axis-min-move-px",
       "unit": "px",
       "when": [
@@ -1676,6 +1801,14 @@
           "values": [
             "internal",
             "simulator"
+          ]
+        },
+        {
+          "not": true,
+          "pointer": "/guiding/internal/dec/algorithm",
+          "values": [
+            "none",
+            "predictive"
           ]
         }
       ]
@@ -1773,6 +1906,8 @@
     "/guiding/internal/ditherScale": {
       "default": 1.0,
       "editor": "number",
+      "max": 100,
+      "min": 0.1,
       "name": "profile.guiding-internal-dither-scale",
       "when": [
         {
@@ -1788,6 +1923,8 @@
     "/guiding/internal/exposureS": {
       "default": 1.0,
       "editor": "number",
+      "max": 30,
+      "min": 0.01,
       "name": "profile.guiding-internal-exposure-s",
       "unit": "s",
       "when": [
@@ -1820,6 +1957,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.guiding-internal-focal-length-mm-help",
+      "max": 10000,
+      "min": 0,
       "name": "profile.guiding-internal-focal-length-mm",
       "unit": "mm",
       "when": [
@@ -1836,6 +1975,7 @@
     "/guiding/internal/gain": {
       "editor": "integer",
       "help": "profile.guiding-internal-gain-help",
+      "min": 0,
       "name": "profile.guiding-internal-gain",
       "nullable": true,
       "when": [
@@ -1852,7 +1992,8 @@
     "/guiding/internal/incidentBudgetMb": {
       "default": 1000,
       "editor": "integer",
-      "min": 0,
+      "max": 20000,
+      "min": 100,
       "name": "profile.guiding-internal-incident-budget-mb",
       "unit": "MB",
       "when": [
@@ -1921,6 +2062,8 @@
     "/guiding/internal/massChangeThreshold": {
       "default": 0.5,
       "editor": "number",
+      "max": 1,
+      "min": 0.1,
       "name": "profile.guiding-internal-mass-change-threshold",
       "when": [
         {
@@ -1943,7 +2086,8 @@
     "/guiding/internal/maxDecDurationMs": {
       "default": 2500,
       "editor": "integer",
-      "min": 0,
+      "max": 8000,
+      "min": 50,
       "name": "profile.guiding-internal-max-dec-duration-ms",
       "unit": "ms",
       "when": [
@@ -1960,6 +2104,8 @@
     "/guiding/internal/maxHfdPx": {
       "default": 20.0,
       "editor": "number",
+      "max": 50,
+      "min": 1,
       "name": "profile.guiding-internal-max-hfd-px",
       "unit": "px",
       "when": [
@@ -1976,7 +2122,8 @@
     "/guiding/internal/maxPulseDutyPercent": {
       "default": 50,
       "editor": "integer",
-      "min": 0,
+      "max": 100,
+      "min": 10,
       "name": "profile.guiding-internal-max-pulse-duty-percent",
       "unit": "%",
       "when": [
@@ -1993,7 +2140,8 @@
     "/guiding/internal/maxRaDurationMs": {
       "default": 2500,
       "editor": "integer",
-      "min": 0,
+      "max": 8000,
+      "min": 50,
       "name": "profile.guiding-internal-max-ra-duration-ms",
       "unit": "ms",
       "when": [
@@ -2010,7 +2158,8 @@
     "/guiding/internal/maxStars": {
       "default": 9,
       "editor": "integer",
-      "min": 0,
+      "max": 12,
+      "min": 1,
       "name": "profile.guiding-internal-max-stars",
       "when": [
         {
@@ -2033,6 +2182,8 @@
     "/guiding/internal/minHfdPx": {
       "default": 1.5,
       "editor": "number",
+      "max": 10,
+      "min": 0.1,
       "name": "profile.guiding-internal-min-hfd-px",
       "unit": "px",
       "when": [
@@ -2049,6 +2200,7 @@
     "/guiding/internal/minPulseMs": {
       "default": 20,
       "editor": "integer",
+      "max": 50,
       "min": 0,
       "name": "profile.guiding-internal-min-pulse-ms",
       "unit": "ms",
@@ -2066,6 +2218,8 @@
     "/guiding/internal/minSnr": {
       "default": 6.0,
       "editor": "number",
+      "max": 100,
+      "min": 3,
       "name": "profile.guiding-internal-min-snr",
       "when": [
         {
@@ -2124,6 +2278,7 @@
     "/guiding/internal/offset": {
       "editor": "integer",
       "help": "profile.guiding-internal-offset-help",
+      "min": 0,
       "name": "profile.guiding-internal-offset",
       "nullable": true,
       "when": [
@@ -2179,6 +2334,13 @@
             "internal",
             "simulator"
           ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "predictive"
+          ]
         }
       ]
     },
@@ -2186,6 +2348,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.guiding-internal-pixel-size-um-help",
+      "max": 50,
+      "min": 0,
       "name": "profile.guiding-internal-pixel-size-um",
       "unit": "µm",
       "when": [
@@ -2264,6 +2428,8 @@
       "default": 0.7,
       "editor": "number",
       "help": "profile.guiding-internal-axis-aggression-help",
+      "max": 1,
+      "min": 0,
       "name": "profile.guiding-internal-axis-aggression",
       "when": [
         {
@@ -2275,11 +2441,11 @@
           ]
         },
         {
-          "not": true,
+          "not": false,
           "pointer": "/guiding/internal/ra/algorithm",
           "values": [
-            "none",
-            "lowpass2"
+            "hysteresis",
+            "resistSwitch"
           ]
         }
       ]
@@ -2303,10 +2469,6 @@
           "value": "lowpass2"
         },
         {
-          "name": "profile.guiding-internal-axis-algorithm-resist-switch",
-          "value": "resistSwitch"
-        },
-        {
           "name": "profile.guiding-internal-axis-algorithm-predictive",
           "value": "predictive"
         }
@@ -2327,6 +2489,8 @@
     "/guiding/internal/ra/correctionPace": {
       "default": 0.5,
       "editor": "number",
+      "max": 1,
+      "min": 0.2,
       "name": "profile.guiding-internal-axis-correction-pace",
       "when": [
         {
@@ -2349,6 +2513,8 @@
     "/guiding/internal/ra/hysteresis": {
       "default": 0.1,
       "editor": "number",
+      "max": 0.5,
+      "min": 0,
       "name": "profile.guiding-internal-axis-hysteresis",
       "when": [
         {
@@ -2371,6 +2537,8 @@
     "/guiding/internal/ra/lowpass2AggressivenessPct": {
       "default": 80.0,
       "editor": "number",
+      "max": 120,
+      "min": 0,
       "name": "profile.guiding-internal-axis-lowpass2-aggressiveness-pct",
       "unit": "%",
       "when": [
@@ -2395,6 +2563,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.guiding-internal-axis-min-move-px-help",
+      "max": 5,
+      "min": 0,
       "name": "profile.guiding-internal-axis-min-move-px",
       "unit": "px",
       "when": [
@@ -2405,13 +2575,22 @@
             "internal",
             "simulator"
           ]
+        },
+        {
+          "not": true,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "none",
+            "predictive"
+          ]
         }
       ]
     },
     "/guiding/internal/reacquireTimeoutS": {
       "default": 60,
       "editor": "integer",
-      "min": 0,
+      "max": 600,
+      "min": 10,
       "name": "profile.guiding-internal-reacquire-timeout-s",
       "unit": "s",
       "when": [
@@ -2472,6 +2651,7 @@
       "default": 0,
       "editor": "integer",
       "help": "profile.guiding-internal-saturation-adu-help",
+      "max": 65535,
       "min": 0,
       "name": "profile.guiding-internal-saturation-adu",
       "unit": "ADU",
@@ -2504,7 +2684,8 @@
     "/guiding/internal/searchRegionPx": {
       "default": 15,
       "editor": "integer",
-      "min": 0,
+      "max": 50,
+      "min": 7,
       "name": "profile.guiding-internal-search-region-px",
       "unit": "px",
       "when": [
@@ -2519,6 +2700,48 @@
       ]
     },
     "/guiding/internal/simulatorScenario": {
+      "choices": [
+        {
+          "name": "profile.scenario-good-mount",
+          "value": "GoodMount"
+        },
+        {
+          "name": "profile.scenario-poor-periodic-error",
+          "value": "PoorPeriodicError"
+        },
+        {
+          "name": "profile.scenario-high-seeing",
+          "value": "HighSeeing"
+        },
+        {
+          "name": "profile.scenario-backlash",
+          "value": "Backlash"
+        },
+        {
+          "name": "profile.scenario-clouds",
+          "value": "Clouds"
+        },
+        {
+          "name": "profile.scenario-hot-pixels",
+          "value": "HotPixelHeavy"
+        },
+        {
+          "name": "profile.scenario-harmonic-drive",
+          "value": "HarmonicDrive"
+        },
+        {
+          "name": "profile.scenario-umi20s",
+          "value": "UMi20S"
+        },
+        {
+          "name": "profile.scenario-umi20s-heavy",
+          "value": "UMi20SHeavy"
+        },
+        {
+          "name": "profile.scenario-umi17r",
+          "value": "UMi17R"
+        }
+      ],
       "default": "GoodMount",
       "editor": "text",
       "name": "profile.guiding-internal-simulator-scenario",
@@ -2581,6 +2804,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.guiding-internal-worm-period-s-help",
+      "max": 1200,
+      "min": 0,
       "name": "profile.guiding-internal-worm-period-s",
       "unit": "s",
       "when": [
@@ -2590,6 +2815,13 @@
           "values": [
             "internal",
             "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "predictive"
           ]
         },
         {
@@ -2632,6 +2864,13 @@
         },
         {
           "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "predictive"
+          ]
+        },
+        {
+          "not": false,
           "pointer": "/guiding/internal/periodicErrorPrediction",
           "values": [
             true
@@ -2643,6 +2882,7 @@
       "default": 0,
       "editor": "integer",
       "help": "profile.guiding-internal-worm-teeth-help",
+      "max": 2000,
       "min": 0,
       "name": "profile.guiding-internal-worm-teeth",
       "unitText": "profile.unit-teeth",
@@ -2653,6 +2893,13 @@
           "values": [
             "internal",
             "simulator"
+          ]
+        },
+        {
+          "not": false,
+          "pointer": "/guiding/internal/ra/algorithm",
+          "values": [
+            "predictive"
           ]
         },
         {
@@ -2675,6 +2922,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.guiding-mgen-focal-length-mm-help",
+      "max": 10000,
+      "min": 0,
       "name": "profile.guiding-mgen-focal-length-mm",
       "unit": "mm",
       "when": [
@@ -2692,6 +2941,7 @@
       "default": 10,
       "editor": "integer",
       "help": "profile.guiding-mgen-pixel-margin-help",
+      "max": 200,
       "min": 0,
       "name": "profile.guiding-mgen-pixel-margin",
       "unit": "px",
@@ -2766,7 +3016,8 @@
     "/guiding/phd2/instance": {
       "default": 1,
       "editor": "integer",
-      "min": 0,
+      "max": 32,
+      "min": 1,
       "name": "profile.guiding-phd2-instance",
       "when": [
         {
@@ -2781,7 +3032,8 @@
     "/guiding/phd2/port": {
       "default": 4400,
       "editor": "integer",
-      "min": 0,
+      "max": 65535,
+      "min": 1,
       "name": "profile.guiding-phd2-port",
       "when": [
         {
@@ -2927,7 +3179,9 @@
     "/imaging/saveQueueLength": {
       "default": 2,
       "editor": "integer",
-      "min": 0,
+      "help": "profile.imaging-save-queue-length-help",
+      "max": 16,
+      "min": 1,
       "name": "profile.imaging-save-queue-length",
       "unitText": "profile.unit-frames"
     },
@@ -3041,7 +3295,8 @@
     },
     "/planetarium/c2a/port": {
       "editor": "integer",
-      "min": 0,
+      "max": 65535,
+      "min": 1,
       "name": "profile.planetarium-program-port",
       "when": [
         {
@@ -3068,7 +3323,8 @@
     },
     "/planetarium/cartesDuCiel/port": {
       "editor": "integer",
-      "min": 0,
+      "max": 65535,
+      "min": 1,
       "name": "profile.planetarium-program-port",
       "when": [
         {
@@ -3095,7 +3351,8 @@
     },
     "/planetarium/hnsky/port": {
       "editor": "integer",
-      "min": 0,
+      "max": 65535,
+      "min": 1,
       "name": "profile.planetarium-program-port",
       "when": [
         {
@@ -3153,7 +3410,8 @@
     },
     "/planetarium/stellarium/port": {
       "editor": "integer",
-      "min": 0,
+      "max": 65535,
+      "min": 1,
       "name": "profile.planetarium-program-port",
       "when": [
         {
@@ -3180,7 +3438,8 @@
     },
     "/planetarium/theSkyX/port": {
       "editor": "integer",
-      "min": 0,
+      "max": 65535,
+      "min": 1,
       "name": "profile.planetarium-program-port",
       "when": [
         {
@@ -3219,12 +3478,16 @@
     "/preview/stretch/shadowClipMad": {
       "default": -2.8,
       "editor": "number",
+      "max": 0,
+      "min": -20,
       "name": "profile.preview-stretch-shadow-clip-mad"
     },
     "/preview/stretch/targetMedian": {
       "default": 0.2,
       "editor": "number",
       "help": "profile.preview-stretch-target-median-help",
+      "max": 0.999,
+      "min": 0.001,
       "name": "profile.preview-stretch-target-median"
     },
     "/rotator/range": {
@@ -3247,58 +3510,68 @@
       "name": "profile.rotator-range"
     },
     "/rotator/rangeStartDeg": {
+      "below": 360,
       "default": 0.0,
       "editor": "number",
       "help": "profile.rotator-range-start-deg-help",
+      "min": 0,
       "name": "profile.rotator-range-start-deg",
       "unit": "°"
-    },
-    "/scheduler/defaultProject": {
-      "editor": "json",
-      "name": "profile.scheduler-default-project"
     },
     "/scheduler/exposureThrottlePercent": {
       "default": 125,
       "editor": "integer",
       "help": "profile.scheduler-exposure-throttle-percent-help",
-      "min": 0,
+      "max": 300,
+      "min": 100,
       "name": "profile.scheduler-exposure-throttle-percent",
       "unit": "%"
     },
     "/scheduler/idleWaitMaxS": {
       "default": 1800,
       "editor": "integer",
-      "min": 0,
+      "max": 86400,
+      "min": 60,
       "name": "profile.scheduler-idle-wait-max-s",
       "unit": "s"
     },
     "/scheduler/overheads/autofocusS": {
       "default": 180.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.scheduler-overheads-autofocus-s",
       "unit": "s"
     },
     "/scheduler/overheads/ditherS": {
       "default": 10.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.scheduler-overheads-dither-s",
       "unit": "s"
     },
     "/scheduler/overheads/filterChangeS": {
       "default": 10.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.scheduler-overheads-filter-change-s",
       "unit": "s"
     },
     "/scheduler/overheads/flipS": {
       "default": 300.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.scheduler-overheads-flip-s",
       "unit": "s"
     },
     "/scheduler/overheads/targetChangeS": {
       "default": 180.0,
       "editor": "number",
+      "max": 3600,
+      "min": 0,
       "name": "profile.scheduler-overheads-target-change-s",
       "unit": "s"
     },
@@ -3310,48 +3583,57 @@
     "/scheduler/retainChildren": {
       "default": 50,
       "editor": "integer",
-      "min": 0,
+      "max": 1000,
+      "min": 10,
       "name": "profile.scheduler-retain-children"
     },
     "/scheduler/weights/meridianWindow": {
       "default": 75,
       "editor": "integer",
+      "max": 100,
       "min": 0,
       "name": "profile.scheduler-weights-meridian-window"
     },
     "/scheduler/weights/moonTolerance": {
       "default": 0,
       "editor": "integer",
+      "max": 100,
       "min": 0,
       "name": "profile.scheduler-weights-moon-tolerance"
     },
     "/scheduler/weights/percentComplete": {
       "default": 50,
       "editor": "integer",
+      "max": 100,
       "min": 0,
       "name": "profile.scheduler-weights-percent-complete"
     },
     "/scheduler/weights/priority": {
       "default": 50,
       "editor": "integer",
+      "max": 100,
       "min": 0,
       "name": "profile.scheduler-weights-priority"
     },
     "/scheduler/weights/settingSoonest": {
       "default": 50,
       "editor": "integer",
+      "max": 100,
       "min": 0,
       "name": "profile.scheduler-weights-setting-soonest"
     },
     "/scheduler/weights/stickiness": {
       "default": 67,
       "editor": "integer",
+      "max": 100,
       "min": 0,
       "name": "profile.scheduler-weights-stickiness"
     },
     "/site/elevationM": {
       "default": 520.0,
       "editor": "number",
+      "max": 10000,
+      "min": -500,
       "name": "profile.site-elevation-m",
       "unit": "m"
     },
@@ -3365,6 +3647,8 @@
       "default": 48.137,
       "editor": "number",
       "help": "profile.site-latitude-deg-help",
+      "max": 90,
+      "min": -90,
       "name": "profile.site-latitude-deg",
       "unit": "°"
     },
@@ -3372,6 +3656,8 @@
       "default": 11.575,
       "editor": "number",
       "help": "profile.site-longitude-deg-help",
+      "max": 180,
+      "min": -180,
       "name": "profile.site-longitude-deg",
       "unit": "°"
     },
@@ -3395,6 +3681,8 @@
     "/telescope/altitudeKnobArcminPerTurn": {
       "editor": "number",
       "help": "profile.telescope-altitude-knob-arcmin-per-turn-help",
+      "max": 6000,
+      "min": 0.1,
       "name": "profile.telescope-altitude-knob-arcmin-per-turn",
       "nullable": true,
       "unit": "′"
@@ -3416,12 +3704,16 @@
     "/telescope/apertureMm": {
       "default": 51.0,
       "editor": "number",
+      "max": 10000,
+      "min": 1,
       "name": "profile.telescope-aperture-mm",
       "unit": "mm"
     },
     "/telescope/azimuthKnobArcminPerTurn": {
       "editor": "number",
       "help": "profile.telescope-azimuth-knob-arcmin-per-turn-help",
+      "max": 6000,
+      "min": 0.1,
       "name": "profile.telescope-azimuth-knob-arcmin-per-turn",
       "nullable": true,
       "unit": "′"
@@ -3448,6 +3740,8 @@
     "/telescope/flipEarliestMinutes": {
       "editor": "number",
       "help": "profile.telescope-flip-earliest-minutes-help",
+      "max": 60,
+      "min": 0,
       "name": "profile.telescope-flip-earliest-minutes",
       "nullable": true,
       "unit": "min"
@@ -3455,6 +3749,8 @@
     "/telescope/flipLatestMinutes": {
       "editor": "number",
       "help": "profile.telescope-flip-latest-minutes-help",
+      "max": 60,
+      "min": 0,
       "name": "profile.telescope-flip-latest-minutes",
       "nullable": true,
       "unit": "min"
@@ -3463,6 +3759,8 @@
       "default": 0.0,
       "editor": "number",
       "help": "profile.telescope-flip-pause-minutes-help",
+      "max": 60,
+      "min": 0,
       "name": "profile.telescope-flip-pause-minutes",
       "unit": "min"
     },
@@ -3476,12 +3774,16 @@
       "default": 250.0,
       "editor": "number",
       "help": "profile.telescope-focal-length-mm-help",
+      "max": 50000,
+      "min": 1,
       "name": "profile.telescope-focal-length-mm",
       "unit": "mm"
     },
     "/telescope/focalRatio": {
       "editor": "number",
       "help": "profile.telescope-focal-ratio-help",
+      "max": 100,
+      "min": 0.1,
       "name": "profile.telescope-focal-ratio",
       "nullable": true
     },
@@ -3525,6 +3827,25 @@
       "editor": "text",
       "name": "profile.telescope-mount-time-sync"
     },
+    "/telescope/mountType": {
+      "choices": [
+        {
+          "name": "profile.telescope-mount-type-as-reported",
+          "value": "asReported"
+        },
+        {
+          "name": "profile.telescope-mount-type-alt-azimuth",
+          "value": "altAzimuth"
+        },
+        {
+          "name": "profile.telescope-mount-type-equatorial",
+          "value": "equatorial"
+        }
+      ],
+      "editor": "text",
+      "help": "profile.telescope-mount-type-help",
+      "name": "profile.telescope-mount-type"
+    },
     "/telescope/name": {
       "default": "RedCat 51",
       "editor": "text",
@@ -3552,6 +3873,8 @@
     "/webWeather/pollIntervalS": {
       "default": 600.0,
       "editor": "number",
+      "max": 3600,
+      "min": 60,
       "name": "profile.web-weather-poll-interval-s",
       "unit": "s"
     },

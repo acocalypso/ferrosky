@@ -102,3 +102,5 @@ export function actions(done?: () => void) {
     progress: (key: string): JobRun | null => (runs[key]?.running ? runs[key] : null),
   };
 }
+
+export type Actions = ReturnType<typeof actions>;

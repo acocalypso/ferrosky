@@ -12,7 +12,7 @@ use ferrosky_core::CancellationToken;
 use ferrosky_core::bus::Emitter;
 use ferrosky_core::clock::{Clock, SystemClock};
 use ferrosky_core::coords::Equatorial;
-use ferrosky_core::error::{DeviceError, DeviceResult, ErrorKind};
+use ferrosky_core::error::{DeviceError, DeviceResult, ErrorKind, ErrorReason};
 use ferrosky_core::frame::FramePool;
 use ferrosky_core::kind::DeviceKind;
 use futures::FutureExt;
@@ -256,6 +256,7 @@ impl<W: CommonDriver> Core<W> {
             connected: false,
             faulted: false,
             last_error: None,
+            last_error_reason: None,
             device: descriptor,
             capabilities: None,
             status: None,
@@ -337,6 +338,7 @@ impl<W: CommonDriver> Core<W> {
                 self.tx.send_modify(|s| {
                     s.connected = true;
                     s.last_error = None;
+                    s.last_error_reason = None;
                     s.capabilities = Some(caps);
                     s.status = Some(status);
                 });
@@ -383,8 +385,10 @@ impl<W: CommonDriver> Core<W> {
     }
 
     fn note(&self, e: &DeviceError) {
-        let msg = e.message.clone();
-        self.tx.send_modify(|s| s.last_error = Some(msg));
+        self.tx.send_modify(|s| {
+            s.last_error = Some(e.message.clone());
+            s.last_error_reason.clone_from(&e.reason);
+        });
     }
 
     fn apply_hooks(&self, status: &mut W::Status) {
@@ -410,6 +414,7 @@ impl<W: CommonDriver> Core<W> {
                 self.tx.send_modify(|s| {
                     s.status = Some(st);
                     s.last_error = None;
+                    s.last_error_reason = None;
                 });
                 self.publish_state(changed);
                 Ok(out)
@@ -431,6 +436,7 @@ impl<W: CommonDriver> Core<W> {
             };
             self.tx.send_modify(|s| {
                 s.last_error = Some(error.message.clone());
+                s.last_error_reason.clone_from(&error.reason);
                 if W::INVALIDATE_STATUS_ON_ERROR {
                     s.status = None;
                 }
@@ -701,6 +707,10 @@ pub fn spawn_actor<A: Actor, C: Clone + Send + Sync + 'static, S: Clone + Send +
                 s.faulted = true;
                 s.connected = false;
                 s.last_error = Some(problem.clone());
+                s.last_error_reason = Some(ErrorReason {
+                    id: "device-driver-stopped".into(),
+                    args: std::collections::BTreeMap::new(),
+                });
                 s.status = None;
             });
             emitter.emit(EquipmentEvent::Faulted {

@@ -274,6 +274,17 @@ async fn json_rejections_are_problems() {
     .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     assert_eq!(v["code"], "invalid-argument");
+    assert_eq!(v["errors"][0]["pointer"], "/exposureS");
+    assert_eq!(v["errors"][0]["reason"], "value-invalid");
+
+    let (s, _, v) = send(
+        &app,
+        post(Some("application/json"), "{\"exposureS\": 1} x"),
+        "127.0.0.1",
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(v["code"], "bad-request");
 
     let (s, h, v) = send(&app, post(Some("text/plain"), "hi"), "127.0.0.1").await;
     assert_eq!(s, StatusCode::UNSUPPORTED_MEDIA_TYPE);

@@ -447,6 +447,18 @@ impl From<GuiderError> for ApiProblem {
             GuiderError::Busy => problem.with_reason("guider-busy", &[]),
             GuiderError::Cancelled => problem.with_reason("guider-cancelled", &[]),
             GuiderError::PeerReadOnly => problem.with_reason("peer-read-only", &[]),
+            GuiderError::InvalidState(detail) => {
+                problem.with_reason("guider-invalid-state", &[("detail", detail)])
+            }
+            GuiderError::Unsupported(detail) => {
+                problem.with_reason("guider-unsupported", &[("detail", detail)])
+            }
+            GuiderError::Timeout(detail) => {
+                problem.with_reason("guider-timeout", &[("detail", detail)])
+            }
+            GuiderError::Failed(detail) => {
+                problem.with_reason("guider-failed", &[("detail", detail)])
+            }
             _ => problem,
         }
     }

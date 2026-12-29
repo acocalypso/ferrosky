@@ -95,8 +95,13 @@ impl From<AdvancedGuiderError> for ApiProblem {
     fn from(error: AdvancedGuiderError) -> Self {
         match error {
             AdvancedGuiderError::Guider(error) => error.into(),
-            AdvancedGuiderError::NotFound(message) => Self::new(ProblemCode::NotFound, message),
-            AdvancedGuiderError::Invalid(message) => Self::new(ProblemCode::InvalidState, message),
+            AdvancedGuiderError::NotFound(message) => {
+                Self::new(ProblemCode::NotFound, message).with_reason("guider-entry-not-found", &[])
+            }
+            AdvancedGuiderError::Invalid(message) => {
+                Self::new(ProblemCode::InvalidState, message.clone())
+                    .with_reason("guider-invalid-state", &[("detail", message)])
+            }
             AdvancedGuiderError::CoachRejected {
                 code,
                 message,
@@ -107,7 +112,24 @@ impl From<AdvancedGuiderError> for ApiProblem {
                 } else {
                     ProblemCode::InvalidState
                 };
-                Self::new(problem, message)
+                let value = |name: &str| {
+                    parameters
+                        .get(name)
+                        .map_or_else(String::new, ToString::to_string)
+                };
+                let refused = Self::new(problem, message.clone());
+                let refused = match code.as_str() {
+                    "coach.busy" => refused.with_reason("coach-busy", &[]),
+                    "coach.nearPole" => refused.with_reason(
+                        "coach-near-pole",
+                        &[
+                            ("declination", value("declinationDeg")),
+                            ("max", value("maxDeclinationDeg")),
+                        ],
+                    ),
+                    _ => refused.with_reason("coach-not-started", &[("detail", message)]),
+                };
+                refused
                     .with("messageCode", code)
                     .with("messageParameters", parameters)
             }

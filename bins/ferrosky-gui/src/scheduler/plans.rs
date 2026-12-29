@@ -51,12 +51,15 @@ impl View {
                 let label = ui.label(l.t("scheduler-plan-name"));
                 ui.horizontal_wrapped(|ui| {
                     let field = ui
-                        .add(input(
-                            ui,
-                            &mut self.name,
-                            FieldWidth::Wide,
-                            l.t("scheduler-plan-name-hint"),
-                        ))
+                        .add(
+                            input(
+                                ui,
+                                &mut self.name,
+                                FieldWidth::Wide,
+                                l.t("scheduler-plan-name-hint"),
+                            )
+                            .char_limit(200),
+                        )
                         .labelled_by(label.id);
                     let ready = projects && !self.name.trim().is_empty();
                     let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));

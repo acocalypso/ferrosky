@@ -91,3 +91,6 @@ dialogs-access-revoke = { $name } widerrufen
 dialogs-access-confirm = Das Gerät oder die App verliert den Zugang sofort und muss sich neu anmelden.
 dialogs-access-confirm-revoke = Zugang widerrufen
 dialogs-access-keep = Behalten
+dialogs-remote-forget-ask = Diese Verbindung entfernen? Dort wird der Zugang dieses Rechners widerrufen. Beim nächsten Mal brauchst du wieder das Passwort.
+dialogs-remote-forget-confirm = Entfernen und widerrufen
+dialogs-remote-forget-keep = Verbindung behalten

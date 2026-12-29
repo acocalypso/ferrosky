@@ -327,10 +327,10 @@ pub(super) fn preflight(core: &CoreHandle, root: &Node) -> ApiResult<()> {
         if plugin_kind(&node.kind).is_some()
             && let Err(gap) = Item::find(plugins, &node.kind).and_then(|item| item.ready(plugins))
         {
-            errors.push(ValidationErrorItem {
-                pointer: pointer.clone(),
-                message: format!("{} ({}): {}", node.kind, node.id, gap.message),
-            });
+            errors.push(ValidationErrorItem::new(
+                pointer.clone(),
+                format!("{} ({}): {}", node.kind, node.id, gap.message),
+            ));
             gaps.push(gap);
         }
         for (list, children) in [

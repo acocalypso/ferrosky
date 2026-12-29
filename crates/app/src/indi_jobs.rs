@@ -188,6 +188,8 @@ mod tests {
             backend,
             installed,
             install: String::new(),
+            install_reason: None,
+            install_args: std::collections::BTreeMap::new(),
             driver: driver.map(str::to_owned),
         };
         let mut device = UsbDeviceDto {

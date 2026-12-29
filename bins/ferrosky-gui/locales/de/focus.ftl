@@ -81,3 +81,6 @@ focus-open-rig = Ausrüstung öffnen
 focus-edit-settings = Autofokus-Einstellungen bearbeiten
 focus-previous-step = Vorheriger Schritt
 focus-next-step = Nächster Schritt
+focus-why-camera-busy = Die Kamera nimmt gerade auf.
+focus-why-moving = Der Fokussierer fährt gerade.
+focus-why-unread = Der Fokussierer hat seine Position noch nicht gemeldet.

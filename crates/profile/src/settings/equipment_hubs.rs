@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::validate::{Violation, check_range, push};
+use crate::validate::{Violation, check_length, check_range, push};
 
 /// Credentials and polling for the web weather devices (`weatherweb:*`). Open-Meteo needs no
 /// key and uses the site location; the other services appear once their key is set.
@@ -25,12 +25,14 @@ pub struct WebWeatherSettings {
     #[schema(schema_with = crate::secret::schema)]
     pub weather_underground_api_key: String,
     /// Weather Underground personal weather station ID.
+    #[schema(max_length = 64)]
     pub weather_underground_station: String,
     /// The Weather Company API key.
     #[schema(schema_with = crate::secret::schema)]
     pub weather_company_api_key: String,
     /// Poll interval in seconds, 60 to 3600 (default 600). Each service raises it to its own
     /// minimum (120 s for `OpenWeatherMap`).
+    #[schema(minimum = 60.0, maximum = 3600.0)]
     pub poll_interval_s: f64,
 }
 
@@ -49,6 +51,8 @@ impl Default for WebWeatherSettings {
 impl WebWeatherSettings {
     pub(crate) fn validate(&self, p: &str, out: &mut Vec<Violation>) {
         check_range(out, p, "pollIntervalS", self.poll_interval_s, 60.0, 3600.0);
+        let station = &self.weather_underground_station;
+        check_length(out, p, "weatherUndergroundStation", station, 64);
         for (field, key) in [
             ("openWeatherMapApiKey", &self.open_weather_map_api_key),
             (

@@ -156,7 +156,7 @@ pub(super) async fn search(
     client
         .catalog_search(&CatalogQuery {
             q: Some(text.to_owned()),
-            limit: Some(20),
+            limit: Some(crate::targets::MATCHES),
             visible_tonight: filter.tonight.then_some(true),
             max_surface_brightness: filter.surface,
             ..CatalogQuery::default()

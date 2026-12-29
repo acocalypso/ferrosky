@@ -632,7 +632,7 @@ async fn rotate_to_measured(
     dev(rotator.move_to(target, &ctx.token).await)
 }
 
-fn camera_resource(camera: CameraSlot) -> ResourceId {
+pub(super) fn camera_resource(camera: CameraSlot) -> ResourceId {
     ResourceId(match camera {
         CameraSlot::Camera => "camera",
         CameraSlot::GuideCamera => "guideCamera",

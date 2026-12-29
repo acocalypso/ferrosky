@@ -118,9 +118,11 @@
     return params;
   }
 
+  /** The longest exposure a step takes: a day. */
+  const MAX_EXPOSURE_S = 86_400;
   const invalid = $derived(
     exposure &&
-      ((exposureS !== null && !(exposureS > 0 && exposureS <= 3600)) ||
+      ((exposureS !== null && !(exposureS > 0 && exposureS <= MAX_EXPOSURE_S)) ||
         (count !== null && !(Number.isInteger(count) && count >= 1 && count <= 10_000)) ||
         (gain !== null && !Number.isInteger(gain))),
   );
@@ -244,7 +246,7 @@
         >
           {#if exposure}
             {#if !expressions.includes("exposureS")}
-              <NumberInput invalidText={t("sequence.field.number")} rangeText={t("sequence.field.exposureRange")} label={t("sequence.field.exposure")} unit="s" min={0.001} max={3600} bind:value={exposureS} />
+              <NumberInput invalidText={t("sequence.field.number")} rangeText={t("sequence.field.exposureRange")} label={t("sequence.field.exposure")} unit="s" min={0.001} max={MAX_EXPOSURE_S} bind:value={exposureS} />
             {/if}
             {#if !expressions.includes("count")}
               <NumberInput invalidText={t("sequence.field.number")} rangeText={t("sequence.field.countRange")} label={t("sequence.field.count")} min={1} max={10_000} decimals={0} bind:value={count} />
@@ -259,7 +261,7 @@
             <TextInput label={t("sequence.field.filter")} help={t("sequence.field.filterTyped")} bind:value={filter} />
           {/if}
           {#if expressions.length > 0}<p class="muted">{t("sequence.expressions")}</p>{/if}
-          <Button type="submit" variant="primary" busy={live.pending === "edit"} disabled={invalid || outdated} disabledReason={blocked}>
+          <Button type="submit" variant="primary" busy={live.pending === "edit"} disabledReason={blocked ?? (invalid || outdated ? t(outdated ? "sequence.changedElsewhere" : "sequence.field.number") : undefined)}>
             {t("sequence.save")}
           </Button>
         </form>

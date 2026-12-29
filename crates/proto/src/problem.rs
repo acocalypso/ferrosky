@@ -260,11 +260,298 @@ pub struct ValidationErrorItem {
     pub pointer: String,
     /// Message.
     pub message: String,
+    /// Stable id of what is wrong with the value (`value-out-of-range`, ...), for clients that
+    /// show it in their own language.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// Named arguments of [`reason`](Self::reason), for example `min` and `max`.
+    #[serde(default)]
+    pub reason_args: BTreeMap<String, String>,
+}
+
+impl ValidationErrorItem {
+    /// An item with the reason that follows from `message`.
+    pub fn new(pointer: impl Into<String>, message: impl Into<String>) -> Self {
+        let message = message.into();
+        let (reason, args) = refusal_reason(&message);
+        Self {
+            pointer: pointer.into(),
+            reason: Some(reason.to_owned()),
+            reason_args: args
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect(),
+            message,
+        }
+    }
+}
+
+/// Every reason [`ValidationErrorItem::new`] gives; each has a text in the interfaces.
+pub const VALUE_REASONS: &[&str] = &[
+    "value-at-least",
+    "value-at-most",
+    "value-below",
+    "value-duplicate",
+    "value-empty",
+    "value-flip-order",
+    "value-hfd-order",
+    "value-host",
+    "value-invalid",
+    "value-length",
+    "value-odd",
+    "value-out-of-range",
+    "value-port-name",
+    "value-positive",
+    "value-required",
+    "value-taken",
+    "value-template-braces",
+    "value-template-token",
+    "value-topic",
+    "value-unsupported",
+    "value-url",
+    "value-whole-number",
+];
+
+/// The limits of the type serde names, as in "invalid value: integer `300`, expected u8".
+fn integer_type(message: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
+    let (found, expected) = message.split_once(", expected ")?;
+    let (min, max) = match expected.split_whitespace().next()? {
+        "u8" => (0, i64::from(u8::MAX)),
+        "u16" => (0, i64::from(u16::MAX)),
+        "u32" => (0, i64::from(u32::MAX)),
+        "i32" => (i64::from(i32::MIN), i64::from(i32::MAX)),
+        "u64" | "usize" if found.starts_with("invalid value: integer `-") => {
+            return Some(("value-at-least", vec![("min", "0".to_owned())]));
+        }
+        "u64" | "usize" | "i64" => (0, 0),
+        _ => return None,
+    };
+    if found.starts_with("invalid type: floating point") {
+        return Some(("value-whole-number", Vec::new()));
+    }
+    (found.starts_with("invalid value: integer") && max > 0).then(|| {
+        let limits = vec![("min", min.to_string()), ("max", max.to_string())];
+        ("value-out-of-range", limits)
+    })
+}
+
+/// The reason id and its arguments for the English text of a refused value.
+///
+/// The validators of the crates word a limit in a few fixed ways. A text without a known wording
+/// is `value-invalid` and goes along as `detail`.
+fn refusal_reason(message: &str) -> (&'static str, Vec<(&'static str, String)>) {
+    let number = |text: &str| {
+        let text = text
+            .trim_start_matches(['[', '('])
+            .trim_end_matches([']', ')', ',', '.']);
+        text.parse::<f64>().is_ok().then(|| text.to_owned())
+    };
+    let first = |text: &str| number(text.split_whitespace().next().unwrap_or_default());
+    // "between 1 and 5", "in [1, 5]", "in 1..=5", "1 to 64 characters"
+    let range = |text: &str| -> Option<(String, String, bool)> {
+        if let Some((_, rest)) = text.split_once("between ") {
+            let (min, rest) = rest.split_once(" and ")?;
+            return Some((number(min)?, first(rest)?, false));
+        }
+        if let Some((_, rest)) = text.split_once(" in ") {
+            if let Some((min, max)) = rest.split_once("..=") {
+                return Some((number(min)?, first(max)?, false));
+            }
+            let (min, max) = rest.split_once(", ")?;
+            let open = max.split_whitespace().next()?.ends_with(')');
+            return Some((number(min)?, first(max)?, open));
+        }
+        None
+    };
+    let length = |text: &str| -> Option<(String, String)> {
+        let (before, rest) = text.split_once(" to ").or_else(|| text.split_once('–'))?;
+        let min = number(before.split_whitespace().last()?)?;
+        let max = first(rest)?;
+        let unit = rest.split_whitespace().skip(1).take(2);
+        unit.into_iter()
+            .any(|word| word.starts_with("character"))
+            .then_some((min, max))
+    };
+    if let Some(reason) = integer_type(message) {
+        return reason;
+    }
+    if let Some(limits) = message.strip_prefix("must be an odd number from ")
+        && let Some((min, max)) = limits.split_once(" to ")
+    {
+        let limits = vec![("min", min.to_owned()), ("max", max.to_owned())];
+        return ("value-odd", limits);
+    }
+    if let Some((min, max)) = length(message) {
+        return ("value-length", vec![("min", min), ("max", max)]);
+    }
+    if let Some((min, max, _)) = range(message) {
+        return ("value-out-of-range", vec![("min", min), ("max", max)]);
+    }
+    let after = |words: &str| message.split_once(words).and_then(|(_, rest)| first(rest));
+    if let Some(max) = after("at most ") {
+        if message.contains("characters") {
+            return ("value-length", vec![("min", "0".to_owned()), ("max", max)]);
+        }
+        return ("value-at-most", vec![("max", max)]);
+    }
+    if let Some(min) = after("at least ") {
+        return ("value-at-least", vec![("min", min)]);
+    }
+    if let Some(max) = after("must be below ") {
+        return ("value-below", vec![("max", max)]);
+    }
+    if let Some(token) = message.strip_prefix("unknown token ") {
+        let name = token.trim_matches('\'').to_owned();
+        return ("value-template-token", vec![("name", name)]);
+    }
+    match message {
+        _ if message.starts_with("duplicate ") => ("value-duplicate", Vec::new()),
+        "must not be empty" | "must be nonempty" => ("value-empty", Vec::new()),
+        "must be positive"
+        | "must be greater than zero"
+        | "must be above zero"
+        | "must be > 0"
+        | "must be finite and positive"
+        | "must be a positive encoder step count" => ("value-positive", Vec::new()),
+        "must be 1 to 65535" => (
+            "value-out-of-range",
+            vec![("min", "1".to_owned()), ("max", "65535".to_owned())],
+        ),
+        "must be a host name or address" | "invalid INDI hostname or IP address" => {
+            ("value-host", Vec::new())
+        }
+        "is not a port name" | "is not a port name or network address" => {
+            ("value-port-name", Vec::new())
+        }
+        "must be greater than minHfdPx" => ("value-hfd-order", Vec::new()),
+        "must not be before flipEarliestMinutes" => ("value-flip-order", Vec::new()),
+        "must be nonnegative" | "must be >= 0" | "must be finite and non-negative" => {
+            ("value-at-least", vec![("min", "0".to_owned())])
+        }
+        "is required" | "required" => ("value-required", Vec::new()),
+        _ if message.ends_with(" is required") => ("value-required", Vec::new()),
+        "must be an http or https URL" => ("value-url", Vec::new()),
+        "1 to 64 letters, digits, hyphens or underscores" => ("value-topic", Vec::new()),
+        "unmatched closing brace" | "unclosed opening brace" => {
+            ("value-template-braces", Vec::new())
+        }
+        "another channel already has this name" => ("value-taken", Vec::new()),
+        "setting is not supported by the camera" => ("value-unsupported", Vec::new()),
+        _ => ("value-invalid", vec![("detail", message.to_owned())]),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[allow(clippy::too_many_lines, reason = "one table of wordings")]
+    fn a_refused_value_gets_its_reason_from_the_wording_of_the_limit() {
+        for (message, reason, args) in [
+            (
+                "must be between -80 and 40",
+                "value-out-of-range",
+                "max=40 min=-80",
+            ),
+            (
+                "must be in [0, 360) degrees",
+                "value-out-of-range",
+                "max=360 min=0",
+            ),
+            (
+                "must be in 0.01..=30",
+                "value-out-of-range",
+                "max=30 min=0.01",
+            ),
+            (
+                "limit must be in 1..=500",
+                "value-out-of-range",
+                "max=500 min=1",
+            ),
+            (
+                "must be 1 to 200 characters",
+                "value-length",
+                "max=200 min=1",
+            ),
+            (
+                "a token name has 1 to 64 printable characters",
+                "value-length",
+                "max=64 min=1",
+            ),
+            ("at most 500 characters", "value-length", "max=500 min=0"),
+            (
+                "exposureS must be at most 3600",
+                "value-at-most",
+                "max=3600",
+            ),
+            (
+                "exposureS must be at least 0.001",
+                "value-at-least",
+                "min=0.001",
+            ),
+            ("must be below 360", "value-below", "max=360"),
+            (
+                "invalid value: integer `300`, expected u8",
+                "value-out-of-range",
+                "max=255 min=0",
+            ),
+            (
+                "invalid value: integer `-1`, expected u64",
+                "value-at-least",
+                "min=0",
+            ),
+            (
+                "invalid type: floating point `2.5`, expected u32",
+                "value-whole-number",
+                "",
+            ),
+            (
+                "must be an odd number from 5 to 31",
+                "value-odd",
+                "max=31 min=5",
+            ),
+            (
+                "must be 1 to 65535",
+                "value-out-of-range",
+                "max=65535 min=1",
+            ),
+            ("must be > 0", "value-positive", ""),
+            ("must be >= 0", "value-at-least", "min=0"),
+            ("duplicate slot", "value-duplicate", ""),
+            ("must be a host name or address", "value-host", ""),
+            (
+                "must be below maxAltDeg",
+                "value-invalid",
+                "detail=must be below maxAltDeg",
+            ),
+            ("must be nonnegative", "value-at-least", "min=0"),
+            ("must not be empty", "value-empty", ""),
+            ("the webhook URL is required", "value-required", ""),
+            ("must be an http or https URL", "value-url", ""),
+            (
+                "1 to 64 letters, digits, hyphens or underscores",
+                "value-topic",
+                "",
+            ),
+            ("unknown token 'foo'", "value-template-token", "name=foo"),
+            (
+                "give 1 to 64 images",
+                "value-invalid",
+                "detail=give 1 to 64 images",
+            ),
+        ] {
+            let item = ValidationErrorItem::new("/x", message);
+            let found: Vec<_> = item
+                .reason_args
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect();
+            assert_eq!(item.reason.as_deref(), Some(reason), "{message}");
+            assert_eq!(found.join(" "), args, "{message}");
+            assert!(VALUE_REASONS.contains(&reason));
+        }
+    }
 
     #[test]
     fn code_is_kebab_case() {

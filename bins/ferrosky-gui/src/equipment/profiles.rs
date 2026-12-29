@@ -172,7 +172,7 @@ impl DialogState {
             crate::nina_import::request_open(ui.ctx());
         }
         if ui
-            .add(Button::quiet(language.t("equipment-close")))
+            .add(Button::secondary(language.t("equipment-close")))
             .clicked()
         {
             self.open = false;

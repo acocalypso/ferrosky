@@ -84,11 +84,14 @@ pub enum Backlash {
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunOptions {
     /// Encoder spacing between adjacent samples.
+    #[schema(minimum = 1)]
     pub step_size: u32,
     /// Odd number of positions centred around the starting position. The sweep measures up to
     /// as many again when the best focus turns out to be close to one end.
+    #[schema(minimum = 5, maximum = 31)]
     pub samples: u8,
     /// Number of frames combined into one point.
+    #[schema(minimum = 1, maximum = 16)]
     pub frames_per_point: u8,
     /// Image quantity to optimize.
     pub metric: Metric,
@@ -97,10 +100,12 @@ pub struct RunOptions {
     /// Curve fitting method.
     pub fit: FitMethod,
     /// Minimum acceptable coefficient of determination.
+    #[schema(minimum = 0.0, maximum = 1.0)]
     pub min_r_squared: f64,
     /// Optional focuser compensation.
     pub backlash: Backlash,
     /// Mechanical settling delay after moving.
+    #[schema(maximum = 60000)]
     pub settle_ms: u64,
     /// Keep a small preview and the star list of each step in memory for the Focus view.
     ///

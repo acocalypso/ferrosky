@@ -10,11 +10,11 @@ rig-state-connected = Verbunden
 rig-state-fault = Fehler
 rig-group-imaging = Aufnahme
 rig-group-observatory = Sternwarte
-rig-profile-and-session = Profil und Sitzung
 rig-driver-properties = Mehr vom Treiber
 rig-properties-refresh = Aktualisieren
 rig-property-yes = Ja
 rig-property-no = Nein
+rig-property-range = Zahl im Bereich { $range } eingeben.
 
 rig-add-device = Weiteres Gerät hinzufügen
 rig-add-title = Gerät hinzufügen

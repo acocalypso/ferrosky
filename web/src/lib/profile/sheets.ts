@@ -40,6 +40,7 @@ export interface Row {
   min?: number;
   /** The value must be greater than this. */
   above?: number;
+  below?: number;
   max?: number;
   default?: unknown;
   choices?: Choice[];

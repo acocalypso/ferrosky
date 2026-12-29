@@ -69,15 +69,18 @@ impl ApiProblem {
     /// `422 validation-failed` with a JSON Pointer error list.
     #[must_use]
     pub fn validation(errors: Vec<ValidationErrorItem>) -> Self {
-        Self::new(ProblemCode::ValidationFailed, "request validation failed").with("errors", errors)
+        let mut problem = Self::new(ProblemCode::ValidationFailed, "request validation failed");
+        // The first item speaks for the request where a client shows one text.
+        if let Some(first) = errors.first() {
+            problem.0.reason.clone_from(&first.reason);
+            problem.0.reason_args.clone_from(&first.reason_args);
+        }
+        problem.with("errors", errors)
     }
 
     /// Shorthand for `422 validation-failed` with one error.
     pub fn validation_one(pointer: &str, message: impl Into<String>) -> Self {
-        Self::validation(vec![ValidationErrorItem {
-            pointer: pointer.to_owned(),
-            message: message.into(),
-        }])
+        Self::validation(vec![ValidationErrorItem::new(pointer, message)])
     }
 
     /// The problem code.

@@ -265,7 +265,10 @@ fn compact_view(
 pub(super) struct Panel {
     options: Options,
     session: Option<PolarSessionDto>,
+    /// A start or a command of this page is on its way.
     session_pending: bool,
+    /// The session is being read; the controls stay usable meanwhile.
+    refresh_pending: bool,
     next_refresh: Option<Instant>,
     seeking: bool,
     next_seek: Option<Instant>,
@@ -301,11 +304,11 @@ impl Panel {
         &mut self,
         visible: bool,
     ) -> impl Iterator<Item = Request> + use<> {
-        let refresh = if !self.session_pending
+        let refresh = if !(self.session_pending || self.refresh_pending)
             && self.next_refresh.is_none_or(|next| Instant::now() >= next)
             && let Some(id) = self.active().map(|session| session.id)
         {
-            self.session_pending = true;
+            self.refresh_pending = true;
             Some(Request::Refresh(id))
         } else {
             None
@@ -352,7 +355,7 @@ impl Panel {
                 }
             }
             Update::Refreshed(result) => {
-                self.session_pending = false;
+                self.refresh_pending = false;
                 self.next_refresh = Some(Instant::now() + REFRESH_INTERVAL);
                 match result {
                     Ok(session) => {
@@ -510,6 +513,7 @@ impl Panel {
     ) -> Option<Request> {
         Card::new()
             .title(l.t("polar-polar-alignment-setup"))
+            .fill_width()
             .show(ui, |ui| {
                 self.options.show(ui, l);
                 let has_camera = devices.is_some_and(|devices| devices.camera.connected);

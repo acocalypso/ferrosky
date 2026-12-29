@@ -10,9 +10,12 @@ use eframe::egui;
 use ferrosky_autofocus::run::{FocusStep, StepStar};
 use ferrosky_proto::Uuid;
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 /// Runs whose previews the daemon keeps, and so the GUI.
 const KEPT_RUNS: usize = 2;
+/// Pause before a failed preview is asked for again.
+const RETRY: Duration = Duration::from_secs(5);
 /// Previews fetched at the same time.
 pub(super) const IN_FLIGHT: usize = 2;
 
@@ -26,6 +29,8 @@ pub(super) enum Preview {
     Ready(egui::TextureHandle),
     /// The daemon no longer has it, or it never made one.
     Expired,
+    /// The request failed at this time; it is sent again a little later.
+    Failed(Instant),
 }
 
 /// Preview textures and star lists of the last two runs.
@@ -77,11 +82,8 @@ impl Previews {
         self.images.insert((run, index), Preview::Loading);
     }
 
-    pub(super) fn set(&mut self, run: Uuid, index: u16, image: Option<egui::ColorImage>) {
-        self.images.insert(
-            (run, index),
-            image.map_or(Preview::Expired, Preview::Decoded),
-        );
+    pub(super) fn set(&mut self, run: Uuid, index: u16, preview: Preview) {
+        self.images.insert((run, index), preview);
     }
 
     pub(super) fn stars(&self, run: Uuid, index: u16) -> Option<&Option<Vec<StepStar>>> {
@@ -120,7 +122,12 @@ impl Previews {
 
     /// Whether a request for this step's preview is still worth sending.
     pub(super) fn wants(&self, run: Uuid, step: &FocusStep) -> bool {
-        step.preview.is_some() && !self.images.contains_key(&(run, step.index))
+        step.preview.is_some()
+            && match self.images.get(&(run, step.index)) {
+                None => true,
+                Some(Preview::Failed(at)) => at.elapsed() >= RETRY,
+                Some(_) => false,
+            }
     }
 }
 
@@ -232,7 +239,7 @@ impl Strip<'_> {
             && self.run.is_some_and(|run| {
                 matches!(
                     previews.state(run, step.index),
-                    None | Some(Preview::Loading)
+                    None | Some(Preview::Loading | Preview::Failed(_))
                 )
             });
         let texture = self

@@ -1437,7 +1437,7 @@ fn xisf_options(settings: XisfSettings) -> XisfWriteOptions {
             ProfileXisfChecksum::Sha3_256 => XisfChecksum::Sha3_256,
             ProfileXisfChecksum::Sha3_512 => XisfChecksum::Sha3_512,
         },
-        shuffle: settings.shuffle,
+        shuffle: settings.shuffle && settings.compression != ProfileXisfCompression::None,
         sync: false,
     }
 }

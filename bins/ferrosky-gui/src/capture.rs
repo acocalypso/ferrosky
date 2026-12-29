@@ -232,12 +232,17 @@ struct History {
     error: Option<String>,
 }
 
+/// Longest exposure where the camera names none, seconds; the daemon uses the same.
+const MAX_EXPOSURE_S: f64 = 86_400.0;
+
 /// A running exposure keeps its abort path even if the device link drops.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum CameraState {
     Disconnected,
     Idle,
     Busy,
+    /// A sequence or a flat run has the camera, also between its pictures.
+    Sequence,
 }
 
 /// A read-only view of the current workstation.
@@ -251,6 +256,8 @@ pub(super) struct Workspace<'a> {
     pub(super) progress: Option<(f32, String)>,
     pub(super) target: Option<&'a str>,
     pub(super) hide_inspector: bool,
+    /// Lower edge of the visible page before it scrolls, down to which the picture reaches.
+    pub(super) bottom: f32,
 }
 
 /// Command emitted by the visible Capture controls.
@@ -801,37 +808,7 @@ impl Panel {
         if !tools || self.image.is_none() {
             self.image_only = false;
         }
-        let toggle = ui
-            .horizontal_wrapped(|ui| {
-                title(ui, TitleLevel::Area, language.t("capture-title"));
-                if !tools {
-                    return None;
-                }
-                if self.image.is_some() {
-                    let label = if self.image_only {
-                        language.t("capture-back-controls")
-                    } else {
-                        language.t("capture-image-only")
-                    };
-                    if ui.add(Button::secondary(label)).clicked() {
-                        self.image_only = !self.image_only;
-                    }
-                    let shown = self.shown_image();
-                    self.marks.switch(ui, shown, language);
-                    if self.image_only {
-                        return None;
-                    }
-                }
-                let label = if workspace.hide_inspector {
-                    language.t("capture-show-tools")
-                } else {
-                    language.t("capture-hide-tools")
-                };
-                ui.add(Button::secondary(label))
-                    .clicked()
-                    .then_some(Action::HideInspector(!workspace.hide_inspector))
-            })
-            .inner;
+        let toggle = self.page_tools(ui, workspace, tools);
         let action = if self.image_only {
             None
         } else {
@@ -878,12 +855,67 @@ impl Panel {
             }
         }
         ui.add_space(crate::theme::space(ui).inline);
-        if !tools || workspace.hide_inspector || self.image_only {
-            self.viewport(ui, workspace);
-            return action;
-        }
-        let solve = self.still_workspace(ui, workspace);
+        let least = theme::tokens(ui.ctx()).size.thumb * 2.5;
+        let size = egui::vec2(
+            ui.available_width(),
+            (workspace.bottom - ui.cursor().top()).max(least),
+        );
+        let column = egui::Layout::top_down(egui::Align::Min);
+        let solve = ui
+            .allocate_ui_with_layout(size, column, |ui| {
+                if !tools || workspace.hide_inspector || self.image_only {
+                    self.viewport(ui, workspace);
+                    None
+                } else {
+                    self.still_workspace(ui, workspace)
+                }
+            })
+            .inner;
         action.or(solve)
+    }
+
+    /// The row above the controls: picture alone, star marks and the tools column.
+    fn page_tools(
+        &mut self,
+        ui: &mut egui::Ui,
+        workspace: &Workspace<'_>,
+        tools: bool,
+    ) -> Option<Action> {
+        let language = workspace.language;
+        // The tab above already names the page where the room is short.
+        let titled = ui.available_width() >= 900.0;
+        ui.horizontal_wrapped(|ui| {
+            if titled {
+                title(ui, TitleLevel::Area, language.t("capture-title"));
+            }
+            if !tools {
+                return None;
+            }
+            if self.image.is_some() {
+                let label = if self.image_only {
+                    language.t("capture-back-controls")
+                } else {
+                    language.t("capture-image-only")
+                };
+                if ui.add(Button::secondary(label)).clicked() {
+                    self.image_only = !self.image_only;
+                }
+                let shown = self.shown_image();
+                self.marks.switch(ui, shown, language);
+                if self.image_only {
+                    return None;
+                }
+            }
+            let label = if workspace.hide_inspector {
+                language.t("capture-show-tools")
+            } else {
+                language.t("capture-hide-tools")
+            };
+            ui.add(Button::secondary(label))
+                .clicked()
+                .then_some(Action::HideInspector(!workspace.hide_inspector))
+        })
+        .inner
     }
 
     fn still_workspace(&mut self, ui: &mut egui::Ui, workspace: &Workspace<'_>) -> Option<Action> {
@@ -969,6 +1001,13 @@ impl Panel {
                 action = Some(Action::Abort);
             }
         });
+        if workspace.camera == CameraState::Sequence {
+            crate::theme::components::status_text(
+                ui,
+                crate::theme::components::Severity::Info,
+                language.t("capture-why-sequence"),
+            );
+        }
         // Without a picture the empty viewport says the same.
         if workspace.camera == CameraState::Disconnected && self.image.is_some() {
             crate::theme::components::status_text(
@@ -1004,13 +1043,19 @@ impl Panel {
     }
 
     fn exposure_options(&mut self, ui: &mut egui::Ui, language: Language) {
-        let exposure_range = self
-            .options
-            .camera
-            .as_ref()
-            .map_or(0.001..=86_400.0, |camera| {
-                camera.exposure_min_s..=camera.exposure_max_s
-            });
+        let exposure_range =
+            self.options
+                .camera
+                .as_ref()
+                .map_or(0.001..=MAX_EXPOSURE_S, |camera| {
+                    // A driver that names no longest exposure reports zero.
+                    let max = if camera.exposure_max_s > 0.0 {
+                        camera.exposure_max_s
+                    } else {
+                        MAX_EXPOSURE_S
+                    };
+                    camera.exposure_min_s.min(max)..=max
+                });
         let label = ui.label(language.t("guide-log-exposure"));
         ui.add(
             crate::theme::components::number_drag(&mut self.exposure)
@@ -1062,18 +1107,19 @@ impl Panel {
     }
 
     fn capture_options(&mut self, ui: &mut egui::Ui, language: Language) {
-        if let Some(camera) = &self.options.camera {
-            readout_selector(
-                ui,
-                language,
-                &camera.readout_modes,
-                &mut self.readout_mode,
-                true,
-            );
-        }
         egui::CollapsingHeader::new(language.t("capture-capture-settings"))
             .id_salt("capture-settings")
             .show(ui, |ui| {
+                // Not above the picture: with every device connected a small window has no room.
+                if let Some(camera) = &self.options.camera {
+                    readout_selector(
+                        ui,
+                        language,
+                        &camera.readout_modes,
+                        &mut self.readout_mode,
+                        true,
+                    );
+                }
                 ui.horizontal_wrapped(|ui| {
                     if let Some(camera) = &self.options.camera {
                         for (label, caps, value) in [
@@ -1474,7 +1520,12 @@ impl Panel {
                     Live::Idle if self.image_error.is_some() => {
                         language.t("capture-no-image-display")
                     }
-                    Live::Idle if workspace.camera == CameraState::Busy => {
+                    Live::Idle
+                        if matches!(
+                            workspace.camera,
+                            CameraState::Busy | CameraState::Sequence
+                        ) =>
+                    {
                         language.t("capture-waiting-first-image")
                     }
                     Live::Idle if workspace.camera == CameraState::Idle => {
@@ -1774,6 +1825,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_picture_keeps_its_height_where_the_controls_fill_the_window() {
+        let height = |bottom: f32| {
+            let mut capture = Panel::default();
+            let mut used = 0.0;
+            let mut themed = false;
+            egui_kittest::Harness::builder()
+                .with_size(egui::vec2(700.0, 900.0))
+                .build_ui(|ui| {
+                    // The text styles of the theme hold from the next frame on.
+                    if !std::mem::replace(&mut themed, true) {
+                        Theme::Night.apply(ui.ctx());
+                        return;
+                    }
+                    let top = ui.cursor().top();
+                    let workspace = Workspace {
+                        theme: Theme::Night,
+                        language: Language::German,
+                        max_texture: 1024,
+                        ready: true,
+                        mode: Mode::Simple,
+                        camera: CameraState::Idle,
+                        progress: None,
+                        target: None,
+                        hide_inspector: false,
+                        bottom: top + bottom,
+                    };
+                    capture.show(ui, &workspace);
+                    used = ui.min_rect().bottom() - top;
+                })
+                .run_steps(3);
+            used
+        };
+        assert!(height(50.0) >= 240.0, "{}", height(50.0));
+        assert!((height(600.0) - 600.0).abs() < 2.0, "{}", height(600.0));
     }
 
     #[test]

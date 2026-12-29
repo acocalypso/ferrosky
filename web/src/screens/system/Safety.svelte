@@ -4,7 +4,7 @@
   /* Observatory state, "open" and "secure". Stop is in the shell. */
   import { ApiProblem, api, unwrap, type Schemas } from "$core/api";
   import { formatNumber } from "$core/format";
-  import { problemText, t } from "$core/i18n.svelte";
+  import { problemText, reasonText, t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
   import { Badge, Button, Card, ProgressBar, Stat, Switch, confirm } from "$ui";
   import { blocked, fail, known } from "./common";
@@ -204,7 +204,7 @@
             <strong>{stepName(step.step)}</strong>
             <Badge label={t(`system.safety.status.${step.status}`)} tone={stepTone[step.status]} />
           </span>
-          {#if step.status === "failed"}<span lang="en">{step.message}</span>{/if}
+          {#if step.status === "failed"}<span>{reasonText(step.reason, step.reasonArgs, step.message)}</span>{/if}
         </li>
       {/each}
     </ul>

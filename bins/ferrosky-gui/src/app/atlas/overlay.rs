@@ -229,7 +229,13 @@ impl App {
         self.atlas_notices(ctx, ui, lang);
         let (mount, camera) = self.target_readiness();
         let live = self.atlas.nav.live;
-        let reason = self.atlas_reason(mount, camera, lang);
+        let connected = self
+            .snapshot
+            .as_ref()
+            .is_some_and(|s| s.devices.mount.connected);
+        let reason = connected
+            .then(|| self.atlas_reason(mount, camera, lang))
+            .flatten();
         let mut action = None;
         let mut buttons = |ui: &mut egui::Ui| {
             let go = if camera {
@@ -237,13 +243,16 @@ impl App {
             } else {
                 ("targets-slew", TargetAction::Slew)
             };
-            let response = ui.add_enabled(mount && live, Button::primary(lang.t(go.0)));
-            let response = match reason {
-                Some(reason) => response.on_disabled_hover_text(reason),
-                None => response,
-            };
-            if response.clicked() {
-                action = Some(go.1);
+            // Without a connected mount there is nothing to move.
+            if connected {
+                let response = ui.add_enabled(mount && live, Button::primary(lang.t(go.0)));
+                let response = match reason {
+                    Some(reason) => response.on_disabled_hover_text(reason),
+                    None => response,
+                };
+                if response.clicked() {
+                    action = Some(go.1);
+                }
             }
             if ui
                 .add(Button::secondary(lang.t("atlas-sequence")))

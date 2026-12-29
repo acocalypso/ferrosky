@@ -144,7 +144,9 @@ pub(crate) fn show(
     let mut field = Field::new(language.t("equipment-device"))
         .hint(language.t("equipment-no-device"))
         .read_only(locked || input.busy);
-    if locked {
+    if input.connecting.is_some() {
+        field = field.help(language.t("equipment-connecting-help"));
+    } else if input.connected {
         field = field.help(language.t("equipment-disconnect-to-change"));
     } else if input.choices.is_some_and(<[DeviceDescriptorDto]>::is_empty) && input.fixed.is_none()
     {

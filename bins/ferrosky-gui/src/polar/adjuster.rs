@@ -254,6 +254,7 @@ impl Adjuster {
         let dto = self.dto.take()?;
         let request = Card::new()
             .title(l.t("polar-adjuster-title"))
+            .fill_width()
             .show(ui, |ui| {
                 if let Some(error) = &self.error {
                     Banner::new(Severity::Danger, error).show(ui);
@@ -632,13 +633,22 @@ fn port_choice(ui: &mut egui::Ui, port: &mut String, ports: Option<&[SerialPortD
         .iter()
         .map(|(name, label)| (name.clone(), label.as_str()))
         .collect();
-    if options.is_empty() {
-        ui.label(l.t("polar-adjuster-no-ports"));
-    } else {
+    if !options.is_empty() {
         Field::new(l.t("polar-adjuster-port"))
             .hint(l.t("polar-adjuster-port-choose"))
             .choice(ui, port, &options);
+        return;
     }
+    ui.label(l.t("polar-adjuster-no-ports"));
+    // The port can be known without being listed: a udev name, or a container without the list.
+    let id = ui.scope_id().with("typed-port");
+    let mut typed = ui.data_mut(|data| data.get_temp::<String>(id).unwrap_or_default());
+    let field = Field::new(l.t("polar-adjuster-port")).text(ui, &mut typed);
+    if field.lost_focus() && !typed.trim().is_empty() {
+        typed.trim().clone_into(port);
+        typed.clear();
+    }
+    ui.data_mut(|data| data.insert_temp(id, typed));
 }
 
 fn arrows(axis: PolarAdjusterAxis) -> [(f64, Glyph); 2] {

@@ -4,6 +4,7 @@
 //! What only the driver of a device knows, in Advanced mode: `GET /devices/{kind}/properties`.
 //! What can be changed has a control and takes effect at once, the rest is a list of values.
 
+use crate::i18n::tr;
 use crate::settings_panel::{choose, labelled};
 use crate::theme::{
     self,
@@ -57,6 +58,8 @@ pub(super) struct Properties {
     error: Option<String>,
     /// The text being typed and the name of its property.
     draft: Option<(String, String)>,
+    /// The property whose typed value cannot be sent, and why.
+    refused: Option<(String, String)>,
 }
 
 impl Properties {
@@ -125,10 +128,17 @@ impl Properties {
             }
             let value = ui
                 .push_id(&item.name, |ui| {
-                    control(ui, item, &mut self.draft, language)
+                    let value = control(ui, item, &mut self.draft, &mut self.refused, language);
+                    if let Some((_, why)) =
+                        self.refused.as_ref().filter(|(name, _)| *name == item.name)
+                    {
+                        status_text(ui, Severity::Danger, why);
+                    }
+                    value
                 })
                 .inner;
             if let Some(value) = value {
+                self.refused = None;
                 change = Some((item.name.clone(), value));
             }
         }
@@ -162,6 +172,7 @@ fn control(
     ui: &mut egui::Ui,
     item: &DevicePropertyDto,
     draft: &mut Option<(String, String)>,
+    refused: &mut Option<(String, String)>,
     language: Language,
 ) -> Option<Value> {
     if item.type_ == Type::Boolean {
@@ -217,20 +228,28 @@ fn control(
         focus_ring(ui, &response);
         if response.changed() {
             *draft = Some((item.name.clone(), text.clone()));
+            *refused = None;
         }
         if !response.lost_focus() {
             return None;
         }
-        *draft = None;
         if text == stored || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+            (*draft, *refused) = (None, None);
             return None;
         }
         if !numeric {
+            *draft = None;
             return Some(text.into());
         }
-        // What is no number, or outside the range, falls back to the value of the driver.
-        let value = parse_number(&text)?;
-        let value = value.clamp(item.min.unwrap_or(f64::MIN), item.max.unwrap_or(f64::MAX));
+        // The text stays in the field until it is a value the driver takes.
+        let value = match typed(item, &text, range.as_deref(), language) {
+            Ok(value) => value,
+            Err(why) => {
+                *refused = Some((item.name.clone(), why));
+                return None;
+            }
+        };
+        *draft = None;
         if item.type_ == Type::Integer {
             #[allow(
                 clippy::cast_possible_truncation,
@@ -240,6 +259,25 @@ fn control(
         }
         Some(value.into())
     })
+}
+
+/// The typed number, or why the driver would not take it.
+fn typed(
+    item: &DevicePropertyDto,
+    text: &str,
+    range: Option<&str>,
+    language: Language,
+) -> Result<f64, String> {
+    let value =
+        parse_number(text).ok_or_else(|| language.t("settings-enter-finite-number").to_owned())?;
+    let low = item.min.is_some_and(|min| value < min);
+    let high = item.max.is_some_and(|max| value > max);
+    match range {
+        _ if !low && !high => Ok(value),
+        Some(range) => Err(tr!(language, "rig-property-range", range = range)),
+        None if low => Ok(item.min.unwrap_or(value)),
+        None => Ok(item.max.unwrap_or(value)),
+    }
 }
 
 /// A number without needless decimals.
@@ -297,6 +335,20 @@ mod tests {
         assert_eq!(value_text(&item(json!(true), None), l), "Yes");
         assert_eq!(value_text(&item(Value::Null, None), l), "-");
         assert_eq!(value_text(&item(json!(0.5), None), Language::German), "0,5");
+    }
+
+    #[test]
+    fn a_number_the_driver_cannot_take_is_refused_with_the_range() {
+        let l = Language::English;
+        let mut gain = item(json!(50), None);
+        (gain.min, gain.max) = (Some(0.0), Some(100.0));
+        assert_eq!(typed(&gain, "70", Some("0 - 100"), l), Ok(70.0));
+        assert!(
+            typed(&gain, "101", Some("0 - 100"), l)
+                .unwrap_err()
+                .contains("0 - 100")
+        );
+        assert!(typed(&gain, "much", Some("0 - 100"), l).is_err());
     }
 
     #[test]

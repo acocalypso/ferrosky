@@ -51,7 +51,7 @@ pub use rotator::{RotatorRange, RotatorSettings};
 pub use scheduler::{SchedulerOverheads, SchedulerSettings, SchedulerWeights};
 pub use site::{HorizonPoint, SiteSettings};
 pub use targets::TargetFavorite;
-pub use telescope::{MountSiteSync, MountTimeSync, TelescopeSettings};
+pub use telescope::{MountSiteSync, MountTimeSync, MountType, TelescopeSettings};
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

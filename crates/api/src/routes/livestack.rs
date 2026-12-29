@@ -108,6 +108,7 @@ fn problem(error: &LivestackError) -> ApiProblem {
                 ProblemCode::Internal,
                 "the live stack could not be processed",
             )
+            .with_reason("livestack-io", &[])
         }
     }
 }
@@ -134,7 +135,8 @@ async fn blocking<T: Send + 'static>(
             Err(ApiProblem::new(
                 ProblemCode::Internal,
                 "the live stack could not be processed",
-            ))
+            )
+            .with_reason("livestack-io", &[]))
         }
     }
 }

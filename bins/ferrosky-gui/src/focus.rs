@@ -72,7 +72,7 @@ enum Change {
     Point(FocusPointEvent),
     Fit(FocusFitEvent),
     Previous(Result<Option<Box<RunReport>>, String>),
-    Preview(Uuid, u16, Option<egui::ColorImage>),
+    Preview(Uuid, u16, strip::Preview),
     Stars(Uuid, u16, Vec<StepStar>),
 }
 
@@ -125,11 +125,16 @@ impl Request {
             ),
             // A missing preview is a normal state: the daemon keeps the last two runs only.
             Task::Preview(run, index) => {
-                let image = match client.autofocus_step_preview(run, index).await {
-                    Ok(preview) => network::decode_preview(preview.jpeg).await.ok(),
-                    Err(_) => None,
+                let preview = match client.autofocus_step_preview(run, index).await {
+                    Ok(preview) => network::decode_preview(preview.jpeg)
+                        .await
+                        .map_or(strip::Preview::Expired, strip::Preview::Decoded),
+                    Err(error) if error.problem().is_some_and(|p| p.status == 404) => {
+                        strip::Preview::Expired
+                    }
+                    Err(_) => strip::Preview::Failed(Instant::now()),
                 };
-                Change::Preview(run, index, image)
+                Change::Preview(run, index, preview)
             }
             Task::Stars(run, index) => Change::Stars(
                 run,
@@ -373,7 +378,10 @@ impl Panel {
             if self.previews.in_flight() >= strip::IN_FLIGHT {
                 break;
             }
-            if self.previews.state(run, index).is_none() {
+            if matches!(
+                self.previews.state(run, index),
+                None | Some(strip::Preview::Failed(_))
+            ) {
                 self.previews.mark_loading(run, index);
                 requests.push(Request(Task::Preview(run, index)));
             }
@@ -600,7 +608,7 @@ impl Panel {
                     self.previews.keep_newest(report.id);
                 }
             }
-            Change::Preview(run, index, image) => self.previews.set(run, index, image),
+            Change::Preview(run, index, preview) => self.previews.set(run, index, preview),
             Change::Stars(run, index, stars) => self.previews.set_stars(run, index, stars),
             Change::Device(..) | Change::Mask(..) => {}
         }
@@ -680,6 +688,28 @@ impl Panel {
         let missing_devices = workspace.snapshot.is_none_or(|snapshot| {
             !(snapshot.devices.camera.connected && snapshot.devices.focuser.connected)
         });
+        // Why the run cannot start, as one line below the button.
+        let imaging = workspace
+            .snapshot
+            .is_some_and(|snapshot| snapshot.imaging.busy);
+        let moving = self.motion.moving
+            || self
+                .device
+                .as_ref()
+                .and_then(|device| device.status.as_ref())
+                .is_some_and(|status| status.moving);
+        let why = if can_start || !workspace.controls {
+            None
+        } else if missing_devices {
+            Some("focus-connect-devices")
+        } else if imaging {
+            Some("focus-why-camera-busy")
+        } else if moving {
+            Some("focus-why-moving")
+        } else {
+            Some("focus-why-unread")
+        }
+        .map(|id| workspace.language.t(id));
         let tokens = theme::tokens(ui.ctx());
         let shown = self.shown();
         self.sync_displayed(&shown);
@@ -699,7 +729,8 @@ impl Panel {
             let right = (total - main).clamp(tokens.size.thumb * 2.0, right);
             ui.horizontal_top(|ui| {
                 command = column(ui, left, |ui| {
-                    let run = self.run_card(ui, &workspace, can_start, missing_devices, false);
+                    let run =
+                        self.run_card(ui, &workspace, can_start, (missing_devices, why), false);
                     ui.add_space(crate::theme::space(ui).inline);
                     let other = self.side_blocks(ui, &workspace, fresh);
                     other.or(run)
@@ -715,7 +746,7 @@ impl Panel {
         } else {
             // The curve and the strip come first; once a run exists the Run card is one row.
             let folded = self.has_run();
-            let run = self.run_card(ui, &workspace, can_start, missing_devices, folded);
+            let run = self.run_card(ui, &workspace, can_start, (missing_devices, why), folded);
             ui.add_space(crate::theme::space(ui).inline);
             self.results(ui, &workspace, &shown, true);
             ui.add_space(crate::theme::space(ui).inline);
@@ -761,7 +792,7 @@ impl Panel {
         ui: &mut egui::Ui,
         workspace: &Workspace<'_>,
         can_start: bool,
-        missing_devices: bool,
+        (missing_devices, why): (bool, Option<&'static str>),
         folded: bool,
     ) -> Option<Request> {
         let l = workspace.language;
@@ -774,7 +805,7 @@ impl Panel {
                         theme::components::TitleLevel::Section,
                         l.t("focus-autofocus"),
                     );
-                    let request = self.run_controls(ui, l, can_start, missing_devices);
+                    let request = self.run_controls(ui, l, can_start, why);
                     self.settings_summary(ui, l);
                     self.open_rig_button(ui, workspace, missing_devices);
                     request
@@ -785,7 +816,7 @@ impl Panel {
             .title(l.t("focus-autofocus"))
             .fill_width()
             .show(ui, |ui| {
-                let request = self.run_controls(ui, l, can_start, missing_devices);
+                let request = self.run_controls(ui, l, can_start, why);
                 self.settings_summary(ui, l);
                 if ui
                     .add(Button::secondary(l.t("focus-edit-settings")))
@@ -841,13 +872,17 @@ impl Panel {
         let l = workspace.language;
         let manual_enabled =
             workspace.controls && fresh && matches!(self.sweep, Sweep::Idle) && !self.motion.moving;
-        let manual = self.focuser.show(
-            ui,
-            self.device.as_deref(),
-            l,
-            manual_enabled,
-            workspace.controls && matches!(self.sweep, Sweep::Idle) && !self.motion.halt_pending,
-        );
+        let has_focuser = workspace
+            .snapshot
+            .is_some_and(|snapshot| snapshot.devices.focuser.connected);
+        let halt =
+            workspace.controls && matches!(self.sweep, Sweep::Idle) && !self.motion.halt_pending;
+        let manual = has_focuser
+            .then(|| {
+                self.focuser
+                    .show(ui, self.device.as_deref(), l, manual_enabled, halt)
+            })
+            .flatten();
         if self.device_pending && self.device.is_none() {
             ui.weak(l.t("focus-reading-focuser"));
         }
@@ -883,7 +918,7 @@ impl Panel {
             "focus-summary",
             step = report.options.step_size,
             samples = report.options.samples,
-            exposure = l.decimal(exposure, 1)
+            exposure = l.decimal(exposure, 2)
         );
         if let Some(filter) = &report.filter {
             text.push_str(", ");
@@ -898,15 +933,15 @@ impl Panel {
         ui: &mut egui::Ui,
         l: Language,
         can_start: bool,
-        missing_devices: bool,
+        why: Option<&str>,
     ) -> Option<Request> {
         let request = match &mut self.sweep {
             Sweep::Idle => {
                 let start = ui
                     .add_enabled(can_start, Button::primary(l.t("focus-run-autofocus")))
                     .clicked();
-                if missing_devices {
-                    ui.weak(l.t("focus-connect-devices"));
+                if let Some(why) = why {
+                    ui.weak(why);
                 }
                 if start { Some(self.start()) } else { None }
             }

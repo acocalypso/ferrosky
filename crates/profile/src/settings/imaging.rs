@@ -137,6 +137,7 @@ pub struct ImagingSettings {
     /// XISF output settings.
     pub xisf: XisfSettings,
     /// Save queue capacity (1 to 16).
+    #[schema(minimum = 1, maximum = 16)]
     pub save_queue_length: u8,
     /// File name templates.
     pub name_templates: NameTemplates,
@@ -157,13 +158,6 @@ impl Default for ImagingSettings {
 
 impl ImagingSettings {
     pub(crate) fn validate(&self, p: &str, out: &mut Vec<Violation>) {
-        if self.xisf.shuffle && self.xisf.compression == XisfCompression::None {
-            crate::validate::push(
-                out,
-                &format!("{p}/xisf/shuffle"),
-                "requires XISF compression".into(),
-            );
-        }
         check_range(
             out,
             p,

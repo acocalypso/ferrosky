@@ -7,6 +7,7 @@ use crate::{AnyJson, CameraCapabilitiesDto, CameraStatusDto};
 use crate::{FilterWheelCapabilitiesDto, FilterWheelStatusDto};
 use crate::{FocuserCapabilitiesDto, FocuserStatusDto, MountCapabilitiesDto, MountStatusDto};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use utoipa::ToSchema;
 
 /// Manually configured Alpaca servers belonging to an equipment profile.
@@ -200,6 +201,12 @@ pub struct DeviceStateDto<Caps, Status> {
     pub faulted: bool,
     /// Last error message.
     pub last_error: Option<String>,
+    /// Stable reason of the last error, as in a problem document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error_reason: Option<String>,
+    /// Values for the text of the reason.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub last_error_reason_args: BTreeMap<String, String>,
     /// Connected device.
     pub device: Option<DeviceDescriptorDto>,
     /// Capabilities, `null` when disconnected.

@@ -50,10 +50,7 @@ async fn get_imaging(State(core): State<CoreHandle>) -> Json<ImagingStateDto> {
 }
 
 fn err(pointer: &str, message: &str) -> ValidationErrorItem {
-    ValidationErrorItem {
-        pointer: pointer.to_owned(),
-        message: message.to_owned(),
-    }
+    ValidationErrorItem::new(pointer, message)
 }
 
 fn validate_setting(

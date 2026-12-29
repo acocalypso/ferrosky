@@ -361,7 +361,7 @@ impl Manager {
         ui.ctx().request_repaint_after(REFRESH);
         match &self.plugins {
             None => {
-                Card::new().loading(true).fill_width().show(ui, |ui| {
+                Card::new().fill_width().show(ui, |ui| {
                     busy(ui, language.t("platform-loading"));
                 });
                 return actions;
@@ -841,7 +841,11 @@ impl Manager {
         } else {
             "plugins-install"
         });
-        if ui.add_enabled(ready, Button::primary(label)).clicked() {
+        let clicked = ui.add_enabled(ready, Button::primary(label)).clicked();
+        if needs_key && key.is_empty() {
+            status_text(ui, Severity::Info, language.t("plugins-key-missing"));
+        }
+        if clicked {
             let upload = Upload {
                 path,
                 id: package.id,

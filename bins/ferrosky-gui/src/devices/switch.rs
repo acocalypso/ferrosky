@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use super::device_card;
 use crate::i18n::tr;
-use crate::theme::components::{Button, Field, FieldWidth, Readout};
+use crate::theme::components::{Button, Check, Field, FieldWidth, Readout};
 use crate::ui_preferences::Language;
 use eframe::egui;
 use ferrosky_client::Client;
@@ -84,6 +84,16 @@ impl Panel {
             channel.min.is_finite() && channel.max.is_finite() && channel.min < channel.max;
         let label = format!("{} ({})", channel.name, channel.id);
         let value = language.decimal(channel.value, 3);
+        if channel.writable && is_on_off(channel) {
+            let mut on = channel.value >= 0.5;
+            return ui
+                .add_enabled(enabled, Check::new(&mut on, &label))
+                .changed()
+                .then(|| Request {
+                    id: channel.id.clone(),
+                    value: f64::from(u8::from(on)),
+                });
+        }
         let clicked = ui
             .horizontal_wrapped(|ui| {
                 ui.add(
@@ -107,6 +117,7 @@ impl Panel {
                         .width(FieldWidth::Narrow)
                         .number(ui, &mut draft, channel.min..=channel.max, None);
                     if input.changed() {
+                        draft = on_step(channel, draft);
                         self.drafts.insert(channel.id.clone(), draft);
                     }
                     let name = tr!(
@@ -138,6 +149,23 @@ impl Panel {
     }
 }
 
+/// Whether the channel knows only two values.
+fn is_on_off(channel: &SwitchChannelDto) -> bool {
+    let is = |value: f64, wanted: f64| (value - wanted).abs() < f64::EPSILON;
+    is(channel.min, 0.0) && is(channel.max, 1.0) && channel.step.is_none_or(|step| is(step, 1.0))
+}
+
+/// The value the channel can take that is nearest to `value`.
+fn on_step(channel: &SwitchChannelDto, value: f64) -> f64 {
+    match channel.step {
+        Some(step) if step > 0.0 && step.is_finite() => {
+            let steps = ((value - channel.min) / step).round();
+            (channel.min + steps * step).clamp(channel.min, channel.max)
+        }
+        _ => value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,12 +187,13 @@ mod tests {
         }
     }
 
-    #[test]
-    fn applies_draft_using_stable_id_and_keeps_read_only_channel_read_only() {
-        let output = channel("power", true);
+    /// Shows an output and a read-only channel, presses `button` and returns the request.
+    fn press(output: SwitchChannelDto, draft: Option<f64>, button: &str) -> Option<Request> {
         let input = channel("voltage", false);
         let mut panel = Panel::default();
-        panel.drafts.insert(output.id.clone(), 0.0);
+        if let Some(draft) = draft {
+            panel.drafts.insert(output.id.clone(), draft);
+        }
         let mut styled = false;
         let mut harness = Harness::new_ui_state(
             move |ui, action| {
@@ -183,15 +212,43 @@ mod tests {
         );
         harness.run();
         assert!(harness.query_by_label("Set Accessory (voltage)").is_none());
-        harness.get_by_label("Set Accessory (power)").click();
+        harness.get_by_label(button).click();
         harness.run();
+        harness.state_mut().take()
+    }
+
+    #[test]
+    fn applies_draft_using_stable_id_and_keeps_read_only_channel_read_only() {
+        let mut output = channel("power", true);
+        (output.max, output.step) = (100.0, Some(5.0));
         assert_eq!(
-            *harness.state(),
+            press(output, Some(45.0), "Set Accessory (power)"),
+            Some(Request {
+                id: "power".into(),
+                value: 45.0
+            })
+        );
+    }
+
+    #[test]
+    fn a_channel_with_two_values_is_one_click() {
+        assert_eq!(
+            press(channel("power", true), None, "Accessory (power)"),
             Some(Request {
                 id: "power".into(),
                 value: 0.0
             })
         );
+    }
+
+    #[test]
+    fn a_typed_value_goes_to_the_nearest_step() {
+        let mut dimmer = channel("dimmer", true);
+        (dimmer.min, dimmer.max, dimmer.step) = (10.0, 100.0, Some(20.0));
+        assert!((on_step(&dimmer, 47.0) - 50.0).abs() < 1e-9);
+        assert!((on_step(&dimmer, 99.0) - 90.0).abs() < 1e-9);
+        dimmer.step = None;
+        assert!((on_step(&dimmer, 47.3) - 47.3).abs() < 1e-9);
     }
 
     #[test]

@@ -43,7 +43,7 @@
     { topics: ["job.finished"], reduce: (data, e) => (e.data.kind === "autofocus.run" ? undefined : data) },
   );
   const profile = resource((signal) => unwrap(api.GET("/profiles/active", { signal })), {
-    topics: ["profile.activated", "profile.changed"],
+    topics: ["profile.activated", "settings.changed"],
   });
 
   const act = actions();
@@ -66,10 +66,13 @@
         return device.kind === "camera" && device.connected;
       }),
   );
+  // The curve needs a point in the middle.
+  const evenSamples = $derived(samples !== null && samples % 2 === 0);
   const reason = $derived(
     blocked() ??
       (focuser.data && !focuser.data.connected ? t("focus.needFocuser") : undefined) ??
-      (cameraMissing ? t("focus.needCamera") : undefined),
+      (cameraMissing ? t("focus.needCamera") : undefined) ??
+      (evenSamples ? t("core.error.value-odd", { min: 5, max: 31 }) : undefined),
   );
 
   const start = () =>
@@ -197,7 +200,7 @@
             <div class="fields">
               <NumberInput label={t("focus.options.exposure")} unit="s" bind:value={exposure} min={0.001} placeholder={t("focus.options.profile")} invalidText={t("focus.options.invalid")} />
               <NumberInput label={t("focus.options.stepSize")} bind:value={stepSize} min={1} decimals={0} placeholder={defaults ? String(defaults.stepSize) : ""} invalidText={t("focus.options.invalid")} />
-              <NumberInput label={t("focus.options.samples")} bind:value={samples} min={3} max={99} decimals={0} placeholder={defaults ? String(defaults.samples) : ""} help={t("focus.options.odd")} invalidText={t("focus.options.invalid")} />
+              <NumberInput label={t("focus.options.samples")} bind:value={samples} min={5} max={31} decimals={0} error={evenSamples ? t("core.error.value-odd", { min: 5, max: 31 }) : undefined} placeholder={defaults ? String(defaults.samples) : ""} help={t("focus.options.odd")} invalidText={t("focus.options.invalid")} />
             </div>
           </details>
         {/if}

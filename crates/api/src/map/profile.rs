@@ -61,10 +61,7 @@ pub fn problem(e: &ProfileError) -> ApiProblem {
         .with_reason("profile-active-delete", &[]),
         ProfileError::Validation(v) => ApiProblem::validation(
             v.iter()
-                .map(|v| ValidationErrorItem {
-                    pointer: v.pointer.clone(),
-                    message: v.message.clone(),
-                })
+                .map(|v| ValidationErrorItem::new(v.pointer.clone(), v.message.clone()))
                 .collect(),
         ),
         ProfileError::PreconditionFailed => ApiProblem::new(

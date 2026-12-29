@@ -91,3 +91,6 @@ dialogs-access-revoke = Revoke { $name }
 dialogs-access-confirm = This device or app loses its access at once and has to sign in again.
 dialogs-access-confirm-revoke = Revoke access
 dialogs-access-keep = Keep
+dialogs-remote-forget-ask = Forget this connection? The access of this computer is revoked there, so the next time you need the password.
+dialogs-remote-forget-confirm = Forget and revoke
+dialogs-remote-forget-keep = Keep connection

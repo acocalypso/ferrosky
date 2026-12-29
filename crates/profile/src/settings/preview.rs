@@ -13,8 +13,10 @@ use crate::validate::{Violation, check_range};
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct StretchSettings {
     /// Target median of the stretched image, (0, 1).
+    #[schema(minimum = 0.001, maximum = 0.999)]
     pub target_median: f64,
     /// Shadow clipping point in MADs from the median (negative).
+    #[schema(minimum = -20.0, maximum = 0.0)]
     pub shadow_clip_mad: f64,
     /// Stretch colour channels together. Off, each channel gets its own stretch, which removes the
     /// green cast of colour sensors.

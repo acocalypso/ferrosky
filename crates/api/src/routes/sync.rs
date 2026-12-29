@@ -60,10 +60,7 @@ fn site_sync_problem(error: SiteSyncError) -> ApiProblem {
         SiteSyncError::Invalid(violations) => ApiProblem::validation(
             violations
                 .into_iter()
-                .map(|v| ValidationErrorItem {
-                    pointer: v.pointer,
-                    message: v.message,
-                })
+                .map(|v| ValidationErrorItem::new(v.pointer, v.message))
                 .collect(),
         ),
         SiteSyncError::FarMove {

@@ -338,7 +338,11 @@ fn draw_result(ui: &mut egui::Ui, job: &Job, language: Language) {
             ui.label(step_label(&step.step, language));
         });
         if step.status == ObservatoryStepStatus::Failed {
-            ui.label(&step.message);
+            let why = step
+                .reason
+                .as_deref()
+                .and_then(|reason| language.error_text(reason, &step.reason_args));
+            ui.label(why.as_deref().unwrap_or(&step.message));
         }
     }
 }
@@ -456,6 +460,28 @@ mod tests {
             harness.state().1.as_ref().unwrap().command,
             Command::Load
         ));
+    }
+
+    #[test]
+    fn a_failed_step_with_a_reason_is_translated() {
+        let job: Job = serde_json::from_value(json!({
+            "id": Uuid::now_v7(), "kind": "observatory.open", "state": "succeeded",
+            "progress": {"fraction": null, "message": null}, "resources": [],
+            "createdAt": "2026-12-23T20:00:00Z", "error": null,
+            "result": {"steps": [{"step": "open_dome", "status": "failed",
+                "message": "raw words of the daemon", "reason": "time-sync-busy"}]}
+        }))
+        .unwrap();
+        let mut panel = Panel::default();
+        panel.open();
+        panel.session.as_mut().unwrap().phase = Phase::Finished(Box::new(job));
+        let mut harness = harness(panel);
+        harness.run_steps(4);
+        assert!(harness.query_by_label("raw words of the daemon").is_none());
+        let said = Language::English
+            .error_text("time-sync-busy", &std::collections::BTreeMap::new())
+            .unwrap();
+        harness.get_by_label(&said);
     }
 
     #[test]

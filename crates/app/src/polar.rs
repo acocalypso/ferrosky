@@ -157,6 +157,9 @@ pub enum PolarServiceError {
     /// The selected options or equipment are unsuitable.
     #[error("{0}")]
     Invalid(&'static str),
+    /// The equipment cannot do this now: the reason id for clients and the English text.
+    #[error("{1}")]
+    Refused(&'static str, &'static str),
     /// The background job could not be started.
     #[error(transparent)]
     Job(#[from] JobError),

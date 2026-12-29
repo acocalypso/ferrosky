@@ -122,3 +122,5 @@ flats-mode-trained = Trained exposure
 flats-mode-trained-dark = Dark flats only (trained)
 flats-level-value = Level { $level } percent of full scale
 flats-level-value-target = Level { $level } percent of full scale, target { $target } percent
+flats-error-too-bright = Target and tolerance together reach full scale. Lower one of them.
+flats-undo-clear = Undo

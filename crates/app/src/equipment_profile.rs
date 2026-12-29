@@ -5,11 +5,11 @@
 
 use super::{
     CoreHandle, DeviceKind, ErrorKind, IndiServerAction, JobError, JobOutcome, JobSnapshot,
-    Preemption, ResourceId, dev, failed, guider_error_kind, slot_name,
+    Preemption, ResourceId, dev, failed, guider_error, slot_name,
 };
 use ferrosky_core::{
     CancellationToken,
-    error::{DeviceError, DeviceResult, HasErrorKind as _},
+    error::{DeviceResult, HasErrorKind as _},
 };
 use ferrosky_profile::Profile;
 use serde_json::json;
@@ -202,7 +202,15 @@ impl CoreHandle {
                         }
                         Err(error) => {
                             failure.get_or_insert_with(|| {
-                                failed(error.kind(), format!("{}: {error}", kind.api_path()))
+                                let outcome =
+                                    failed(error.kind(), format!("{}: {error}", kind.api_path()));
+                                let outcome = match &error.reason {
+                                    Some(reason) => {
+                                        outcome.with_reason(&reason.id, reason.args.clone())
+                                    }
+                                    None => outcome,
+                                };
+                                with_extra(outcome, json!({ "slot": kind.api_path() }))
                             });
                             if connect {
                                 break;
@@ -231,7 +239,7 @@ impl CoreHandle {
             } else {
                 self.0.guider.disconnect().await
             };
-            result.map_err(|error| DeviceError::new(guider_error_kind(&error), error.to_string()))
+            result.map_err(|error| guider_error(&error))
         } else if connect {
             self.0.equipment.connect(kind, id, token).await?;
             if kind == DeviceKind::Mount {

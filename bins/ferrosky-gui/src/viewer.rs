@@ -365,7 +365,8 @@ impl View {
             self.pan += response.drag_delta();
         }
         if response.hovered() {
-            let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+            // Taken, so that a page around the picture does not scroll as well.
+            let scroll = ui.input_mut(|input| std::mem::take(&mut input.smooth_scroll_delta.y));
             if scroll != 0.0
                 && let Some(pointer) = response.hover_pos()
             {
@@ -411,6 +412,20 @@ fn view_uniform(view: View, viewport: egui::Vec2, source: egui::Vec2) -> [f32; 4
 /// the centre, so every direction changes its sign.
 fn half_turn(place: [f32; 4]) -> [f32; 4] {
     place.map(|value| -value)
+}
+
+/// The parameters for the part of the viewport that is on the screen: the graphics card only draws
+/// there, and would squeeze the whole picture into it.
+fn visible_part(place: [f32; 4], area: egui::Rect, visible: egui::Rect) -> [f32; 4] {
+    let shift = (visible.center() - area.center()) / area.size();
+    let share = visible.size() / area.size();
+    let [x, y, width, height] = place;
+    [
+        x + shift.x * width,
+        y + shift.y * height,
+        width * share.x,
+        height * share.y,
+    ]
 }
 
 /// Points per pixel of the image, and where a pixel of the image is on the screen.
@@ -474,11 +489,16 @@ pub(super) fn draw(
     if image.image.summary.view_rotated {
         place = half_turn(place);
     }
+    let visible = rect.intersect(ui.clip_rect());
+    if !visible.is_positive() {
+        return Some(rect);
+    }
+    let place = visible_part(place, rect, visible);
     let params = [
         uniform[0], uniform[1], uniform[2], uniform[3], place[0], place[1], place[2], place[3],
     ];
     ui.painter().add(egui_wgpu::Callback::new_paint_callback(
-        rect,
+        visible,
         Paint {
             ctx: ui.ctx().clone(),
             image: image.clone(),
@@ -578,6 +598,32 @@ mod tests {
         Harness,
         kittest::{NodeT, Queryable},
     };
+
+    #[test]
+    fn a_picture_that_is_partly_scrolled_away_keeps_its_place_and_scale() {
+        let area = egui::Rect::from_min_size(egui::pos2(40.0, 300.0), egui::vec2(400.0, 240.0));
+        let visible = egui::Rect::from_min_max(egui::pos2(40.0, 320.0), egui::pos2(440.0, 450.0));
+        let view = View {
+            zoom: 1.7,
+            pan: egui::vec2(12.0, -9.0),
+        };
+        let whole = view_uniform(view, area.size(), egui::vec2(320.0, 240.0));
+        for place in [whole, half_turn(whole)] {
+            let part = visible_part(place, area, visible);
+            // The same point of the screen shows the same point of the picture.
+            let at = |p: [f32; 4], on: egui::Rect, point: egui::Pos2| {
+                let uv = (point - on.min) / on.size();
+                [
+                    (uv.x - 0.5) * p[2] + 0.5 + p[0],
+                    (uv.y - 0.5) * p[3] + 0.5 + p[1],
+                ]
+            };
+            for point in [visible.min, visible.center(), egui::pos2(100.0, 440.0)] {
+                let (a, b) = (at(place, area, point), at(part, visible, point));
+                assert!((a[0] - b[0]).abs() < 1.0e-4 && (a[1] - b[1]).abs() < 1.0e-4);
+            }
+        }
+    }
 
     #[test]
     fn uploads_cover_every_row_once_within_the_budget() {

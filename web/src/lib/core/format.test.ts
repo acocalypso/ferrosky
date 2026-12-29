@@ -30,6 +30,8 @@ describe("format", () => {
 
   it("follows the locale and time zone", async () => {
     expect(formatNumber(1.5, 2)).toBe("1.50");
+    expect(formatNumber(-0.04, 1)).toBe("0.0");
+    expect(formatNumber(-0.05, 2)).toBe("-0.05");
     await setLocale("de");
     expect(formatNumber(1.5, 2)).toBe("1,50");
     expect(formatTime("2026-12-22T12:00:00Z", "Europe/Berlin")).toBe("13:00:00");

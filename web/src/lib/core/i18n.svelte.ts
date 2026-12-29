@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-import { ApiProblem } from "./api";
+import { ApiProblem, type RefusedValue } from "./api";
 
 export type Locale = "en" | "de";
 type Table = Record<string, string>;
@@ -84,9 +84,22 @@ export function t(key: string, args: Record<string, string | number> = {}): stri
   });
 }
 
+/** Why one value was refused: the translated reason, else the daemon's English message. */
+export function refusedText(value: RefusedValue): string {
+  const key = `core.error.${value.reason}`;
+  return value.reason && lookup(key) ? t(key, value.reasonArgs ?? {}) : value.message;
+}
+
+/** Reasons that say only that a value was refused; the text then names the field. */
+const NAMES_FIELD = new Set(["request-body-invalid", "notification-channel-invalid"]);
+
 /** A message for the user: the translated reason, else the daemon's English `detail`. */
 export function problemText(error: unknown): string {
   if (!(error instanceof ApiProblem)) return t("core.error.unknown");
+  // A refused value names its field, since one form has several.
+  const refused = error.errors[0];
+  const field = refused?.pointer.split("/").at(-1);
+  if (refused && field && (!error.reason || NAMES_FIELD.has(error.reason) || error.reason.startsWith("value-"))) return `${field}: ${refusedText(refused)}`;
   const key = `core.error.${error.reason}`;
   const template = error.reason ? lookup(key) : undefined;
   if (template) {
@@ -98,6 +111,15 @@ export function problemText(error: unknown): string {
   if (error.detail) return error.detail;
   if (error.status === 0) return t("core.error.unknown");
   return t("core.error.http", { status: String(error.status) });
+}
+
+/** The text of a reason the daemon gave, or its English explanation. */
+export function reasonText(
+  reason: string | null | undefined,
+  args: Record<string, string> | undefined,
+  detail: string | null | undefined,
+): string {
+  return problemText(new ApiProblem(0, { reason: reason ?? undefined, args, detail: detail ?? undefined }));
 }
 
 /** Resolves when the initial language is loaded. */

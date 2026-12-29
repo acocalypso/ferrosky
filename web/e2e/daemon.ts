@@ -8,7 +8,7 @@
 //   const daemon = await startDaemon();            // loopback is trusted: no login
 //   const daemon = await startDaemon({ login: true }); // trustLoopback = false
 //   await page.goto(daemon.url);
-//   await daemon.api("POST", "/devices/camera/connect", {});   // admin token
+//   await daemon.api("PUT", "/devices/camera/connection", {});   // admin token
 //   await daemon.kill(); await daemon.restart();
 //   await daemon.stop();
 

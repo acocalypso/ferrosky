@@ -334,7 +334,7 @@ enum Failure {
 
 impl From<ClientError> for Failure {
     fn from(error: ClientError) -> Self {
-        Self::Request(error.to_string())
+        Self::Request(crate::i18n::client_error_text(&error))
     }
 }
 
@@ -345,8 +345,8 @@ impl Failure {
             Some(
                 ProblemCode::Unauthenticated | ProblemCode::Forbidden | ProblemCode::Unavailable,
             )
-            | None => Self::Request(error.to_string()),
-            Some(_) => Self::Job(error.to_string()),
+            | None => Self::Request(crate::i18n::client_error_text(error)),
+            Some(_) => Self::Job(crate::i18n::client_error_text(error)),
         }
     }
     fn text(&self, language: Language) -> &str {
@@ -415,7 +415,7 @@ impl Request {
 fn finished(job: &Job) -> Result<Outcome, Failure> {
     job_result::<serde_json::Value>(job)
         .map(|_| Outcome::Done)
-        .map_err(|error| Failure::Job(error.to_string()))
+        .map_err(|error| Failure::Job(crate::i18n::client_error_text(&error)))
 }
 
 async fn wait(client: &Client, id: Uuid) -> Result<Outcome, Failure> {
@@ -424,7 +424,7 @@ async fn wait(client: &Client, id: Uuid) -> Result<Outcome, Failure> {
         .await
         .map_err(|error| Failure::Wait {
             id,
-            message: error.to_string(),
+            message: crate::i18n::client_error_text(&error),
         })?;
     finished(&job)
 }

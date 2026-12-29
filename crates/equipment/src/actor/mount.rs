@@ -3,7 +3,7 @@
 
 //! Mount actor.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use ferrosky_core::CancellationToken;
@@ -25,6 +25,44 @@ const PARK_FLAG_GRACE: Duration = Duration::from_secs(10);
 /// A slew further than this from where the mount points goes to another object, which the
 /// rate of a comet or asteroid does not fit.
 const OFFSET_KEPT_WITHIN_DEG: f64 = 1.0;
+
+/// A measured pointing model between the mount and the sky, for example of an alt-azimuth mount
+/// whose base leans. Both directions take and return J2000 coordinates.
+pub trait PointingModel: Send + Sync {
+    /// Where the telescope looks when the mount reports `position`.
+    fn to_sky(&self, position: Equatorial, now: jiff::Timestamp) -> Equatorial;
+    /// What to tell the mount so that the telescope looks at `position`.
+    fn to_mount(&self, position: Equatorial, now: jiff::Timestamp) -> Equatorial;
+    /// A sync while the model is active: the telescope looks at `sky` and the mount reports
+    /// `reported`.
+    fn sync(&self, reported: Equatorial, sky: Equatorial, now: jiff::Timestamp);
+    /// The mount took a sync itself and now reports `after` instead of `before`.
+    fn mount_synced(&self, before: Equatorial, after: Equatorial, now: jiff::Timestamp);
+}
+
+/// The pointing model and the two parts of the tracking rate offset.
+#[derive(Default)]
+struct Correction {
+    model: Option<Arc<dyn PointingModel>>,
+    /// Gotos and the reported position go through the model.
+    active: bool,
+    /// The part asked for from outside, for a comet; the only one the status shows.
+    asked: Option<TrackingOffset>,
+    /// The part that follows from the model.
+    drift: Option<TrackingOffset>,
+}
+
+impl Correction {
+    fn active(&self) -> Option<&Arc<dyn PointingModel>> {
+        self.model.as_ref().filter(|_| self.active)
+    }
+}
+
+type SharedCorrection = Arc<Mutex<Correction>>;
+
+fn correction(shared: &SharedCorrection) -> std::sync::MutexGuard<'_, Correction> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Commands of the mount actor.
 #[doc(hidden)]
@@ -77,6 +115,19 @@ pub enum MountCmd {
         dec_arcsec_per_s: f64,
         reply: Reply<()>,
     },
+    /// Use a pointing model, or none.
+    SetPointingModel {
+        model: Option<Arc<dyn PointingModel>>,
+        active: bool,
+        reply: Reply<()>,
+    },
+    /// Rate that makes up for the drift the pointing model predicts, on top of any offset asked
+    /// for.
+    SetDriftRate {
+        ra_arcsec_per_s: f64,
+        dec_arcsec_per_s: f64,
+        reply: Reply<()>,
+    },
     PulseGuide {
         direction: GuideDirection,
         duration: Duration,
@@ -123,6 +174,8 @@ impl MountCmd {
             | Self::Stop { reply }
             | Self::SetTracking { reply, .. }
             | Self::SetTrackingOffset { reply, .. }
+            | Self::SetPointingModel { reply, .. }
+            | Self::SetDriftRate { reply, .. }
             | Self::PulseGuide { reply, .. }
             | Self::MoveAxis { reply, .. } => {
                 let _ = reply.send(Err(error()));
@@ -150,6 +203,8 @@ impl ActorCmd for MountCmd {
             | Self::Stop { reply }
             | Self::SetTracking { reply, .. }
             | Self::SetTrackingOffset { reply, .. }
+            | Self::SetPointingModel { reply, .. }
+            | Self::SetDriftRate { reply, .. }
             | Self::PulseGuide { reply, .. }
             | Self::MoveAxis { reply, .. } => {
                 let _ = reply.send(Err(busy()));
@@ -175,8 +230,16 @@ enum Motion {
     Flip(PierSide),
 }
 
+/// The rate for the mount: the offset asked for and the one against the drift.
+fn with_drift((ra, dec): (f64, f64), drift: Option<TrackingOffset>) -> (f64, f64) {
+    drift.map_or((ra, dec), |drift| {
+        (ra + drift.ra_arcsec_per_s, dec + drift.dec_arcsec_per_s)
+    })
+}
+
 struct MountActor<D: MountDriver> {
     core: Core<MountWrap<D>>,
+    correction: SharedCorrection,
 }
 
 /// Spawn a mount actor on the current tokio runtime.
@@ -189,15 +252,25 @@ pub fn spawn_mount<D: MountDriver>(driver: D, ctx: ActorCtx) -> MountHandle {
         .with_stopper(driver.stopper());
     let clock = ctx.clock.clone();
     let conv = ctx.to_j2000.clone();
+    let shared = SharedCorrection::default();
+    let seen = shared.clone();
     let fix: Box<dyn Fn(&mut MountStatus) + Send> = Box::new(move |s| {
         let now = clock.now();
+        let seen = correction(&seen);
         if s.pointing_known {
             s.coordinates_j2000 = conv(s.coordinates, now);
+            if let Some(model) = seen.active() {
+                s.coordinates_j2000 = model.to_sky(s.coordinates_j2000, now);
+            }
+        }
+        if seen.drift.is_some() {
+            s.tracking_offset = s.tracking_offset.and(seen.asked);
         }
         s.clock_offset_s = s.utc.map(|utc| utc.duration_since(now).as_secs_f64());
     });
     let actor = MountActor {
         core: Core::new(MountWrap(driver), ctx.clone(), state_tx.clone(), Some(fix)),
+        correction: shared,
     };
     spawn_actor(actor, cmd_rx, &ctx, state_tx);
     handle
@@ -213,12 +286,19 @@ impl<D: MountDriver> MountActor<D> {
         Ok(st)
     }
 
-    /// Stop a rate offset, when one is active. A failure leaves it visible in the status.
+    /// Stop a rate offset, when one is active, together with the rate against the drift. A
+    /// failure leaves it visible in the status.
     async fn clear_tracking_offset(&mut self) -> DeviceResult<()> {
-        if self
-            .core
-            .status()
-            .is_none_or(|s| s.tracking_offset.is_none())
+        let drift = {
+            let mut correction = correction(&self.correction);
+            correction.asked = None;
+            correction.drift.take()
+        };
+        if drift.is_none()
+            && self
+                .core
+                .status()
+                .is_none_or(|s| s.tracking_offset.is_none())
         {
             return Ok(());
         }
@@ -247,8 +327,90 @@ impl<D: MountDriver> MountActor<D> {
                 self.set_tracking(TrackingMode::Sidereal).await?;
             }
         }
+        let drift = {
+            let mut correction = correction(&self.correction);
+            correction.asked = TrackingOffset::new(ra, dec);
+            correction.drift
+        };
+        let (ra, dec) = with_drift((ra, dec), drift);
         self.simple(async |d| d.set_tracking_offset(ra, dec).await)
             .await
+    }
+
+    /// Track at `ra` and `dec` on top of what was asked for. Only sidereal tracking takes a rate,
+    /// and this never starts it.
+    async fn set_drift_rate(&mut self, ra: f64, dec: f64) -> DeviceResult<()> {
+        let status = self.check_can_move()?;
+        if !self
+            .core
+            .caps()
+            .is_some_and(|caps| caps.can_set_tracking_offset)
+        {
+            return Err(DeviceError::not_supported("a tracking rate offset"));
+        }
+        if status.slewing || !status.tracking || status.tracking_mode != TrackingMode::Sidereal {
+            return Err(DeviceError::new(
+                ErrorKind::Conflict,
+                "the mount does not track at the sidereal rate",
+            ));
+        }
+        let (asked, before) = {
+            let mut correction = correction(&self.correction);
+            let before = std::mem::replace(&mut correction.drift, TrackingOffset::new(ra, dec));
+            (correction.asked, before)
+        };
+        let asked = asked.map_or((0.0, 0.0), |o| (o.ra_arcsec_per_s, o.dec_arcsec_per_s));
+        let (ra, dec) = with_drift(asked, TrackingOffset::new(ra, dec));
+        let result = self
+            .simple(async |d| d.set_tracking_offset(ra, dec).await)
+            .await;
+        if result.is_err() {
+            correction(&self.correction).drift = before;
+        }
+        result
+    }
+
+    /// The model belongs to one connection: the mount may stand elsewhere at the next one.
+    fn forget_when_gone(&self) {
+        if !self.core.connected() {
+            *correction(&self.correction) = Correction::default();
+        }
+    }
+
+    /// What the mount is told to go to for a position on the sky.
+    fn command_for(&self, target: Equatorial) -> Equatorial {
+        let model = correction(&self.correction).active().cloned();
+        model.map_or(target, |model| {
+            let now = self.core.ctx.clock.now();
+            model.to_mount((self.core.ctx.to_j2000)(target, now), now)
+        })
+    }
+
+    /// A sync. An active model takes it for itself: it knows more than the mount does.
+    async fn sync(&mut self, target: Equatorial) -> DeviceResult<()> {
+        let Some(model) = correction(&self.correction).model.clone() else {
+            return self.simple(async |d| d.sync(target).await).await;
+        };
+        let before = self.reported().await?;
+        let clock = self.core.ctx.clock.clone();
+        if correction(&self.correction).active {
+            let now = clock.now();
+            model.sync(before, (self.core.ctx.to_j2000)(target, now), now);
+            return self.core.refresh().await.map(|_| ());
+        }
+        self.simple(async |d| d.sync(target).await).await?;
+        let after = self.reported().await?;
+        model.mount_synced(before, after, clock.now());
+        Ok(())
+    }
+
+    /// What the mount itself reports now, in J2000.
+    async fn reported(&mut self) -> DeviceResult<Equatorial> {
+        let status = self.core.refresh().await?;
+        Ok((self.core.ctx.to_j2000)(
+            status.coordinates,
+            self.core.ctx.clock.now(),
+        ))
     }
 
     /// Whether `target` is another object than the one the mount points at.
@@ -378,7 +540,7 @@ impl<D: MountDriver> MountActor<D> {
     ) -> DeviceResult<()> {
         let before = self.check_can_move()?;
         let m = match target {
-            SlewTarget::Equatorial(e) => Motion::Equ(e),
+            SlewTarget::Equatorial(e) => Motion::Equ(self.command_for(e)),
             SlewTarget::AltAz(h) => Motion::AltAz(h),
         };
         if self.another_target(&target, &before) {
@@ -534,6 +696,39 @@ impl<D: MountDriver> MountActor<D> {
         let _ = self.core.refresh().await;
         r
     }
+
+    /// Use `model` from now on. An inactive one only follows the mount.
+    async fn set_pointing_model(
+        &mut self,
+        model: Option<Arc<dyn PointingModel>>,
+        active: bool,
+    ) -> DeviceResult<()> {
+        let cleared = if model.is_none() || !active {
+            let asked = correction(&self.correction).asked;
+            let had_drift = correction(&self.correction).drift.take().is_some();
+            if had_drift {
+                let (ra, dec) = with_drift(
+                    asked.map_or((0.0, 0.0), |o| (o.ra_arcsec_per_s, o.dec_arcsec_per_s)),
+                    None,
+                );
+                self.simple(async |d| d.set_tracking_offset(ra, dec).await)
+                    .await
+            } else {
+                Ok(())
+            }
+        } else {
+            Ok(())
+        };
+        {
+            let mut correction = correction(&self.correction);
+            correction.active = active && model.is_some();
+            correction.model = model;
+        }
+        if self.core.connected() {
+            let _ = self.core.refresh().await;
+        }
+        cleared
+    }
 }
 
 impl<D: MountDriver> Actor for MountActor<D> {
@@ -551,14 +746,16 @@ impl<D: MountDriver> Actor for MountActor<D> {
             cmd
         };
         match cmd {
-            MountCmd::Common(c) => self.core.common(c).await,
+            MountCmd::Common(c) => {
+                self.core.common(c).await;
+                self.forget_when_gone();
+            }
             MountCmd::Slew { target, ct, reply } => {
-                let r = self.slew(target, ct, rx).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.slew(target, ct, rx).await);
             }
             MountCmd::Sync { target, reply } => {
                 let r = match self.check_can_move() {
-                    Ok(_) => self.simple(async |d| d.sync(target).await).await,
+                    Ok(_) => self.sync(target).await,
                     Err(e) => Err(e),
                 };
                 let _ = reply.send(r);
@@ -566,16 +763,13 @@ impl<D: MountDriver> Actor for MountActor<D> {
             MountCmd::SetClock { reply } => {
                 let clock = self.core.ctx.clock.clone();
                 // Read the clock last: a command waiting in the queue must not make it stale.
-                let r = self.simple(async |d| d.set_utc(clock.now()).await).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.simple(async |d| d.set_utc(clock.now()).await).await);
             }
             MountCmd::SetSite { site, reply } => {
-                let r = self.simple(async |d| d.set_site(site).await).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.simple(async |d| d.set_site(site).await).await);
             }
             MountCmd::Park { ct, reply } => {
-                let r = self.park(ct, rx).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.park(ct, rx).await);
             }
             MountCmd::Unpark { reply } => {
                 let r = self.simple(async |d| d.unpark().await).await;
@@ -585,20 +779,16 @@ impl<D: MountDriver> Actor for MountActor<D> {
                 let _ = reply.send(r);
             }
             MountCmd::FindHome { ct, reply } => {
-                let r = self.find_home(ct, rx).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.find_home(ct, rx).await);
             }
             MountCmd::SetParkPosition { reply } => {
-                let r = self.simple(async |d| d.set_park_position().await).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.simple(async |d| d.set_park_position().await).await);
             }
             MountCmd::Flip { ct, reply } => {
-                let r = self.flip(ct, rx).await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.flip(ct, rx).await);
             }
             MountCmd::Stop { reply } => {
-                let r = self.stop_motion().await;
-                let _ = reply.send(r);
+                let _ = reply.send(self.stop_motion().await);
             }
             MountCmd::SetTracking { mode, reply } => {
                 let _ = reply.send(self.set_tracking(mode).await);
@@ -612,6 +802,21 @@ impl<D: MountDriver> Actor for MountActor<D> {
                     .set_tracking_offset(ra_arcsec_per_s, dec_arcsec_per_s)
                     .await;
                 let _ = reply.send(r);
+            }
+            MountCmd::SetPointingModel {
+                model,
+                active,
+                reply,
+            } => {
+                let _ = reply.send(self.set_pointing_model(model, active).await);
+            }
+            MountCmd::SetDriftRate {
+                ra_arcsec_per_s,
+                dec_arcsec_per_s,
+                reply,
+            } => {
+                let r = self.set_drift_rate(ra_arcsec_per_s, dec_arcsec_per_s);
+                let _ = reply.send(r.await);
             }
             MountCmd::PulseGuide {
                 direction,
@@ -637,6 +842,7 @@ impl<D: MountDriver> Actor for MountActor<D> {
         if self.core.connected() {
             let _ = self.core.refresh().await;
         }
+        self.forget_when_gone();
     }
 
     fn stopping(&self) -> bool {

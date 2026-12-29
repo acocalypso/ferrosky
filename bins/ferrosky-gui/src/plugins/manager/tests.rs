@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
 use super::*;
+use crate::test_window::BuildCtx as _;
+use egui_kittest::kittest::Queryable as _;
 use serde_json::{Value, json};
 
 /// A plugin as the daemon describes it, with `change` on top.
@@ -238,4 +240,30 @@ fn the_search_wants_every_word() {
     assert!(matches(&entry, "stars imaging"));
     assert!(matches(&entry, ""));
     assert!(!matches(&entry, "stars focuser"));
+}
+
+#[test]
+fn a_missing_key_is_said_under_the_button() {
+    let mut first = true;
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(810.0, 1400.0))
+        .build_ctx_state(
+            move |ctx, page: &mut Manager| {
+                if std::mem::take(&mut first) {
+                    crate::theme::Theme::Dark.apply(ctx);
+                    ctx.request_repaint();
+                } else {
+                    egui::CentralPanel::default().show(&mut crate::test_window::root(ctx), |ui| {
+                        page.chosen_file(ui, Language::English, &mut Vec::new());
+                    });
+                }
+            },
+            with_file(Some(package("unlisted", true))),
+        );
+    h.run_steps(4);
+    let missing = Language::English.t("plugins-key-missing");
+    assert!(h.query_by_label(missing).is_some());
+    h.state_mut().key = "RWkey".into();
+    h.run_steps(4);
+    assert!(h.query_by_label(missing).is_none());
 }

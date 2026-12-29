@@ -55,9 +55,18 @@ pub(super) struct Panel {
     )]
     /// A Connect all has ended; the job's failure text, if it reported one.
     connect_summary: Option<Option<String>>,
-    /// Disconnect all waits for a yes because a job uses the rig.
-    confirm_disconnect: bool,
+    /// A disconnect that waits for a yes because a job uses the rig.
+    confirm_disconnect: Option<Disconnect>,
     profile_dialog: profiles::DialogState,
+}
+
+/// What a disconnect ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Disconnect {
+    /// Every device.
+    All,
+    /// The device of one slot.
+    One(Kind),
 }
 
 enum Scan {
@@ -84,7 +93,7 @@ impl Default for Panel {
             rescanning: false,
             batch_pending: false,
             connect_summary: None,
-            confirm_disconnect: false,
+            confirm_disconnect: None,
             profile_dialog: profiles::DialogState::default(),
         }
     }
@@ -129,10 +138,17 @@ impl Request {
             Self::Batch(connect) => Some(*connect),
             _ => None,
         };
-        let result = self
-            .run(client)
-            .await
-            .map_err(|error| crate::i18n::client_error_text(&error));
+        let result = self.run(client).await.map_err(|error| {
+            let text = crate::i18n::client_error_text(&error);
+            // The banner finds the device by its slot, which a translated text lacks.
+            let slot = error
+                .problem()
+                .and_then(|problem| problem.extensions.get("slot")?.as_str());
+            match slot {
+                Some(slot) if !text.contains(&format!("{slot}: ")) => format!("{slot}: {text}"),
+                _ => text,
+            }
+        });
         match batch {
             Some(connect) => Update::Batch(connect, result.err()),
             None => result.unwrap_or_else(Update::Error),
@@ -468,11 +484,27 @@ impl Panel {
         self.issue(Some(request))
     }
 
+    /// Disconnect `kind`, after a question when a job uses the rig.
+    pub(super) fn ask_disconnect(&mut self, kind: Kind, rig_busy: bool) -> Option<Request> {
+        if rig_busy {
+            self.confirm_disconnect = Some(Disconnect::One(kind));
+            return None;
+        }
+        self.disconnect(kind)
+    }
+
     /// Why the last request for `kind` failed.
     pub(super) fn failure(&self, ui: &mut egui::Ui, kind: Kind) {
         if let Some((failed, message)) = &self.error
             && *failed == kind
         {
+            Banner::new(Severity::Danger, message).show(ui);
+        }
+    }
+
+    /// Why the last request failed, on a page that shows no single device.
+    pub(super) fn any_failure(&self, ui: &mut egui::Ui) {
+        if let Some((_, message)) = &self.error {
             Banner::new(Severity::Danger, message).show(ui);
         }
     }
@@ -539,6 +571,8 @@ impl Panel {
             )
             .clicked()
         {
+            // An older failure of a device has nothing to do with the profiles.
+            self.error = None;
             self.profile_dialog.open(active);
         }
         let create = if rig_connected {
@@ -581,7 +615,7 @@ impl Panel {
         let disconnect = Button::secondary(language.t("equipment-disconnect-all"));
         let clicked = ui.add_enabled(ready, disconnect).clicked();
         if clicked && rig_busy {
-            self.confirm_disconnect = true;
+            self.confirm_disconnect = Some(Disconnect::All);
             return None;
         }
         self.issue(clicked.then_some(Request::Batch(false)))
@@ -672,29 +706,42 @@ impl Panel {
         ctx: &egui::Context,
         language: Language,
     ) -> Option<Request> {
-        if !self.confirm_disconnect {
-            return None;
-        }
-        let dialog = Dialog::new(
-            "rig-disconnect-all",
-            DialogSize::Small,
-            language.t("equipment-disconnect-all-question"),
-        )
-        .show(ctx, |ui, first_frame| {
-            ui.label(language.t("equipment-disconnect-all-detail"));
-            dialog_actions(
-                ui,
-                Button::danger(language.t("equipment-disconnect-all")),
-                Button::secondary(language.t("equipment-keep-connected")),
-                first_frame,
-            )
-        });
+        let what = self.confirm_disconnect?;
+        let (question, action) = match what {
+            Disconnect::All => (
+                language.t("equipment-disconnect-all-question").to_owned(),
+                language.t("equipment-disconnect-all"),
+            ),
+            Disconnect::One(kind) => (
+                tr!(
+                    language,
+                    "equipment-disconnect-one-question",
+                    device = label(kind, language)
+                ),
+                language.t("equipment-disconnect"),
+            ),
+        };
+        let dialog = Dialog::new("rig-disconnect-all", DialogSize::Small, &question).show(
+            ctx,
+            |ui, first_frame| {
+                ui.label(language.t("equipment-disconnect-all-detail"));
+                dialog_actions(
+                    ui,
+                    Button::danger(action),
+                    Button::secondary(language.t("equipment-keep-connected")),
+                    first_frame,
+                )
+            },
+        );
         let commit = dialog.inner.commit.clicked();
         if commit || dialog.inner.safe.clicked() || dialog.close_requested {
-            self.confirm_disconnect = false;
+            self.confirm_disconnect = None;
             ctx.request_repaint();
         }
-        let request = commit.then_some(Request::Batch(false));
+        let request = commit.then_some(match what {
+            Disconnect::All => Request::Batch(false),
+            Disconnect::One(kind) => Request::Disconnect(kind),
+        });
         self.issue(request)
     }
 

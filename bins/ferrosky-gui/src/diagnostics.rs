@@ -224,6 +224,8 @@ pub(super) struct Panel {
     creating: bool,
     saved: Option<PathBuf>,
     error: Option<Failure>,
+    /// The listing failed; the dialog offers to try again.
+    preview_failed: bool,
     about: Option<Result<Box<SystemInfo>, String>>,
     about_pending: bool,
 }
@@ -243,6 +245,7 @@ impl Default for Panel {
             creating: false,
             saved: None,
             error: None,
+            preview_failed: false,
             about: None,
             about_pending: false,
         }
@@ -255,6 +258,7 @@ impl Panel {
         self.preview = None;
         self.preview_for = None;
         self.preview_pending = false;
+        self.preview_failed = false;
         self.creating = false;
         self.about = None;
         self.about_pending = false;
@@ -276,6 +280,10 @@ impl Panel {
         self.open = true;
         self.saved = None;
         self.error = None;
+        // A listing that failed is read again.
+        if std::mem::take(&mut self.preview_failed) {
+            self.preview_for = None;
+        }
     }
 
     /// Open the About window.
@@ -317,6 +325,7 @@ impl Panel {
         match update {
             Update::Preview(options, result) => {
                 self.preview_pending = false;
+                self.preview_failed = result.is_err();
                 match result {
                     Ok(preview) => {
                         self.preview = Some(preview);
@@ -393,8 +402,9 @@ impl Panel {
         ui.label(RichText::new(language.t("dialogs-diagnostics-privacy")).color(palette.muted));
         ui.add_space(crate::theme::space(ui).inline);
         ui.horizontal(|ui| {
-            ui.label(language.t("dialogs-diagnostics-days"));
-            ui.add(crate::theme::components::number_drag(&mut self.days).range(1..=MAX_DAYS));
+            let label = ui.label(language.t("dialogs-diagnostics-days"));
+            ui.add(crate::theme::components::number_drag(&mut self.days).range(1..=MAX_DAYS))
+                .labelled_by(label.id);
         });
         ui.checkbox(
             &mut self.guide_logs,
@@ -463,7 +473,7 @@ impl Panel {
         request
     }
 
-    fn preview_view(&self, ui: &mut egui::Ui, language: Language, theme: Theme) {
+    fn preview_view(&mut self, ui: &mut egui::Ui, language: Language, theme: Theme) {
         let palette = theme.palette();
         let Some(preview) = &self.preview else {
             if self.preview_pending {
@@ -471,6 +481,16 @@ impl Panel {
                     ui.spinner();
                     ui.label(language.t("dialogs-diagnostics-listing"));
                 });
+            } else if self.preview_failed
+                && ui
+                    .add(crate::theme::components::Button::secondary(
+                        language.t("platform-retry"),
+                    ))
+                    .clicked()
+            {
+                self.preview_failed = false;
+                self.preview_for = None;
+                self.error = None;
             }
             return;
         };
@@ -621,6 +641,40 @@ mod tests {
         };
         assert_eq!(changed.days, Some(MAX_DAYS));
         assert_eq!(changed.include_location, Some(true));
+    }
+
+    #[test]
+    fn a_failed_listing_can_be_tried_again() {
+        use crate::test_window::BuildCtx as _;
+        use egui_kittest::{Harness, kittest::Queryable as _};
+        let mut panel = Panel::default();
+        panel.open_dialog();
+        panel.due_requests(true);
+        let options = panel.options();
+        panel.apply(Update::Preview(options.clone(), Err("offline".into())));
+        let mut first = true;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(810.0, 900.0))
+            .build_ctx_state(
+                move |ctx, (panel, sent): &mut (Panel, Vec<Request>)| {
+                    if std::mem::take(&mut first) {
+                        Theme::Night.apply(ctx);
+                        ctx.request_repaint();
+                    } else {
+                        sent.extend(panel.show(ctx, Language::English, Theme::Night, true));
+                    }
+                },
+                (panel, Vec::new()),
+            );
+        h.run_steps(4);
+        assert!(
+            h.state().1.is_empty(),
+            "the listing is not asked again by itself"
+        );
+        h.get_by_label(Language::English.t("platform-retry"))
+            .click();
+        h.run_steps(4);
+        assert_eq!(h.state().1, [Request::Preview(options)]);
     }
 
     #[test]

@@ -13,6 +13,7 @@
   import { actions, blocked, fail, type MountState } from "./live.svelte";
   import Progress from "./Progress.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
+  import MountTilt from "./MountTilt.svelte";
 
   interface Props {
     state: MountState;
@@ -208,11 +209,13 @@
         <NumberInput label={t("equipment.cometRa")} unit={t("equipment.cometUnit")} bind:value={cometRa} min={-MAX_RATE_PER_HOUR} max={MAX_RATE_PER_HOUR} invalidText={t("equipment.invalidNumber")} rangeText={range} help={t("equipment.cometHelp")} {...extra} />
         <NumberInput label={t("equipment.cometDec")} unit={t("equipment.cometUnit")} bind:value={cometDec} min={-MAX_RATE_PER_HOUR} max={MAX_RATE_PER_HOUR} invalidText={t("equipment.invalidNumber")} rangeText={range} {...extra} />
         <div class="row">
-          <Button busy={act.busy("trackingOffset")} disabled={status.atPark || (cometRa === null && cometDec === null)} {...extra} onclick={() => offset(cometRa ?? 0, cometDec ?? 0)}>{t("equipment.cometSet")}</Button>
+          <Button checks busy={act.busy("trackingOffset")} disabled={status.atPark || (cometRa === null && cometDec === null)} {...extra} onclick={() => offset(cometRa ?? 0, cometDec ?? 0)}>{t("equipment.cometSet")}</Button>
           {#if status.trackingOffset}<Button {...extra} onclick={() => offset(0, 0)}>{t("equipment.cometStop")}</Button>{/if}
         </div>
       </section>
     {/if}
+
+    <MountTilt {act} azimuth={status.azDeg} reason={padReason} />
 
     <div class="stats">
       <Stat label={t("equipment.ra")} value={position ? formatRa(position.raDeg) : null} missingText={t("equipment.noValue")} />

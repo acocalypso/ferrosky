@@ -97,6 +97,12 @@ fn english() -> &'static super::Locale {
 }
 
 #[test]
+fn a_value_that_rounds_to_zero_has_no_sign() {
+    assert_eq!(Language::German.decimal(-0.04, 1), "0,0");
+    assert_eq!(Language::English.decimal(-0.04, 2), "-0.04");
+}
+
+#[test]
 fn every_language_has_a_catalogue() {
     for (index, language) in Language::ALL.iter().enumerate() {
         assert_eq!(language.index(), index);
@@ -292,6 +298,15 @@ fn daemon_reason_ids() -> BTreeSet<String> {
                         ids.insert(rest[..end].to_owned());
                     }
                 }
+                // Polar alignment names the reason next to its text.
+                for (at, call) in code.match_indices("PolarServiceError::Refused(") {
+                    let rest = code[at + call.len()..].trim_start();
+                    if let Some(rest) = rest.strip_prefix('"')
+                        && let Some(end) = rest.find('"')
+                    {
+                        ids.insert(rest[..end].to_owned());
+                    }
+                }
                 // The updater keeps its ids in one table.
                 for (at, _) in code.match_indices("=> \"update-") {
                     let rest = &code[at + "=> \"".len()..];
@@ -304,6 +319,15 @@ fn daemon_reason_ids() -> BTreeSet<String> {
                     let rest = &code[at + "=> \"".len()..];
                     if let Some(end) = rest.find('"') {
                         ids.insert(rest[..end].to_owned());
+                    }
+                }
+                // The advice for a missing driver, and the reason of a stopped one.
+                for start in ["\"driver-install-", "id: \"device-"] {
+                    for (at, _) in code.match_indices(start) {
+                        let from = at + start.find('"').unwrap_or_default() + 1;
+                        if let Some(end) = code[from..].find('"') {
+                            ids.insert(code[from..from + end].to_owned());
+                        }
                     }
                 }
                 // Refusals of the instances: the problem code, then the id.
@@ -337,6 +361,11 @@ fn daemon_reason_ids() -> BTreeSet<String> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
     let mut ids = BTreeSet::new();
     walk(&crates, &mut ids);
+    ids.extend(
+        ferrosky_proto::VALUE_REASONS
+            .iter()
+            .map(ToString::to_string),
+    );
     ids
 }
 

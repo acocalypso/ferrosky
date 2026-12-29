@@ -28,6 +28,13 @@
   const change = (id: string, next: Partial<Filter>) =>
     onchange(filters.map((filter) => (filter.id === id ? { ...filter, ...next } : filter)));
 
+  /** The filter whose name field is empty; the filter itself keeps its name. */
+  let nameless = $state("");
+  function rename(id: string, name: string) {
+    nameless = name ? "" : id;
+    if (name) change(id, { name });
+  }
+
   // `crypto.randomUUID` needs HTTPS, which a daemon in the home network does not have.
   function uuid(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -47,7 +54,7 @@
 {#each order as filter (filter.id)}
   <fieldset {disabled}>
     <legend>{t("profile.filter-slot")} {filter.slot + 1}</legend>
-    <TextInput label={t("profile.filter-name")} value={filter.name} {disabled} onchange={(name) => name.trim() && change(filter.id, { name: name.trim() })} />
+    <TextInput label={t("profile.filter-name")} value={filter.name} {disabled} maxlength={200} error={nameless === filter.id ? t("core.error.value-empty") : undefined} onchange={(name) => rename(filter.id, name.trim())} />
     <NumberInput
       label={t("profile.filter-offset")}
       value={filter.focusOffsetSteps}

@@ -109,6 +109,11 @@ impl Curve<'_> {
             .height(plot_height)
             .x_axis_label(l.t("focus-position-axis"))
             .y_axis_label(y_axis)
+            .x_axis_formatter(move |mark, _| l.axis(mark))
+            .y_axis_formatter(move |mark, _| l.axis(mark))
+            // Without a measurement there is nothing to read off, and lines would cross the text.
+            .show_grid(!self.steps.is_empty())
+            .show_axes(!self.steps.is_empty())
             .allow_scroll(false)
             .allow_zoom(false)
             .allow_drag(false)

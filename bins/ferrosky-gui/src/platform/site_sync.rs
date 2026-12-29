@@ -124,6 +124,12 @@ fn text(error: &ClientError) -> String {
     crate::i18n::client_error_text(error)
 }
 
+fn unreadable_site() -> String {
+    crate::i18n::error_language()
+        .t("platform-site-unreadable")
+        .to_owned()
+}
+
 impl Action {
     /// Run the request. Jobs are followed until they finish.
     pub(crate) async fn execute(self, client: Client) -> Update {
@@ -132,9 +138,9 @@ impl Action {
                 let (site, gnss, time) =
                     tokio::join!(client.site(), client.gnss_state(), client.system_time());
                 Update::Loaded {
-                    site: site.map_err(|e| text(&e)).and_then(|value| {
-                        Site::parse(&value).ok_or_else(|| "the site is unreadable".to_owned())
-                    }),
+                    site: site
+                        .map_err(|e| text(&e))
+                        .and_then(|value| Site::parse(&value).ok_or_else(unreadable_site)),
                     gnss: gnss.map_err(|e| text(&e)),
                     time: time.map_err(|e| text(&e)),
                 }
@@ -369,7 +375,10 @@ impl Panel {
                             limit_km,
                         });
                     }
-                    Err(Failure::TimeBusy) => {}
+                    Err(Failure::TimeBusy) => {
+                        let language = crate::i18n::error_language();
+                        self.site_result = Some(Err(language.t("platform-site-busy").to_owned()));
+                    }
                     Err(Failure::Text(error)) => self.site_result = Some(Err(error)),
                 }
             }
@@ -683,7 +692,6 @@ impl Panel {
                                 fix && !working,
                                 Button::secondary(language.t("platform-time-from-gnss")),
                             )
-                            .on_disabled_hover_text(language.t("platform-time-gnss-needs-fix"))
                             .clicked()
                     {
                         self.working = Some(Working::Time);
@@ -694,6 +702,13 @@ impl Panel {
                         });
                     }
                 });
+                if receiver && !fix {
+                    status_text(
+                        ui,
+                        Severity::Info,
+                        language.t("platform-time-gnss-needs-fix"),
+                    );
+                }
                 if self.working == Some(Working::Time) {
                     busy(ui, language.t("platform-working"));
                 }
@@ -859,5 +874,62 @@ fn time_result(ui: &mut egui::Ui, language: Language, done: &TimeSyncResult) {
     status_text(ui, Severity::Success, words);
     if done.fallback_reason.is_some() {
         muted(ui, language.t("platform-time-fallback"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_window::BuildCtx as _;
+    use crate::theme::Theme;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+
+    #[test]
+    fn a_busy_answer_and_a_missing_fix_are_said() {
+        let gnss = serde_json::from_value(serde_json::json!({
+            "state": "searching", "since": "2026-12-21T01:00:00Z"
+        }))
+        .unwrap();
+        let mut panel = Panel::default();
+        panel.set_loaded(Err(unreadable_site()), Ok(gnss), Err(String::new()));
+        panel.apply(Update::Site(
+            Box::new(SiteSyncRequest {
+                source: SiteSyncSource::Gnss,
+                latitude_deg: None,
+                longitude_deg: None,
+                elevation_m: None,
+                timeout_s: None,
+                planetarium: None,
+                confirm: false,
+            }),
+            Err(Failure::TimeBusy),
+        ));
+        let mut first = true;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(810.0, 1400.0))
+            .build_ctx_state(
+                move |ctx, panel: &mut Panel| {
+                    if std::mem::take(&mut first) {
+                        Theme::Dark.apply(ctx);
+                        ctx.request_repaint();
+                    } else {
+                        egui::CentralPanel::default().show(
+                            &mut crate::test_window::root(ctx),
+                            |ui| {
+                                panel.show(ui, Language::English, true, &[]);
+                            },
+                        );
+                    }
+                },
+                panel,
+            );
+        h.run_steps(5);
+        for id in [
+            "platform-site-busy",
+            "platform-site-unreadable",
+            "platform-time-gnss-needs-fix",
+        ] {
+            assert!(h.query_by_label(Language::English.t(id)).is_some(), "{id}");
+        }
     }
 }

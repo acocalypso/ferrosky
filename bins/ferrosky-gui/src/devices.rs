@@ -12,14 +12,16 @@ mod filter_wheel;
 mod flat_panel;
 pub(crate) mod focuser;
 mod mount;
+mod mount_tilt;
 mod rotator;
 mod switch;
 
 use crate::i18n::tr;
-use crate::theme::components::{Banner, Severity};
+use crate::theme::components::{Banner, Severity, status_text};
 use crate::ui_preferences::Language;
 use eframe::egui;
 use ferrosky_client::{Client, ClientError, job_result};
+use ferrosky_proto::mount_tilt::MountTiltState;
 use ferrosky_proto::{
     CameraStateDto, DeviceKindDto, DeviceStateDto, DevicesSummaryDto, DomeStateDto, FilterDto,
     FlatDeviceStateDto, FocuserStateDto, Job, MountStateDto, RotatorStateDto,
@@ -87,6 +89,7 @@ fn sources(devices: &DevicesSummaryDto) -> Sources {
 struct Readings {
     camera: Reading<CameraStateDto>,
     mount: Reading<MountStateDto>,
+    tilt: Reading<MountTiltState>,
     focuser: Reading<FocuserStateDto>,
     filters: Reading<Vec<FilterDto>>,
     rotator: Reading<RotatorStateDto>,
@@ -103,6 +106,7 @@ impl Readings {
         let (
             camera,
             mount,
+            tilt,
             focuser,
             filters,
             rotator,
@@ -115,6 +119,7 @@ impl Readings {
         ) = tokio::join!(
             read(selected, Slot::Camera, client.camera_state()),
             read(selected, Slot::Mount, client.mount_state()),
+            read(selected, Slot::Mount, client.mount_tilt()),
             read(selected, Slot::Focuser, client.focuser_state()),
             read(selected, Slot::FilterWheel, client.filter_wheel_filters()),
             read(selected, Slot::Rotator, client.rotator_state()),
@@ -128,6 +133,7 @@ impl Readings {
         Self {
             camera,
             mount,
+            tilt,
             focuser,
             filters,
             rotator,
@@ -649,6 +655,16 @@ impl Panel {
                 }
             }};
         }
+        // These cards have no word of their own for a rig that is in use.
+        if online
+            && controls.acquisition
+            && matches!(
+                slot,
+                Slot::Focuser | Slot::Rotator | Slot::Dome | Slot::FlatPanel | Slot::Switch
+            )
+        {
+            status_text(ui, Severity::Info, language.t("devices-locked-imaging"));
+        }
         match slot {
             Slot::Camera => body!(Camera, camera, camera, value),
             Slot::GuideCamera => body!(GuideCamera, guide_camera, guide_camera, value),
@@ -668,6 +684,9 @@ impl Panel {
                     refused: self
                         .jog_refused
                         .is_some_and(|at| at.elapsed() < REFUSAL_SHOWN),
+                    tilt: value(self.readings.tilt.as_ref())
+                        .filter(|tilt| tilt.applies)
+                        .cloned(),
                 };
                 let output = ui
                     .push_id(index, |ui| {
@@ -871,7 +890,12 @@ fn device_card<C, S, R>(
         return None;
     };
     if state.faulted {
-        Banner::new(Severity::Danger, language.t("devices-device-fault")).show(ui);
+        let why = state
+            .last_error_reason
+            .as_deref()
+            .and_then(|reason| language.error_text(reason, &state.last_error_reason_args));
+        let text = why.unwrap_or_else(|| language.t("devices-device-fault").to_owned());
+        Banner::new(Severity::Danger, &text).show(ui);
     }
     if let (true, Some(caps), Some(status)) = (state.connected, &state.capabilities, &state.status)
     {

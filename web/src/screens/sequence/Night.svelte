@@ -425,7 +425,7 @@
     {:else}
       <Skeleton label={t("sequence.loading")} lines={2} />
     {/if}
-    <TextInput label={t("sequence.night.planName")} bind:value={name} />
+    <TextInput label={t("sequence.night.planName")} bind:value={name} maxlength={200} />
     <Button
       variant="secondary"
       busy={working}

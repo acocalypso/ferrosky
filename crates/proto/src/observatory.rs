@@ -5,6 +5,7 @@
 //! `/observatory/secure`.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use utoipa::ToSchema;
 
 /// Body of `POST /observatory/secure`. Every member is optional.
@@ -51,6 +52,12 @@ pub struct ObservatoryStep {
     pub status: ObservatoryStepStatus,
     /// What happened, or why the step was skipped or failed.
     pub message: String,
+    /// Stable reason of a failed step, as in a problem document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Values for the text of the reason.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reason_args: BTreeMap<String, String>,
 }
 
 /// Result of the jobs `observatory.open`, `observatory.stop` and `observatory.secure`.

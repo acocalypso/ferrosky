@@ -38,10 +38,7 @@ impl Request {
             result: result.map_err(|error| {
                 error
                     .problem()
-                    .and_then(|problem| problem.extensions.get("errors"))
-                    .and_then(|errors| errors.pointer("/0/message"))
-                    .and_then(serde_json::Value::as_str)
-                    .map_or_else(|| error.to_string(), str::to_owned)
+                    .map_or_else(|| error.to_string(), crate::i18n::refusal_text)
             }),
         }
     }
@@ -79,7 +76,10 @@ impl Panel {
                     self.draft.clear();
                 }
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                self.error = Some(error);
+                self.removed = None;
+            }
         }
     }
 

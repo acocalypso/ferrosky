@@ -367,10 +367,7 @@ pub struct RawPreviewQuery {
 }
 
 fn bad(pointer: &str, message: impl Into<String>) -> ValidationErrorItem {
-    ValidationErrorItem {
-        pointer: pointer.to_owned(),
-        message: message.into(),
-    }
+    ValidationErrorItem::new(pointer, message)
 }
 
 fn pattern(s: &str) -> Option<BayerPattern> {

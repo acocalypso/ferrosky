@@ -10,11 +10,11 @@ rig-state-connected = Connected
 rig-state-fault = Fault
 rig-group-imaging = Imaging
 rig-group-observatory = Observatory
-rig-profile-and-session = Profile and session
 rig-driver-properties = More from the driver
 rig-properties-refresh = Refresh
 rig-property-yes = Yes
 rig-property-no = No
+rig-property-range = Enter a number from { $range }.
 
 rig-add-device = Add another device
 rig-add-title = Add a device

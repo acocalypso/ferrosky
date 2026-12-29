@@ -41,7 +41,7 @@ describe("LiveStack", () => {
   it("says so when the daemon has no live stacking", async () => {
     fakeFetch(() => problem(404));
     render(LiveStack);
-    expect(await screen.findByText("This daemon has no live stacking")).toBeTruthy();
+    expect(await screen.findByText("This Ferrosky has no live stacking")).toBeTruthy();
   });
 
   it("shows counts and offers to start a stopped session again", async () => {

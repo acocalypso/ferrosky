@@ -11,7 +11,7 @@
     unit?: string;
     min?: number;
     max?: number;
-    /** Fixed decimals in the display. */
+    /** Fixed decimals; a typed number is rounded to them. */
     decimals?: number;
     decimalSeparator?: DecimalSeparator;
     help?: string;
@@ -59,7 +59,9 @@
   function commit() {
     if (!editing) return;
     const empty = draft.trim() === "";
-    const next = empty ? null : parseNumber(draft);
+    const typed = empty ? null : parseNumber(draft);
+    // What the field shows afterwards is what it stands for: 2.5 frames are 3 frames.
+    const next = typed === null || decimals === undefined ? typed : Number(typed.toFixed(decimals));
     if ((empty && required) || (!empty && next === null)) {
       problem = invalidText;
       return;
@@ -105,6 +107,7 @@
       disabled={disabled || Boolean(disabledReason)}
       aria-describedby={describedby}
       aria-invalid={invalid}
+      data-refused={problem ? "" : undefined}
       oninput={(event) => {
         draft = event.currentTarget.value;
         editing = true;

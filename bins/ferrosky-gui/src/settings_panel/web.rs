@@ -79,7 +79,7 @@ fn editor(pointer: &str, definition: &Value) -> &'static str {
         "/autofocus/backlash" => "backlash",
         "/imaging/directory" => "directory",
         "/site/horizon" => "horizon",
-        "/hubs" | "/scheduler/defaultProject" => "json",
+        "/hubs" => "json",
         _ if pointer.starts_with("/imaging/nameTemplates/") => "fileName",
         _ if definition["x-ferrosky-secret"] == true => "secret",
         _ if definition["type"] == "boolean" => "boolean",
@@ -111,6 +111,7 @@ fn row(schema: &Value, pointer: &str) -> Value {
         ("min", "minimum"),
         ("above", "exclusiveMinimum"),
         ("max", "maximum"),
+        ("below", "exclusiveMaximum"),
         ("default", "default"),
     ] {
         if !definition[limit].is_null() && !definition[limit].is_object() {
@@ -130,6 +131,7 @@ fn row(schema: &Value, pointer: &str) -> Value {
             let id = match named.iter().find(|choice| value == choice.value) {
                 Some(choice) => Some(choice.name),
                 None if pointer.ends_with("/readoutMode") => Some("capture-camera-default"),
+                None if pointer == "/gnss/baud" && value == 0 => Some("profile-automatic"),
                 None if !value.is_null() => None,
                 None if pointer.ends_with("/bayerOverride") => Some("profile-automatic"),
                 None => Some("profile-none"),

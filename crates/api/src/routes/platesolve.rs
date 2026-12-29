@@ -23,7 +23,7 @@ use ferrosky_proto::{
     PlateSolverStatus, Problem, ProblemCode, Scope, SolverInstallRequest, SolverPackageId,
 };
 
-fn problem(error: PlateSolveError) -> ApiProblem {
+pub(super) fn problem(error: PlateSolveError) -> ApiProblem {
     match error {
         PlateSolveError::Disabled => {
             ApiProblem::new(ProblemCode::NotSupported, "no plate solver is configured")

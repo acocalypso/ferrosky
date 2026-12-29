@@ -8,7 +8,9 @@
 use super::{busy, card_gap, muted};
 use crate::access_password::{self, NewPassword, Secret};
 use crate::i18n::tr;
-use crate::theme::components::{Banner, Button, Card, Check, Field, FieldWidth, Severity};
+use crate::theme::components::{
+    Banner, Button, Card, Check, Dialog, DialogSize, Field, FieldWidth, Severity, dialog_actions,
+};
 use crate::theme::{self, components::status_text};
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText, Sense, Vec2, emath::GuiRounding as _};
@@ -108,6 +110,15 @@ enum Working {
     Password,
 }
 
+/// A change that cuts off other people, asked about first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Confirm {
+    /// Turn the web server off.
+    Off,
+    /// Stop letting other devices on the network in.
+    Network,
+}
+
 /// State of the page.
 #[derive(Default)]
 #[allow(clippy::struct_excessive_bools, reason = "independent view flags")]
@@ -129,6 +140,7 @@ pub(crate) struct Panel {
     /// It was just opened and is not scrolled into view yet.
     reveal_qr: bool,
     copied: bool,
+    confirm: Option<Confirm>,
 }
 
 impl Panel {
@@ -252,6 +264,7 @@ impl Panel {
                     self.device_card(ui, language, &state);
                 }
             });
+        self.ask(ui.ctx(), language, local, &mut actions);
         actions
     }
 
@@ -306,7 +319,12 @@ impl Panel {
                     .add_enabled(possible, button.loading(turning_now))
                     .clicked()
                 {
-                    self.set(turning, wanted, None, actions);
+                    // Turning it off cuts off whoever is on another device.
+                    if !wanted && (state.network || state.network_always || !local) {
+                        self.confirm = Some(Confirm::Off);
+                    } else {
+                        self.set(turning, wanted, None, actions);
+                    }
                 }
                 if state.enabled {
                     muted(ui, language.t("platform-web-off-hint"));
@@ -317,29 +335,7 @@ impl Panel {
                         language.t("platform-web-password-first"),
                     );
                 }
-                if state.network_always {
-                    muted(ui, language.t("platform-web-network-always"));
-                } else {
-                    let mut network = state.network;
-                    let check = Check::new(&mut network, language.t("platform-web-network"));
-                    let blocked = locked && !state.network;
-                    if ui.add_enabled(idle && !blocked, check).changed() {
-                        self.set(Working::Network, state.enabled, Some(network), actions);
-                    }
-                    if blocked && state.enabled {
-                        status_text(
-                            ui,
-                            Severity::Info,
-                            language.t("platform-web-password-first"),
-                        );
-                    }
-                    let hint = if local && cfg!(windows) {
-                        "platform-web-network-hint-windows"
-                    } else {
-                        "platform-web-network-hint"
-                    };
-                    muted(ui, language.t(hint));
-                }
+                self.network_part(ui, language, state, local, locked, actions);
                 if self.working == Some(Working::Network) {
                     busy(ui, language.t("platform-web-network-busy"));
                 }
@@ -358,6 +354,104 @@ impl Panel {
                     status_text(ui, Severity::Danger, error.as_str());
                 }
             });
+    }
+
+    /// Whether other devices on the network get in.
+    fn network_part(
+        &mut self,
+        ui: &mut egui::Ui,
+        language: Language,
+        state: &WebInterfaceDto,
+        local: bool,
+        locked: bool,
+        actions: &mut Vec<Action>,
+    ) {
+        let idle = self.working.is_none();
+        if state.network_always {
+            muted(ui, language.t("platform-web-network-always"));
+        } else {
+            let mut network = state.network;
+            let check = Check::new(&mut network, language.t("platform-web-network"));
+            let blocked = locked && !state.network;
+            if ui.add_enabled(idle && !blocked, check).changed() {
+                if !network && state.enabled {
+                    self.confirm = Some(Confirm::Network);
+                } else {
+                    self.set(Working::Network, state.enabled, Some(network), actions);
+                }
+            }
+            if blocked && state.enabled {
+                status_text(
+                    ui,
+                    Severity::Info,
+                    language.t("platform-web-password-first"),
+                );
+            }
+            let hint = if local && cfg!(windows) {
+                "platform-web-network-hint-windows"
+            } else {
+                "platform-web-network-hint"
+            };
+            muted(ui, language.t(hint));
+        }
+    }
+
+    /// The question before other people are cut off.
+    fn ask(
+        &mut self,
+        ctx: &egui::Context,
+        language: Language,
+        local: bool,
+        actions: &mut Vec<Action>,
+    ) {
+        let Some(confirm) = self.confirm else { return };
+        let (title, text, commit) = match confirm {
+            Confirm::Off if local => (
+                "platform-web-off-ask",
+                "platform-web-off-hint",
+                "platform-web-turn-off",
+            ),
+            Confirm::Off => (
+                "platform-web-off-ask",
+                "platform-web-off-remote-text",
+                "platform-web-turn-off",
+            ),
+            Confirm::Network => (
+                "platform-web-close-ask",
+                "platform-web-close-text",
+                "platform-web-close",
+            ),
+        };
+        let mut answer = None;
+        let response = Dialog::new("web-confirm", DialogSize::Small, language.t(title)).show(
+            ctx,
+            |ui, first| {
+                ui.label(language.t(text));
+                let buttons = dialog_actions(
+                    ui,
+                    Button::danger(language.t(commit)),
+                    Button::secondary(language.t("platform-cancel")),
+                    first,
+                );
+                if buttons.commit.clicked() {
+                    answer = Some(true);
+                } else if buttons.safe.clicked() {
+                    answer = Some(false);
+                }
+            },
+        );
+        if response.close_requested {
+            answer = Some(false);
+        }
+        let Some(yes) = answer else { return };
+        self.confirm = None;
+        if !yes {
+            return;
+        }
+        match confirm {
+            Confirm::Off => self.set(Working::Off, false, None, actions),
+            Confirm::Network => self.set(Working::Network, true, Some(false), actions),
+        }
     }
 
     /// Set the access password, in the place where it is missing.
@@ -726,6 +820,36 @@ mod tests {
         panel.apply(Update::Loaded(Ok((state(false, &[]), None))));
         let mut h = harness(panel, Theme::Dark, Language::English);
         click(&mut h, "Turn web server on");
+        assert!(matches!(h.state().1[..], [Action::Set(_)]));
+    }
+
+    #[test]
+    fn cutting_off_other_devices_asks_first() {
+        let reached = state(true, &["http://192.168.1.20:7420"]);
+        let mut h = harness(loaded(reached), Theme::Dark, Language::English);
+        let network = "Let other devices on the network in (phone, tablet)";
+        click(&mut h, network);
+        assert!(h.state().1.is_empty(), "nothing is sent yet");
+        click(&mut h, "Cancel");
+        assert!(h.state().1.is_empty() && h.state().0.confirm.is_none());
+        click(&mut h, network);
+        click(&mut h, "Keep others out");
+        let closed = WebInterfaceRequest {
+            enabled: true,
+            network: Some(false),
+        };
+        assert_eq!(h.state().1, [Action::Set(closed)]);
+
+        let reached = state(true, &["http://192.168.1.20:7420"]);
+        let mut h = harness(loaded(reached), Theme::Dark, Language::English);
+        click(&mut h, "Turn web server off");
+        assert!(h.state().1.is_empty(), "nothing is sent yet");
+        // The second button of that name is the one of the dialog.
+        h.get_all_by_label("Turn web server off")
+            .last()
+            .unwrap()
+            .click();
+        h.run_steps(3);
         assert!(matches!(h.state().1[..], [Action::Set(_)]));
     }
 

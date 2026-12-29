@@ -252,12 +252,15 @@ impl Dialog {
         let mut action = None;
         ui.horizontal(|ui| {
             let label = ui.label(language.t("sequence-name"));
-            ui.add(crate::theme::components::input(
-                ui,
-                &mut self.name,
-                crate::theme::components::FieldWidth::Wide,
-                "",
-            ))
+            ui.add(
+                crate::theme::components::input(
+                    ui,
+                    &mut self.name,
+                    crate::theme::components::FieldWidth::Wide,
+                    "",
+                )
+                .char_limit(super::MAX_NAME),
+            )
             .labelled_by(label.id);
         });
         let name = self.name.trim().to_owned();

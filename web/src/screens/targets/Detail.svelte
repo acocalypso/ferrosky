@@ -192,7 +192,7 @@
 
       <div class="actions">
         <Button variant="primary" icon="target" {...moveCenterReason ? { disabledReason: moveCenterReason } : {}} onclick={() => void move("center")}>{t("targets.action.center")}</Button>
-        <Button icon="mount" {...slewReason ? { disabledReason: slewReason } : {}} onclick={() => void move("slew")}>{t("targets.action.slew")}</Button>
+        <Button icon="mount" checks {...slewReason ? { disabledReason: slewReason } : {}} onclick={() => void move("slew")}>{t("targets.action.slew")}</Button>
       </div>
       {#if slewReason}<p class="why">{slewReason}</p>{:else if centerReason}<p class="why">{centerReason}</p>{/if}
       <details>

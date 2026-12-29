@@ -274,3 +274,56 @@ test("missing drivers are named and the right INDI driver is found by the model"
     await daemon.stop();
   }
 });
+
+test("the tilt of an alt-azimuth mount is measured after a question and switched off again", async ({ page }) => {
+  const daemon = await startDaemon();
+  try {
+    await daemon.api("PUT", "/devices/mount/connection", { deviceId: "sim:mount" });
+    let state: Record<string, unknown> = { applies: true, compensate: false, tracking: "off" };
+    const sent: unknown[] = [];
+    await page.route("**/api/v1/devices/mount/tilt", (route) => {
+      if (route.request().method() === "PUT") {
+        sent.push(route.request().postDataJSON());
+        state = { ...state, compensate: false, tracking: "off" };
+      }
+      return route.fulfill({ json: state });
+    });
+    await page.route("**/api/v1/observatory/mount-tilt", (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ status: 409, contentType: "application/problem+json", json: { type: "about:blank", title: "Conflict", status: 409, reason: "device-busy" } });
+    });
+    await page.goto(`${daemon.url}/#/equipment`);
+    const tilt = card(page, "mount").getByRole("region", { name: "Tilt of the base" });
+    await tilt.getByLabel("First azimuth").fill("100");
+    await tilt.getByLabel("Last azimuth").fill("110");
+    await tilt.getByLabel("Last azimuth").blur();
+    await expect(tilt.getByRole("button", { name: "Measure the tilt" })).toHaveAttribute("aria-disabled", "true");
+    await tilt.getByLabel("Last azimuth").fill("240");
+    await tilt.getByLabel("Last azimuth").blur();
+    await shot(page, "tilt-start");
+    await tilt.getByRole("button", { name: "Measure the tilt" }).click();
+    expect(sent).toEqual([]);
+    await page.getByRole("button", { name: "Start measuring" }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toEqual({ capture: { exposureS: 2 }, azimuthFromDeg: 100, azimuthToDeg: 240 });
+
+    state = {
+      applies: true,
+      compensate: true,
+      tracking: "gotoOnly",
+      driftArcsecPerS: 0.42,
+      measured: { leanDeg: 1.8, lowSideAzimuthDeg: 146.3, uncertaintyDeg: 0.02, residualArcsec: 9, azimuthOffsetDeg: 3, altitudeOffsetDeg: 0.1, points: 4, measuredAt: "2026-12-29T18:00:00Z" },
+    };
+    await expect(tilt.getByText("The base leans 1.80° (± 0.02°) to the south-east, azimuth 146°.")).toBeVisible();
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await shot(page, "tilt-measured");
+      expect(await overflow(page)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
+    }
+    await tilt.getByRole("switch", { name: "Correct the tilt" }).click();
+    await expect.poll(() => sent.at(-1)).toEqual({ compensate: false });
+  } finally {
+    await daemon.stop();
+  }
+});

@@ -13,20 +13,27 @@ use crate::validate::{Violation, check_range, push};
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct CameraDefaults {
     /// Gain; `null` = camera default.
+    #[schema(minimum = 0)]
     pub gain: Option<i32>,
     /// Offset; `null` = camera default.
+    #[schema(minimum = 0)]
     pub offset: Option<i32>,
     /// Binning factor (1 to 16).
+    #[schema(minimum = 1, maximum = 16)]
     pub binning: u8,
     /// Readout mode index; `null` = camera default.
     pub readout_mode: Option<u32>,
     /// Cooling target in degrees Celsius.
+    #[schema(minimum = -80.0, maximum = 40.0)]
     pub cooling_target_c: f64,
     /// Cooling ramp duration in seconds.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub cooling_duration_s: f64,
     /// Warming ramp duration in seconds.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub warming_duration_s: f64,
     /// Image download timeout in seconds.
+    #[schema(minimum = 1.0, maximum = 3600.0)]
     pub download_timeout_s: f64,
     /// Bayer pattern override (`rggb`, `bggr`, `grbg`, `gbrg`); `null` = sensor-reported.
     pub bayer_override: Option<String>,

@@ -134,9 +134,7 @@ impl TargetDraft {
         if rotation.is_empty() {
             return Ok(None);
         }
-        rotation
-            .parse()
-            .ok()
+        crate::theme::components::parse_number(rotation)
             .filter(|value: &f64| (0.0..360.0).contains(value))
             .map(Some)
             .ok_or_else(|| language.t("sequence-error-rotation").to_owned())
@@ -184,8 +182,10 @@ impl TargetDraft {
             ])
             .show(ui, |ui| {
                 let label = ui.label(language.t("sequence-name"));
-                ui.add(input(ui, &mut self.name, FieldWidth::Default, ""))
-                    .labelled_by(label.id);
+                ui.add(
+                    input(ui, &mut self.name, FieldWidth::Default, "").char_limit(super::MAX_NAME),
+                )
+                .labelled_by(label.id);
                 ui.end_row();
                 let label = ui.label(language.t("sequence-right-ascension"));
                 ui.add(input(

@@ -321,8 +321,8 @@ impl Panel {
         if self.sky.horizon.is_none() {
             return;
         }
+        ui.label(lang.t("atlas-look"));
         ui.horizontal_wrapped(|ui| {
-            ui.label(lang.t("atlas-look"));
             for (key, az) in [
                 ("atlas-north", 0.),
                 ("atlas-east", 90.),

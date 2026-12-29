@@ -229,6 +229,11 @@ fn targets(
                             result = Some(Action::Request(Request::Skip(target.id)));
                         }
                     });
+                    if !(p.enabled && target.enabled) {
+                        ui.weak(l.t("scheduler-pin-disabled"));
+                    } else if data.status.skipped.contains(&target.id) {
+                        ui.weak(l.t("scheduler-skipped-tonight"));
+                    }
                     if let Some(t) = progress
                         && let Some(req) = super::progress::goals(ui, l, p.id, target, t)
                     {

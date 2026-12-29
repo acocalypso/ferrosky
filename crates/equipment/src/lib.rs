@@ -29,9 +29,9 @@ pub mod traits;
 mod video;
 
 pub use actor::{
-    ActorCtx, J2000Fn, default_to_j2000, spawn_camera, spawn_dome, spawn_filter_wheel,
-    spawn_flat_device, spawn_focuser, spawn_mount, spawn_rotator, spawn_safety_monitor,
-    spawn_switch, spawn_weather,
+    ActorCtx, J2000Fn, PointingModel, default_to_j2000, spawn_camera, spawn_dome,
+    spawn_filter_wheel, spawn_flat_device, spawn_focuser, spawn_mount, spawn_rotator,
+    spawn_safety_monitor, spawn_switch, spawn_weather,
 };
 pub use descriptor::{DeviceDescriptor, DeviceSummary, DisconnectReason};
 pub use device_thread::DeviceThread;

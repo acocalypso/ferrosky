@@ -194,6 +194,7 @@ impl App {
             }),
         );
         ui.label(language.t("rig-add-hint"));
+        self.equipment.any_failure(ui);
         let space = theme::space(ui);
         for (heading, kinds) in [
             (language.t("rig-group-imaging"), IMAGING),
@@ -257,6 +258,10 @@ impl App {
         language: Language,
         output: &mut Output,
     ) {
+        if !connected {
+            // The next driver may offer other values: read them again.
+            self.rig_state.properties = super::properties::Properties::default();
+        }
         if !connected || !self.advanced() {
             return;
         }
@@ -290,7 +295,9 @@ impl App {
                 if connected {
                     let disconnect = Button::secondary(language.t("equipment-disconnect"));
                     if ui.add_enabled(free, disconnect).clicked() {
-                        output.equipment.extend(self.equipment.disconnect(kind));
+                        output
+                            .equipment
+                            .extend(self.equipment.ask_disconnect(kind, facts.rig_busy));
                     }
                 } else if known && !choosing {
                     let connect = Button::primary(language.t("equipment-connect"));

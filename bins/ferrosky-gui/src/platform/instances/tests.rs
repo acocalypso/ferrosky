@@ -219,3 +219,29 @@ fn opening_an_instance_leads_there() {
         .apply(Update::Opened(Ok(door)), Language::English);
     assert_eq!(door.unwrap().access.port, 7421);
 }
+
+#[test]
+fn a_blocked_button_says_why() {
+    let mut panel = loaded("standalone");
+    panel.name = "Kamera_3".to_owned();
+    let mut h = harness(panel, Language::English);
+    let rule = Language::English.t("instances-name-rule");
+    assert!(h.query_by_label(rule).is_some());
+    click(&mut h, "Create and start");
+    assert!(h.state().1.is_empty(), "nothing is sent");
+    let code = Language::English.t("instances-group-code-missing");
+    assert!(h.query_by_label(code).is_some());
+    h.state_mut().0.name.clear();
+    h.run_steps(3);
+    assert!(h.query_by_label(rule).is_none());
+    let missing = Language::English.t("instances-name-missing");
+    assert!(h.query_by_label(missing).is_some());
+    // Nobody is ticked: the group would have only its leader.
+    for name in ["kamera-2", "kamera-mit-einem-sehr-langen-name"] {
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, name)
+            .click();
+        h.run_steps(3);
+    }
+    let alone = Language::English.t("instances-group-alone");
+    assert!(h.query_by_label(alone).is_some());
+}

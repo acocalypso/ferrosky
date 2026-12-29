@@ -109,6 +109,13 @@
 
   // Preview of the shown image.
   let stretch = $state<Stretch>({ ...STRETCH });
+  const profile = resource((signal) => unwrap(api.GET("/profiles/active", { signal })), {
+    topics: ["profile.activated", "settings.changed"],
+  });
+  /** What the daemon uses for everything the sliders have not changed. */
+  const preset = $derived(
+    (profile.data?.settings as { preview?: { stretch?: Partial<Stretch> } } | undefined)?.preview?.stretch,
+  );
   /** Every sensor pixel, loaded once someone looks closer than the preview shows. */
   let full = $state(false);
   let magnified = false;
@@ -360,7 +367,7 @@
         min={0.05}
         max={0.5}
         step={0.01}
-        value={stretch.targetMedian ?? 0.2}
+        value={stretch.targetMedian ?? preset?.targetMedian ?? 0.2}
         format={(v) => formatNumber(v, 2)}
         onchange={(v) => (stretch = { ...stretch, targetMedian: v })}
       />
@@ -369,12 +376,12 @@
         min={-5}
         max={0}
         step={0.1}
-        value={stretch.shadowClipMad ?? -2.8}
+        value={stretch.shadowClipMad ?? preset?.shadowClipMad ?? -2.8}
         format={(v) => formatNumber(v, 1)}
         onchange={(v) => (stretch = { ...stretch, shadowClipMad: v })}
       />
       {#if colour}
-        <Switch label={t("capture.stretch.linked")} bind:checked={() => stretch.linked ?? false, (v) => (stretch = { ...stretch, linked: v })} />
+        <Switch label={t("capture.stretch.linked")} bind:checked={() => stretch.linked ?? preset?.linked ?? false, (v) => (stretch = { ...stretch, linked: v })} />
       {/if}
       <Button variant="ghost" onclick={() => (stretch = { ...STRETCH })}>{t("capture.stretch.reset")}</Button>
     {:else}

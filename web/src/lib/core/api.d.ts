@@ -1090,6 +1090,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/mount/tilt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Measured tilt of the mount and what is done about it. */
+        get: operations["getMountTilt"];
+        /** Correct gotos and tracking with the measured tilt, or stop doing so. */
+        put: operations["setMountTilt"];
+        post?: never;
+        /** Forget the measured tilt. */
+        delete: operations["clearMountTilt"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/mount/time-and-site": {
         parameters: {
             query?: never;
@@ -3381,6 +3400,26 @@ export interface paths {
          * @description Moves the mount and the rotator and takes exposures.
          */
         post: operations["centerAndRotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/observatory/mount-tilt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure how far the base of an alt-azimuth mount leans.
+         * @description Moves the mount to several directions and takes an exposure in each.
+         */
+        post: operations["measureMountTilt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8410,6 +8449,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Arbitrary JSON value */
             status?: Record<string, unknown>;
         };
@@ -8493,6 +8538,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Camera status. */
             status?: {
                 /** @description At target. */
@@ -8579,6 +8630,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Dome orientation and shutter position. */
             status?: {
                 /** @description The dome is at home, when reported by the device. */
@@ -8618,6 +8675,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Filter wheel status. */
             status?: {
                 /** @description Current filter id. */
@@ -8658,6 +8721,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Flat device cover position and illumination. */
             status?: {
                 /**
@@ -8702,6 +8771,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Focuser status. */
             status?: {
                 /**
@@ -8778,6 +8853,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Mount status. */
             status?: {
                 /**
@@ -8886,6 +8967,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Rotator position and motion. */
             status?: {
                 /**
@@ -8922,6 +9009,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Current safety indication. */
             status?: {
                 /** @description Conditions are safe, unsafe, or unknown when the field is null. */
@@ -8941,6 +9034,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Switch channels and their current settings. */
             status?: {
                 /** @description Available channels. */
@@ -8963,6 +9062,12 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Last error message. */
             lastError?: string | null;
+            /** @description Stable reason of the last error, as in a problem document. */
+            lastErrorReason?: string | null;
+            /** @description Values for the text of the reason. */
+            lastErrorReasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Weather sensor readings. */
             status?: {
                 /** @description Readings and their units. */
@@ -13722,6 +13827,101 @@ export interface components {
              */
             utc?: string | null;
         };
+        /** @description A measured tilt. */
+        MountTiltDto: {
+            /**
+             * Format: double
+             * @description Zero point of the altitude axis: sky minus mount, in degrees.
+             */
+            altitudeOffsetDeg: number;
+            /**
+             * Format: double
+             * @description Zero point of the azimuth axis: sky minus mount, in degrees.
+             */
+            azimuthOffsetDeg: number;
+            /**
+             * Format: double
+             * @description Angle between the azimuth axis and the vertical in degrees.
+             */
+            leanDeg: number;
+            /**
+             * Format: double
+             * @description Azimuth of the side where the base is low, in degrees. Raising this side levels the mount.
+             */
+            lowSideAzimuthDeg: number;
+            /**
+             * Format: date-time
+             * @description When it was measured.
+             */
+            measuredAt: string;
+            /**
+             * Format: int32
+             * @description Solved fields.
+             */
+            points: number;
+            /**
+             * Format: double
+             * @description Mean distance (RMS) between the model and the measured fields in arcseconds.
+             */
+            residualArcsec: number;
+            /**
+             * Format: double
+             * @description Standard error of the lean in degrees.
+             */
+            uncertaintyDeg: number;
+        };
+        /** @description Body of `POST /observatory/mount-tilt`. */
+        MountTiltRequest: {
+            /**
+             * Format: double
+             * @description First azimuth in degrees, 0 to 360. The mount goes from here clockwise (through east when it
+             *     starts in the north) to `azimuthToDeg`. Default: 60 degrees left of where it points.
+             */
+            azimuthFromDeg?: number | null;
+            /**
+             * Format: double
+             * @description Last azimuth in degrees, 0 to 360. Default: 120 degrees after the first one. At least 40
+             *     degrees are needed.
+             */
+            azimuthToDeg?: number | null;
+            /** @description Exposure settings for each field. */
+            capture: components["schemas"]["LiveViewRequest"];
+            /** @description Correct gotos and tracking with the result. Default true. */
+            compensate?: boolean | null;
+            /**
+             * Format: int32
+             * @description Fields to measure, 3 to 8. Default 4.
+             */
+            points?: number | null;
+        };
+        /** @description Tilt of the mount and what is done about it. */
+        MountTiltState: {
+            /**
+             * @description The connected mount is an alt-azimuth mount, from its driver or the setting
+             *     `/telescope/mountType`.
+             */
+            applies: boolean;
+            /** @description Gotos and tracking are corrected. */
+            compensate: boolean;
+            /**
+             * Format: double
+             * @description Drift that the tilt causes where the mount points, in arcseconds per second on the sky.
+             */
+            driftArcsecPerS?: number | null;
+            measured?: components["schemas"]["MountTiltDto"] | null;
+            /** @description How the tracking is corrected now. */
+            tracking: components["schemas"]["MountTiltTracking"];
+        };
+        /**
+         * @description How the tracking makes up for the tilt now.
+         * @enum {string}
+         */
+        MountTiltTracking: "off" | "rate" | "pulses" | "gotoOnly" | "guiding" | "waiting" | "tooFast";
+        /** @description Body of `PUT /devices/mount/tilt`. */
+        MountTiltUpdate: {
+            /** @description Correct gotos and tracking with the measured tilt. */
+            compensate: boolean;
+        };
         /** @description Body of `POST /devices/mount/time-and-site`. */
         MountTimeAndSiteRequest: {
             /**
@@ -14104,6 +14304,12 @@ export interface components {
         ObservatoryStep: {
             /** @description What happened, or why the step was skipped or failed. */
             message: string;
+            /** @description Stable reason of a failed step, as in a problem document. */
+            reason?: string | null;
+            /** @description Values for the text of the reason. */
+            reasonArgs?: {
+                [key: string]: string;
+            };
             /** @description Outcome. */
             status: components["schemas"]["ObservatoryStepStatus"];
             /** @description Step name, for example `stop_sequence`, `park_mount` or `close_dome`. */
@@ -19490,6 +19696,12 @@ export interface components {
             driver?: string | null;
             /** @description How to install or configure the driver. */
             install: string;
+            /** @description Values for that text. */
+            installArgs?: {
+                [key: string]: string;
+            };
+            /** @description Stable id of the same advice, for a text in the reader's language. */
+            installReason?: string | null;
             /** @description Whether the corresponding library, executable or registry entry is present. */
             installed: boolean;
             /** @description Driver name. */
@@ -19501,6 +19713,15 @@ export interface components {
             message: string;
             /** @description JSON Pointer to the offending field. */
             pointer: string;
+            /**
+             * @description Stable id of what is wrong with the value (`value-out-of-range`, ...), for clients that
+             *     show it in their own language.
+             */
+            reason?: string | null;
+            /** @description Named arguments of [`reason`](Self::reason), for example `min` and `max`. */
+            reasonArgs?: {
+                [key: string]: string;
+            };
         };
         /** @description The current stay at one target. */
         Visit: {
@@ -23255,6 +23476,106 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMountTilt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tilt of the mount */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MountTiltState"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setMountTilt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MountTiltUpdate"];
+            };
+        };
+        responses: {
+            /** @description Tilt of the mount */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MountTiltState"];
+                };
+            };
+            /** @description No mount, or nothing is measured (`mount-tilt-unknown`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clearMountTilt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tilt of the mount */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MountTiltState"];
                 };
             };
             /** @description Request failed */
@@ -32276,6 +32597,75 @@ export interface operations {
             };
             /** @description Camera, mount, rotator or solver is busy; with `guard` also a target below the horizon or a running sequence */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No plate solver is configured */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    measureMountTilt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MountTiltRequest"];
+            };
+        };
+        responses: {
+            /** @description Finished job with a MountTiltState on success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Measuring job */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description No mount, a parked or an equatorial one (`mount-tilt-equatorial`), or camera, mount or solver is busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Number of fields or azimuth range outside the limits */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

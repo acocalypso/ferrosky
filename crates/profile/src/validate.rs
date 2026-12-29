@@ -87,10 +87,42 @@ pub(crate) fn check_range(
     }
 }
 
+/// Longest name of a site, a telescope or a person; it goes into image headers and file names.
+pub(crate) const MAX_NAME: usize = 200;
+/// Longest host name (RFC 1035).
+pub(crate) const MAX_HOST: usize = 253;
+/// Longest path or template of a path.
+pub(crate) const MAX_PATH: usize = 1024;
+
+/// Require at most `max` characters; reports at `{parent}/{field}`.
+pub(crate) fn check_length(
+    out: &mut Vec<Violation>,
+    parent: &str,
+    field: &str,
+    text: &str,
+    max: usize,
+) {
+    if text.chars().count() > max {
+        push(
+            out,
+            &format!("{parent}/{field}"),
+            format!("must be at most {max} characters"),
+        );
+    }
+}
+
 /// Validate a `{token}` / `{token:0N}` name template.
 pub(crate) fn check_template(out: &mut Vec<Violation>, pointer: &str, t: &str) {
     if t.trim().is_empty() {
         push(out, pointer, "must not be empty".into());
+        return;
+    }
+    if t.chars().count() > MAX_PATH {
+        push(
+            out,
+            pointer,
+            format!("must be at most {MAX_PATH} characters"),
+        );
         return;
     }
     if t.contains('\\') || t.starts_with('/') || t.split('/').any(|s| s == "..") {

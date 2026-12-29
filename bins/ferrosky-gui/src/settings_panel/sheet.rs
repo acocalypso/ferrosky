@@ -107,6 +107,7 @@ const GUIDE_CAMERA: Sheet = Sheet {
 
 const MOUNT: Sheet = Sheet {
     main: &[plain(&[
+        "/telescope/mountType",
         "/telescope/flipEarliestMinutes",
         "/telescope/flipLatestMinutes",
         "/telescope/flipPauseMinutes",
@@ -500,7 +501,6 @@ pub(crate) const PLANNING: Sheet = Sheet {
         plain(&[
             "/scheduler/exposureThrottlePercent",
             "/scheduler/retainChildren",
-            "/scheduler/defaultProject",
         ]),
     ],
 };
@@ -563,11 +563,19 @@ pub(super) fn choices(pointer: &str) -> Vec<&'static Choice> {
             .collect::<Vec<_>>()
     };
     let own = find(pointer);
-    if own.is_empty() {
+    let mut found = if own.is_empty() {
         shared(pointer).map_or(own, |pointer| find(&pointer))
     } else {
         own
-    }
+    };
+    found.retain(|choice| !refused(pointer, &choice.value.into()));
+    found
+}
+
+/// Values the type allows and the daemon refuses here.
+pub(super) fn refused(pointer: &str, value: &Value) -> bool {
+    // Made for declination, where the backlash is.
+    pointer == "/guiding/internal/ra/algorithm" && value == "resistSwitch"
 }
 
 /// What another setting must be for a setting to have an effect.
@@ -636,25 +644,39 @@ pub(super) fn conditions(pointer: &str) -> Vec<Condition> {
                         "lowpass2AggressivenessPct" => all.push(is(&algorithm, &["lowpass2"])),
                         "correctionPace" => all.push(is(&algorithm, &["predictive"])),
                         "fastSwitch" => all.push(is(&algorithm, &["resistSwitch"])),
-                        "aggression" => all.push(not(&algorithm, &["none", "lowpass2"])),
+                        "aggression" => all.push(is(&algorithm, &["hysteresis", "resistSwitch"])),
+                        // The predictive algorithm needs no dead band.
+                        "minMovePx" => all.push(not(&algorithm, &["none", "predictive"])),
                         _ => {}
                     }
                 }
                 ["maxStars" | "primaryDropoutFallback"] => all.push(on(&own("multiStar"))),
                 ["massChangeThreshold"] => all.push(on(&own("massChangeEnabled"))),
-                ["backlashModel" | "backlashPulseMs"] => {
+                ["backlashPulseMs"] => all.push(on(&own("backlashCompensation"))),
+                // The play model needs an algorithm that knows the motion that was applied.
+                ["backlashModel"] => {
                     all.push(on(&own("backlashCompensation")));
+                    all.push(is(&own("dec/algorithm"), &["predictive"]));
                 }
                 ["backlashRemeasureAfterSlewDeg"] => {
                     all.push(on(&own("backlashCompensation")));
+                    all.push(is(&own("dec/algorithm"), &["predictive"]));
                     all.push(is(&own("backlashModel"), &["playModel"]));
                 }
-                ["wormPeriodUnit"] => all.push(on(&own("periodicErrorPrediction"))),
+                ["periodicErrorPrediction"] => {
+                    all.push(is(&own("ra/algorithm"), &["predictive"]));
+                }
+                ["wormPeriodUnit"] => {
+                    all.push(is(&own("ra/algorithm"), &["predictive"]));
+                    all.push(on(&own("periodicErrorPrediction")));
+                }
                 ["wormTeeth"] => {
+                    all.push(is(&own("ra/algorithm"), &["predictive"]));
                     all.push(on(&own("periodicErrorPrediction")));
                     all.push(not(&own("wormPeriodUnit"), &["seconds"]));
                 }
                 ["wormPeriodS"] => {
+                    all.push(is(&own("ra/algorithm"), &["predictive"]));
                     all.push(on(&own("periodicErrorPrediction")));
                     all.push(is(&own("wormPeriodUnit"), &["seconds"]));
                 }
@@ -779,6 +801,23 @@ pub(super) mod tests {
         assert!(!applies("/imaging/xisf/compression", &profile));
         assert!(applies("/guiding/phd2/host", &profile));
         assert!(!applies("/guiding/internal/ra/hysteresis", &profile));
+        let guiding = |ra: &str| {
+            serde_json::json!({"guiding": {"source": "internal", "internal": {
+                "ra": {"algorithm": ra}, "periodicErrorPrediction": true,
+                "wormPeriodUnit": "teeth",
+            }}})
+        };
+        for (algorithm, dead_band, worm) in [
+            ("hysteresis", true, false),
+            ("predictive", false, true),
+            ("none", false, false),
+        ] {
+            let profile = guiding(algorithm);
+            let at = |name: &str| applies(&format!("/guiding/internal/{name}"), &profile);
+            assert_eq!(at("ra/minMovePx"), dead_band, "{algorithm}");
+            assert_eq!(at("wormTeeth"), worm, "{algorithm}");
+            assert_eq!(at("periodicErrorPrediction"), worm, "{algorithm}");
+        }
         assert!(applies("/dome/radiusMm", &profile));
         assert!(!applies("/dome/mountUpMm", &profile));
     }

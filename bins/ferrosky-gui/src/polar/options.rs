@@ -112,7 +112,7 @@ impl Options {
             if choice.changed() {
                 self.rotation = rotation;
             }
-            ui.label(l.t(hint));
+            explain(ui, l.t(hint));
         }
     }
 
@@ -174,13 +174,14 @@ impl Options {
     }
 
     fn start_position(&mut self, ui: &mut egui::Ui, l: Language) {
+        ui.add_space(crate::theme::space(ui).stack);
         ui.label(egui::RichText::new(l.t("polar-start-position-heading")).strong());
         ui.radio_value(
             &mut self.slew_to_start,
             false,
             l.t("polar-start-current-position"),
         );
-        ui.label(l.t("polar-start-current-position-hint"));
+        explain(ui, l.t("polar-start-current-position-hint"));
         ui.radio_value(
             &mut self.slew_to_start,
             true,
@@ -204,6 +205,21 @@ impl Options {
             });
         }
     }
+}
+
+/// What a choice means, below its name.
+fn explain(ui: &mut egui::Ui, text: &str) {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the width of a radio button in points"
+    )]
+    let left = (ui.spacing().icon_width + ui.spacing().icon_spacing) as i8;
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left,
+            ..egui::Margin::ZERO
+        })
+        .show(ui, |ui| ui.label(text));
 }
 
 fn narrow(label: &str) -> Field<'_> {

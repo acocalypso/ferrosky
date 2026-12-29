@@ -163,7 +163,7 @@ fn render_set(harness: &mut Harness<'_, &mut App>, output: &Path, stage: &str, l
             harness.set_size(egui::vec2(width, height));
             harness.run_steps(3);
             assert!(
-                harness.query_by_label(label).is_some(),
+                harness.query_all_by_label(label).next().is_some(),
                 "{stage} missing {label}"
             );
             let frame = harness.render().unwrap();

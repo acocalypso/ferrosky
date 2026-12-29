@@ -16,6 +16,8 @@ mod indi_jobs;
 mod landscapes;
 #[path = "livestack_jobs.rs"]
 mod livestack_jobs;
+#[path = "mount_tilt.rs"]
+mod mount_tilt;
 #[path = "notification_jobs.rs"]
 mod notification_jobs;
 #[path = "observatory_jobs.rs"]
@@ -43,6 +45,7 @@ pub use crate::indi::server::IndiServerAction;
 pub use autofocus_jobs::{AutofocusJobError, AutofocusReportError, StepPreview};
 pub use framing_file::{FRAMING_FILE_JOB, FramingSource};
 pub use livestack_jobs::LivestackJobError;
+pub use mount_tilt::{DEFAULT_TILT_POINTS, TiltOptions};
 pub use notification_jobs::NotificationJobError;
 pub use observatory_jobs::{CenterOptions, DEFAULT_CENTER_ATTEMPTS};
 pub use open_job::{OPEN_JOB_KIND, OpenOptions};
@@ -278,9 +281,11 @@ struct CoreInner {
     instance: InstanceIdentity,
     jog_tx: mpsc::UnboundedSender<JogCmd>,
     sim_enabled: bool,
+    sim_world: Option<Arc<ferrosky_dev_sim::SimWorld>>,
     step_previews: autofocus_jobs::StepPreviews,
     coord: crate::coord::CoordService,
     dome_follower: crate::dome_follow::DomeFollower,
+    tilt: mount_tilt::TiltService,
     scheduler: Arc<crate::scheduler::SchedulerService>,
     notifications: crate::notifications::NotificationService,
     livestack: crate::livestack::LivestackService,
@@ -763,7 +768,7 @@ impl Core {
             clock.clone(),
             profiles.clone(),
             jobs.clone(),
-            sim_world,
+            sim_world.clone(),
         ));
         let core = CoreHandle(Arc::new(CoreInner {
             equipment: manager,
@@ -815,9 +820,11 @@ impl Core {
             instance,
             jog_tx,
             sim_enabled,
+            sim_world,
             step_previews: autofocus_jobs::StepPreviews::default(),
             coord,
             dome_follower: crate::dome_follow::DomeFollower::default(),
+            tilt: mount_tilt::TiltService::default(),
             scheduler,
             notifications,
             livestack,
@@ -835,6 +842,7 @@ impl Core {
         core.0.instances.start(&core);
         core.0.updates.spawn_daily(core.0.shutdown.clone());
         core.spawn_close_on_unsafe(core.0.shutdown.clone());
+        core.spawn_tilt_correction();
         core.watch_camera_defaults();
         core.watch_log_level();
         {
@@ -1238,7 +1246,7 @@ impl CoreHandle {
                         }
                     }
                 };
-                result.map_err(|error| failed(guider_error_kind(&error), error.to_string()))
+                dev(result.map_err(|error| guider_error(&error)))
             },
         )
     }
@@ -1444,6 +1452,12 @@ impl CoreHandle {
     #[must_use]
     pub fn session_id(&self) -> Uuid {
         self.0.session_id
+    }
+    /// The simulated world, for tests that compare with the truth.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn sim_world(&self) -> Option<&Arc<ferrosky_dev_sim::SimWorld>> {
+        self.0.sim_world.as_ref()
     }
     /// The follower that keeps the dome slit in front of the telescope.
     #[must_use]
@@ -2346,7 +2360,7 @@ async fn dither_between_exposures(
     let report = guider
         .dither(DitherOverrides::default(), token.clone())
         .await
-        .map_err(|error| DeviceError::new(guider_error_kind(&error), error.to_string()))?;
+        .map_err(|error| guider_error(&error))?;
     if report.success {
         return Ok(());
     }
@@ -2357,6 +2371,26 @@ async fn dither_between_exposures(
             .unwrap_or_else(|| "guider did not settle after dither".into()),
     )
     .into())
+}
+
+/// A guider error as a device error with its reason.
+fn guider_error(error: &GuiderError) -> DeviceError {
+    let (reason, detail) = match error {
+        GuiderError::NotConnected => ("guider-not-connected", None),
+        GuiderError::Busy => ("guider-busy", None),
+        GuiderError::Cancelled => ("guider-cancelled", None),
+        GuiderError::PeerReadOnly => ("peer-read-only", None),
+        GuiderError::InvalidState(detail) => ("guider-invalid-state", Some(detail.clone())),
+        GuiderError::Unsupported(detail) => ("guider-unsupported", Some(detail.clone())),
+        GuiderError::Timeout(detail) => ("guider-timeout", Some(detail.clone())),
+        GuiderError::Failed(detail) => ("guider-failed", Some(detail.clone())),
+        other => ("guider-failed", Some(other.to_string())),
+    };
+    let plain = DeviceError::new(guider_error_kind(error), error.to_string()).with_reason(reason);
+    match detail {
+        Some(detail) => plain.with_arg("detail", detail),
+        None => plain,
+    }
 }
 
 fn guider_error_kind(error: &GuiderError) -> ErrorKind {

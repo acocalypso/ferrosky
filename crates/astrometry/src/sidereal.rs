@@ -121,6 +121,22 @@ impl Astrometry {
             site.latitude,
         )
     }
+
+    /// Equatorial coordinates of date for geometric altitude and azimuth at the given site.
+    #[must_use]
+    pub fn from_horizontal(&self, h: Horizontal, site: &Site) -> Equatorial {
+        let (sin_alt, cos_alt) = h.alt.rad().sin_cos();
+        let (sin_az, cos_az) = h.az.rad().sin_cos();
+        let (sin_lat, cos_lat) = site.latitude.rad().sin_cos();
+        let dec = sin_alt * sin_lat + cos_alt * cos_lat * cos_az;
+        let hour_angle = (-sin_az * cos_alt).atan2(sin_alt * cos_lat - cos_alt * sin_lat * cos_az);
+        Equatorial {
+            ra: (self.local_sidereal_time(site.longitude) - Angle::from_rad(hour_angle))
+                .wrap_0_360(),
+            dec: Angle::from_rad(dec.clamp(-1.0, 1.0).asin()),
+            epoch: Epoch::JNow,
+        }
+    }
 }
 
 /// Greenwich apparent sidereal time with an explicit UT1-UTC (seconds).

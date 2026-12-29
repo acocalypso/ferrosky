@@ -563,52 +563,7 @@ pub(super) fn drop_destination(
     })
 }
 
-/// Parse a right ascension given as decimal hours, `HH MM SS.s`, `HH:MM:SS` or `5h35m17s`, or
-/// in degrees with a trailing `d` or `°`. Returns degrees in `[0, 360)`.
-pub(super) fn parse_ra(text: &str) -> Option<f64> {
-    let trimmed = text.trim();
-    if let Some(degrees) = trimmed
-        .strip_suffix('°')
-        .or_else(|| trimmed.strip_suffix('d'))
-    {
-        let value: f64 = degrees.trim().parse().ok()?;
-        return (0.0..360.0).contains(&value).then_some(value);
-    }
-    let hours = sexagesimal(trimmed, &['h', 'm', 's'])?;
-    let degrees = hours * 15.0;
-    (0.0..360.0).contains(&degrees).then_some(degrees)
-}
-
-/// Parse a declination given as decimal degrees, `+DD MM SS`, `-DD:MM:SS` or `-5d23m28s`.
-pub(super) fn parse_dec(text: &str) -> Option<f64> {
-    let value = sexagesimal(text.trim(), &['d', '°', '\'', '"', 'm', 's'])?;
-    (-90.0..=90.0).contains(&value).then_some(value)
-}
-
-fn sexagesimal(text: &str, separators: &[char]) -> Option<f64> {
-    let (negative, body) = match text.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let parts: Vec<f64> = body
-        .split(|c: char| c.is_whitespace() || c == ':' || separators.contains(&c))
-        .filter(|part| !part.is_empty())
-        .map(str::parse::<f64>)
-        .collect::<Result<_, _>>()
-        .ok()?;
-    if parts.is_empty() || parts.len() > 3 || parts.iter().any(|part| !part.is_finite()) {
-        return None;
-    }
-    if parts.iter().skip(1).any(|part| !(0.0..60.0).contains(part)) {
-        return None;
-    }
-    let value = parts
-        .iter()
-        .zip([1.0, 60.0, 3600.0])
-        .map(|(part, scale)| part.abs() / scale)
-        .sum::<f64>();
-    Some(if negative { -value } else { value })
-}
+pub(super) use crate::targets::{parse_dec, parse_ra};
 
 /// Right ascension in degrees as `05h 35m 17s`.
 pub(crate) fn format_ra(degrees: f64) -> String {

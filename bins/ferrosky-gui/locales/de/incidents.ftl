@@ -62,6 +62,7 @@ incidents-state-reacquiring = Sucht Stern
 incidents-state-paused = Pausiert
 incidents-state-failed = Fehler
 incidents-flag-star-lost = Stern verloren
+incidents-flag-picture = mit Bild
 incidents-flag-settling = Stabilisierung
 
 ## List.

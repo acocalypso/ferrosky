@@ -1,5 +1,5 @@
 {
-  "guiding.blocked.offline": "Offline: nothing can be changed until the daemon is reachable.",
+  "guiding.blocked.offline": "Offline: nothing can be changed until Ferrosky is reachable.",
   "guiding.blocked.scope": "Your access is read only. Controlling needs the scope “control”.",
   "guiding.blocked.follower": "This instance follows the group leader's guider and cannot control it.",
   "guiding.blocked.notGuiding": "Dithering needs active guiding.",
@@ -298,5 +298,9 @@
   "guiding.alertText.DitherFailed.explanation": "Dither requires active, calibrated guiding.",
   "guiding.alertText.DitherFailed.fix": "Start guiding before dithering.",
   "guiding.alertText.Internal.explanation": "An unexpected error occurred in the guider.",
-  "guiding.alertText.Internal.fix": "See the log for details and report the issue."
+  "guiding.alertText.Internal.fix": "See the log for details and report the issue.",
+  "guiding.calibration.retry": "Load again",
+  "guiding.coach.unread": "Older results could not be loaded.",
+  "guiding.source.peer": "Guiding of another Ferrosky instance",
+  "guiding.source.simulator": "Simulator"
 }

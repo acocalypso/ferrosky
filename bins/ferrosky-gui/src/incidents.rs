@@ -398,6 +398,9 @@ async fn save_archive(client: &Client, id: &str) -> Result<PathBuf, Failure> {
     Ok(path)
 }
 
+/// The longest note the daemon takes, in characters.
+const NOTE_MAX: usize = 500;
+
 /// State of the incidents view.
 #[allow(
     clippy::struct_excessive_bools,
@@ -414,7 +417,10 @@ pub(super) struct Panel {
     image_key: Option<(String, i64)>,
     image_pending: bool,
     image_error: Option<Failure>,
+    /// The list or the shown incident could not be read.
     error: Option<Failure>,
+    /// The last action was refused; stays until the next one.
+    refusal: Option<Failure>,
     notice: Option<Notice>,
     note: String,
     busy: bool,
@@ -438,6 +444,7 @@ impl Default for Panel {
             image_pending: false,
             image_error: None,
             error: None,
+            refusal: None,
             notice: None,
             note: String::new(),
             busy: false,
@@ -534,10 +541,13 @@ impl Panel {
                 self.busy = false;
                 match result {
                     Ok(done) => {
+                        if matches!(done, Done::Marked) {
+                            self.note.clear();
+                        }
                         self.notice = Some(Notice::Done(done));
-                        self.error = None;
+                        self.refusal = None;
                     }
-                    Err(e) => self.error = Some(e),
+                    Err(e) => self.refusal = Some(e),
                 }
                 self.next_refresh = Instant::now();
                 if let Some(id) = &self.selected {
@@ -550,9 +560,9 @@ impl Panel {
                 match result {
                     Ok(path) => {
                         self.notice = Some(Notice::Archived(path));
-                        self.error = None;
+                        self.refusal = None;
                     }
-                    Err(e) => self.error = Some(e),
+                    Err(e) => self.refusal = Some(e),
                 }
             }
         }
@@ -612,7 +622,7 @@ impl Panel {
                 self.list_view(ui, palette, language, ready, &mut out);
             });
         egui::CentralPanel::default().show(ui, |ui| {
-            if let Some(error) = &self.error {
+            for error in self.error.iter().chain(&self.refusal) {
                 Banner::new(Severity::Danger, &error.text(language)).show(ui);
             }
             if let Some(notice) = &self.notice {
@@ -653,7 +663,7 @@ impl Panel {
             ui.label(RichText::new(language.t("incidents-connect-daemon")).color(palette.muted));
             return;
         }
-        Field::new(language.t("incidents-note")).text(ui, &mut self.note);
+        Field::new(language.t("incidents-note")).text_options(ui, &mut self.note, NOTE_MAX, false);
         ui.horizontal_wrapped(|ui| {
             if ui
                 .add_enabled(!self.busy, Button::primary(language.t("incidents-mark")))
@@ -664,7 +674,6 @@ impl Panel {
                 self.notice = None;
                 let note = self.note.trim();
                 let note = (!note.is_empty()).then(|| note.to_owned());
-                self.note.clear();
                 out.push(Request::Mark(note));
             }
             if self.confirm_delete_all {
@@ -752,7 +761,9 @@ impl Panel {
                         [ui.available_width(), 0.0],
                         egui::Button::selectable(selected, title).wrap(),
                     );
-                    if response.clicked() && !selected {
+                    // Pressing it again reads an incident that failed to load.
+                    let missing = self.detail.is_none() && !self.detail_pending;
+                    if response.clicked() && (!selected || missing) {
                         pick = Some(incident.id.clone());
                     }
                 }
@@ -1058,7 +1069,8 @@ fn frame_line(f: &GuideIncidentFrameDto, language: Language) -> String {
         flags.push_str(language.t("incidents-flag-settling"));
     }
     if f.has_context {
-        flags.push_str("  [img]");
+        flags.push_str("  ");
+        flags.push_str(language.t("incidents-flag-picture"));
     }
     format!(
         "#{:<6} {time} {:<14} {total} SNR {snr}{flags}",

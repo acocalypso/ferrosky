@@ -16,6 +16,7 @@ pub const LOG_LEVELS: &[&str] = &["error", "warn", "info", "debug", "trace"];
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct AppSettings {
     /// Device status polling interval in seconds (0.1 to 60).
+    #[schema(minimum = 0.1, maximum = 60.0)]
     pub polling_interval_s: f64,
     /// Log level: error, warn, info, debug or trace.
     pub log_level: String,

@@ -868,6 +868,32 @@ fn check_label_wraps_at_words_and_the_row_keeps_the_hit_height() {
     }
 }
 
+/// The cooling row of the capture page: the dew heater took a row of its own.
+#[test]
+fn check_stands_beside_other_controls_in_a_row_that_wraps() {
+    let tokens = resolve(Theme::Night, 1.0, Density::Auto);
+    let mut checked = false;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(500.0, 300.0))
+        .build_ui(move |ui| {
+            if !prepare(ui.ctx(), &tokens) {
+                return;
+            }
+            ui.horizontal_wrapped(|ui| {
+                let _ = ui.add(Button::secondary("Before"));
+                let _ = ui.add(Check::new(&mut checked, "Dew heater"));
+                let _ = ui.add(Button::secondary("After"));
+            });
+        });
+    harness.run();
+    harness.run();
+    let [before, check, after] =
+        ["Before", "Dew heater", "After"].map(|label| harness.get_by_label(label).rect());
+    assert!(before.right() < check.left() && check.right() < after.left());
+    assert!(before.y_range().contains(check.center().y), "{check:?}");
+    assert!(before.y_range().contains(after.center().y), "{after:?}");
+}
+
 #[test]
 fn check_toggles_with_space() {
     let mut harness = Harness::new_ui_state(

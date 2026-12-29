@@ -129,21 +129,28 @@ impl Panel {
         maximum: u32,
         ready: bool,
     ) -> Option<Request> {
-        let brightness = self.brightness.get_or_insert(current.unwrap_or_default());
-        *brightness = (*brightness).min(maximum);
+        // Only what the user typed is a draft; otherwise the field shows the device.
+        let shown = current.unwrap_or_default().min(maximum);
+        let mut brightness = self.brightness.unwrap_or(shown).min(maximum);
         ui.add_enabled_ui(ready, |ui| {
             ui.horizontal_wrapped(|ui| {
-                let mut value = f64::from(*brightness);
-                Field::new(language.t("devices-target-brightness"))
+                let mut value = f64::from(brightness);
+                let field = Field::new(language.t("devices-target-brightness"))
                     .width(FieldWidth::Narrow)
                     .number(ui, &mut value, 0.0..=f64::from(maximum), None);
-                *brightness = brightness_from(value, maximum);
+                if field.changed() {
+                    brightness = brightness_from(value, maximum);
+                    self.brightness = (current != Some(brightness)).then_some(brightness);
+                }
                 ui.add_enabled(
-                    current != Some(*brightness),
+                    current != Some(brightness),
                     Button::secondary(language.t("devices-set-brightness")),
                 )
                 .clicked()
-                .then_some(Request::Brightness(*brightness))
+                .then(|| {
+                    self.brightness = None;
+                    Request::Brightness(brightness)
+                })
             })
             .inner
         })

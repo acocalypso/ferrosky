@@ -229,6 +229,9 @@ pub const COVERAGE: &[(&str, &str, &str)] = &[
     ("POST", "/devices/mount/slew", "mount_slew"),
     ("POST", "/devices/mount/stop", "mount_stop"),
     ("POST", "/devices/mount/sync", "mount_sync"),
+    ("DELETE", "/devices/mount/tilt", "clear_mount_tilt"),
+    ("GET", "/devices/mount/tilt", "mount_tilt"),
+    ("PUT", "/devices/mount/tilt", "set_mount_tilt"),
     (
         "POST",
         "/devices/mount/time-and-site",
@@ -388,6 +391,7 @@ pub const COVERAGE: &[(&str, &str, &str)] = &[
         "/observatory/center-and-rotate",
         "observatory_center_and_rotate",
     ),
+    ("POST", "/observatory/mount-tilt", "observatory_mount_tilt"),
     ("POST", "/observatory/open", "observatory_open"),
     ("POST", "/observatory/secure", "observatory_secure"),
     (

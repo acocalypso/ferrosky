@@ -32,6 +32,7 @@ pub struct PlanetariumEndpoint {
     /// Host name or address.
     pub host: String,
     /// TCP port.
+    #[schema(minimum = 1, maximum = 65535)]
     pub port: u16,
 }
 

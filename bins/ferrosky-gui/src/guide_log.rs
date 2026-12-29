@@ -119,6 +119,8 @@ pub(super) struct Panel {
     samples: Option<GuideLogSamplesDto>,
     samples_pending: bool,
     error: Option<String>,
+    /// Read the open file again once the list is there.
+    reread: bool,
     view: ViewOptions,
     reset_view: bool,
 }
@@ -152,9 +154,17 @@ impl Panel {
                         self.files = Some(files);
                         self.error = None;
                     }
-                    Err(error) => self.error = Some(error),
+                    Err(error) => {
+                        self.error = Some(error);
+                        return None;
+                    }
                 }
-                None
+                if !std::mem::take(&mut self.reread) {
+                    return None;
+                }
+                let name = self.file.clone()?;
+                self.log_pending = true;
+                Some(Request::Open(name))
             }
             Update::Opened(name, result) => {
                 if self.file.as_deref() != Some(name.as_str()) {
@@ -171,6 +181,13 @@ impl Panel {
                                 .find(|x| x.kind == GuideLogSectionKindDto::Guiding)
                                 .map(|x| (s.index, x.index))
                         });
+                        // Reading a file again keeps the section on screen.
+                        let shown = self.selection.filter(|&(session, section)| {
+                            log.sessions
+                                .get(session as usize)
+                                .is_some_and(|s| s.sections.len() > section as usize)
+                        });
+                        let pick = shown.or(pick);
                         self.log = Some(log);
                         self.error = None;
                         pick.and_then(|(session, section)| self.select(session, section))
@@ -245,6 +262,8 @@ impl Panel {
             .resizable(true)
             .default_size(285.0)
             .show(ui, |ui| {
+                // A panel is as wide as its content, so short rows would shrink it.
+                ui.take_available_width();
                 egui::ScrollArea::vertical()
                     .id_salt("guide-log-list")
                     .show(ui, |ui| {
@@ -282,6 +301,7 @@ impl Panel {
             );
             if refresh.clicked() {
                 self.list_pending = true;
+                self.reread = self.file.is_some();
                 request = Some(Request::List);
             }
         });
@@ -321,7 +341,8 @@ impl Panel {
                         row = row.without_state();
                     }
                     let response = row.show(ui).on_hover_text(&file.name);
-                    if response.clicked() && !selected {
+                    let missing = self.log.is_none() && !self.log_pending;
+                    if response.clicked() && (!selected || missing) {
                         open = Some(file.name.clone());
                     }
                 }
@@ -384,7 +405,8 @@ impl Panel {
                             egui::Button::selectable(selected, section_title(section, language))
                                 .wrap(),
                         );
-                        if response.clicked() && !selected {
+                        let missing = self.samples.is_none() && !self.samples_pending;
+                        if response.clicked() && (!selected || missing) {
                             pick = Some((session.index, section.index));
                         }
                     }
@@ -711,9 +733,12 @@ struct Charts<'a> {
 
 impl Charts<'_> {
     fn plot(&self, id: &str, height: f32) -> Plot<'static> {
+        let language = self.language;
         let plot = Plot::new(id)
             .height(height)
             .legend(Legend::default())
+            .x_axis_formatter(move |mark, _| language.axis(mark))
+            .y_axis_formatter(move |mark, _| language.axis(mark))
             .link_axis(self.link, [true, false])
             .link_cursor(self.link, [true, false])
             .allow_scroll(true)
@@ -1002,6 +1027,8 @@ fn calibration_view(ui: &mut egui::Ui, s: &GuideLogSectionDto, theme: Theme, lan
         .legend(Legend::default())
         .x_axis_label("dx (px)")
         .y_axis_label("dy (px)")
+        .x_axis_formatter(move |mark, _| language.axis(mark))
+        .y_axis_formatter(move |mark, _| language.axis(mark))
         .show(ui, |plot| {
             for (index, (direction, points)) in by_direction.into_iter().enumerate() {
                 add_series(plot, &direction, points, SeriesStyle::new(theme, index));

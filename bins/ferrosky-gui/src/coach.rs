@@ -450,6 +450,9 @@ pub(super) struct Panel {
     algorithms_error: Option<ApiError>,
     history: Vec<CoachReportDto>,
     history_loaded: bool,
+    /// The coach could not be read.
+    unread: Option<Problem>,
+    /// The last action was refused; stays until the next one.
     error: Option<Problem>,
     notice: Option<Notice>,
     form: StartForm,
@@ -457,6 +460,8 @@ pub(super) struct Panel {
     busy: bool,
     refreshing: bool,
     history_pending: bool,
+    /// When a failed history is asked for again.
+    next_history: Instant,
     next_refresh: Instant,
     confirm_forget: bool,
     was_running: bool,
@@ -471,6 +476,7 @@ impl Default for Panel {
             algorithms_error: None,
             history: Vec::new(),
             history_loaded: false,
+            unread: None,
             error: None,
             notice: None,
             form: StartForm::default(),
@@ -478,6 +484,7 @@ impl Default for Panel {
             busy: false,
             refreshing: false,
             history_pending: false,
+            next_history: Instant::now(),
             next_refresh: Instant::now(),
             confirm_forget: false,
             was_running: false,
@@ -503,7 +510,8 @@ impl Panel {
             self.refreshing = true;
             out.push(Request::Refresh);
         }
-        if !self.history_loaded && !self.history_pending {
+        let due = Instant::now() >= self.next_history;
+        if !self.history_loaded && !self.history_pending && due {
             self.history_pending = true;
             out.push(Request::History);
         }
@@ -517,15 +525,15 @@ impl Panel {
             Update::Refreshed(r) => {
                 self.refreshing = false;
                 self.next_refresh = Instant::now() + POLL;
-                self.error = None;
+                self.unread = None;
                 match r.status {
                     Ok(status) => self.take_status(status, &mut follow),
-                    Err(e) => self.error = Some(Problem::Api(e)),
+                    Err(e) => self.unread = Some(Problem::Api(e)),
                 }
                 match r.hints {
                     Ok(hints) => self.hints = hints,
                     Err(e) => {
-                        self.error.get_or_insert(Problem::Api(e));
+                        self.unread.get_or_insert(Problem::Api(e));
                     }
                 }
                 match r.algorithms {
@@ -546,7 +554,10 @@ impl Panel {
                         self.history = list;
                         self.history_loaded = true;
                     }
-                    Err(e) => self.error = Some(Problem::Api(e)),
+                    Err(e) => {
+                        self.unread = Some(Problem::Api(e));
+                        self.next_history = Instant::now() + POLL;
+                    }
                 }
             }
             Update::Started(result) => {
@@ -655,7 +666,7 @@ impl Panel {
                     Banner::new(Severity::Warning, language.t("coach-connect-daemon")).show(ui);
                     return;
                 }
-                if let Some(error) = &self.error {
+                for error in self.unread.iter().chain(&self.error) {
                     Banner::new(Severity::Danger, &error.text(language)).show(ui);
                 }
                 if let Some(notice) = self.notice {
@@ -1360,10 +1371,10 @@ mod tests {
             algorithms: Err(ApiError::Unsupported("Not available".into())),
         })));
         assert_eq!(
-            panel.error,
+            panel.unread,
             Some(Problem::Api(ApiError::Busy("guider not connected".into())))
         );
-        let text = |language| panel.error.as_ref().map(|e| e.text(language));
+        let text = |language| panel.unread.as_ref().map(|e| e.text(language));
         assert_eq!(
             text(Language::English).as_deref(),
             Some("Not possible right now: guider not connected")

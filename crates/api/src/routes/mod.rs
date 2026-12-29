@@ -29,6 +29,7 @@ mod landscapes;
 mod livestack;
 mod mcp_server;
 pub mod mount;
+pub(crate) mod mount_tilt;
 mod night;
 mod nina_import;
 mod notifications;
@@ -78,6 +79,7 @@ pub(crate) fn table() -> RouteTable<CoreHandle> {
         .merge(usb::routes())
         .merge(alpaca::routes())
         .merge(mount::routes())
+        .merge(mount_tilt::routes())
         .merge(night::routes())
         .merge(nina_import::routes())
         .merge(solar_system::routes())
@@ -133,6 +135,7 @@ pub(crate) fn documents() -> impl IntoIterator<Item = utoipa::openapi::OpenApi> 
         usb::Doc::openapi(),
         alpaca::Doc::openapi(),
         mount::Doc::openapi(),
+        mount_tilt::Doc::openapi(),
         night::Doc::openapi(),
         nina_import::Doc::openapi(),
         solar_system::Doc::openapi(),

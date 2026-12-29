@@ -373,6 +373,8 @@ pub(super) struct Panel {
     sign_in: SignIn,
     new_password: NewPassword,
     saved: Option<Vec<String>>,
+    /// The saved connection that is about to be forgotten.
+    forget: Option<String>,
     discovered: Option<Vec<DiscoveredDaemon>>,
     access: Access,
     notice: Option<Notice>,
@@ -415,6 +417,7 @@ impl Panel {
         self.sign_in = SignIn::default();
         self.new_password = NewPassword::default();
         self.access = Access::default();
+        self.forget = None;
         self.notice = None;
     }
 
@@ -538,7 +541,7 @@ impl Panel {
     }
 
     fn saved_connections(
-        &self,
+        &mut self,
         ui: &mut egui::Ui,
         requests: &mut Vec<Request>,
         language: Language,
@@ -562,7 +565,27 @@ impl Panel {
                                 .on_hover_text(language.t_attr("dialogs-remote-forget", "tooltip"))
                                 .clicked()
                             {
+                                self.forget = Some(address.clone());
+                            }
+                        });
+                        if self.forget.as_ref() != Some(address) {
+                            continue;
+                        }
+                        // The daemon revokes the access, so ask first.
+                        ui.label(language.t("dialogs-remote-forget-ask"));
+                        ui.horizontal_wrapped(|ui| {
+                            let revoke =
+                                ui.add(Button::danger(language.t("dialogs-remote-forget-confirm")));
+                            revoke.scroll_to_me(None);
+                            if revoke.clicked() {
                                 requests.push(Request::Forget(address.clone()));
+                                self.forget = None;
+                            }
+                            if ui
+                                .button(language.t("dialogs-remote-forget-keep"))
+                                .clicked()
+                            {
+                                self.forget = None;
                             }
                         });
                     }
@@ -602,10 +625,7 @@ impl Panel {
 
     /// Ask the daemon at the address how to get in.
     fn check(&mut self, requests: &mut Vec<Request>) {
-        let mut address = self.address.trim().to_owned();
-        if !address.contains("://") {
-            address.insert_str(0, "http://");
-        }
+        let address = crate::launch::daemon_address(&self.address);
         self.address.clone_from(&address);
         self.gate = None;
         requests.push(Request::Check(address));
@@ -852,6 +872,19 @@ mod tests {
             let lowest = nodes.map(|node| node.rect().bottom()).fold(0., f32::max);
             assert!(lowest > 0. && lowest <= close.top(), "{label}: {lowest}");
         }
+    }
+
+    #[test]
+    fn forgetting_a_connection_asks_first() {
+        let mut h = dialog();
+        h.state_mut().0.saved = Some(vec!["http://rig.local:7420/".to_owned()]);
+        h.run_steps(12);
+        click(&mut h, "Entfernen");
+        click(&mut h, "Verbindung behalten");
+        assert!(h.state().1.is_empty() && h.state().0.forget.is_none());
+        click(&mut h, "Entfernen");
+        click(&mut h, "Entfernen und widerrufen");
+        assert!(matches!(&h.state().1[..], [Request::Forget(_)]));
     }
 
     #[test]

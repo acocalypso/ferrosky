@@ -5,7 +5,9 @@
 
 import { ApiProblem, api, unwrap, type Schemas } from "$core/api";
 import { formatNumber } from "$core/format";
-import { problemText, t } from "$core/i18n.svelte";
+import { reasonText, t } from "$core/i18n.svelte";
+
+export { reasonText };
 
 export type Adjuster = Schemas["PolarAdjusterDto"];
 export type Kind = Schemas["PolarAdjusterKind"];
@@ -107,15 +109,6 @@ export function stateText(dto: Adjuster): string {
 /** Whether the motors turn the axes of this alignment. */
 export function motorsAligning(dto: Adjuster | null | undefined, step: Step | null | undefined): boolean {
   return Boolean(step?.automatic && dto?.connected && dto.automatic);
-}
-
-/** The text of a reason the daemon gave, or its English explanation. */
-export function reasonText(
-  reason: string | null | undefined,
-  args: Record<string, string> | undefined,
-  detail: string | null | undefined,
-): string {
-  return problemText(new ApiProblem(0, { reason: reason ?? undefined, args, detail: detail ?? undefined }));
 }
 
 export function signed(value: number, digits: number): string {

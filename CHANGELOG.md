@@ -10,6 +10,42 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.52] - 2026-12-29
+
+### Added
+
+- Ferrosky measures how far an alt-azimuth mount leans when its tripod does not stand level. It says which side to raise, corrects every goto,
+  and makes up for the drift with a tracking rate or, where the mount takes none, with guide pulses. The section "Tilt of the base" is on the
+  page of the mount in the desktop app and the web interface. For a mount whose driver does not report its type, set "Type of the mount" in
+  its settings.
+
+### Fixed
+
+- Every setting was sent to the daemon with its smallest, largest and wrong values. The fields now know their limits, and a refused value
+  stays in its field with the reason below it, in German or English. This also covers notifications, saved targets, plans and forms.
+- A decimal comma works for coordinates, rotation, exposure times and the brightness of the red theme. "1,000" is one thousand in English.
+- Errors of devices, the guider, the Guiding Coach, polar alignment and the opening and closing of the observatory appear in the language of
+  the app.
+- A switch channel that is only on or off is a switch. Other channels take the nearest step.
+- Focuser, rotator, dome, flat panel and switches say why they are locked during a capture. The focuser says when the way is too long and when
+  it has reached an end.
+- Blocked buttons in the sequence, the planner, the targets, the instances and the notifications say why. Slewing appears only with a
+  connected mount.
+- Autofocus previews, flat lists, guide logs and the history of the Guiding Coach load again after a failure and no longer stay on "Loading".
+- The polar alignment page no longer flickers when it refreshes, and the port of a polar adjuster can be typed when it is not in the list.
+- Undo in the settings works only on the page that is visible. Texts that were typed but not confirmed are kept when the page is left.
+- The desktop app asks before it forgets a connection, ends the session of the notifications or closes the web server for other devices.
+- Driver properties are read again after a reconnect, and a value outside the range is refused with the range.
+- The web interface offers a guider of another instance and the simulator as sources, and its stretch sliders start at the values of the
+  profile.
+- In a small window the capture page always shows the picture, also in the red theme: its controls take fewer rows, and the page scrolls where
+  they still need the room.
+- The focus page shows no empty chart lines before the first autofocus, and values that round to zero have no minus sign.
+- The lists of the guide logs and of the sequence items keep their width, so the names stay readable.
+- Charts use the decimal comma in German, and the altitude curve of a target no longer runs through its label.
+- Jobs have names that also read well when they are done, and the texts say "Ferrosky" instead of "daemon".
+- The web interface follows a running "center and rotate" after a reload, and names the opening of the observatory in its list of jobs.
+
 ## [0.2.51] - 2026-12-29
 
 ### Added
@@ -763,7 +799,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.51...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.52...HEAD
+[0.2.52]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.52
 [0.2.51]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.51
 [0.2.48]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.48
 [0.2.46]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.46

@@ -30,6 +30,7 @@ pub struct RotatorSettings {
     /// How far the rotator may turn.
     pub range: RotatorRange,
     /// Mechanical angle where the range starts, in degrees.
+    #[schema(minimum = 0.0, exclusive_maximum = 360.0)]
     pub range_start_deg: f64,
 }
 
@@ -51,7 +52,7 @@ impl RotatorSettings {
             push(
                 out,
                 &format!("{p}/rangeStartDeg"),
-                "must be at least 0 and below 360".into(),
+                "must be in [0, 360) degrees".into(),
             );
         }
     }

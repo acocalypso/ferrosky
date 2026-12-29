@@ -63,25 +63,15 @@ struct Loaded {
 
 struct Failure {
     error: crate::coach::ApiError,
-    /// The daemon's messages by JSON pointer.
-    fields: Vec<(String, String)>,
+    /// The refused values.
+    fields: Vec<ferrosky_proto::ValidationErrorItem>,
 }
 
 impl From<ClientError> for Failure {
     fn from(error: ClientError) -> Self {
         let fields = error
             .problem()
-            .and_then(|problem| problem.extensions.get("errors"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|value| {
-                Some((
-                    value["pointer"].as_str()?.to_owned(),
-                    value["message"].as_str()?.to_owned(),
-                ))
-            })
-            .collect();
+            .map_or_else(Vec::new, crate::i18n::refused_values);
         Self {
             error: crate::coach::ApiError::new(&error),
             fields,
@@ -156,6 +146,8 @@ impl Request {
 struct Change {
     edit: Option<Edit>,
     patch: Value,
+    /// The undo list has the way back.
+    undoable: bool,
 }
 
 /// The profile as the daemon has it, the changes on their way and the way back.
@@ -192,6 +184,8 @@ pub(super) struct Panel {
     queue: VecDeque<Change>,
     /// Patches that take back the last changes, newest last.
     undo: Vec<Value>,
+    /// The page the undo list belongs to.
+    undo_page: usize,
     error: Option<crate::coach::ApiError>,
 }
 
@@ -250,10 +244,11 @@ impl Panel {
                     }
                     (Err(failure), Some(profile)) => {
                         // Later changes may build on this one; undo has nothing to take back.
-                        if sent.as_ref().is_some_and(|change| change.edit.is_some()) {
-                            let at = self.undo.len().checked_sub(
-                                1 + self.queue.iter().filter(|c| c.edit.is_some()).count(),
-                            );
+                        if sent.as_ref().is_some_and(|change| change.undoable) {
+                            let at = self
+                                .undo
+                                .len()
+                                .checked_sub(1 + self.queue.iter().filter(|c| c.undoable).count());
                             if let Some(at) = at {
                                 self.undo.remove(at);
                             }
@@ -291,13 +286,19 @@ impl Panel {
             return;
         };
         profile.editor.document = after;
-        if self.undo.len() == UNDO_STEPS {
-            self.undo.remove(0);
+        // The daemon never tells a stored key, so there is nothing to go back to.
+        let secret = editor::definition(&profile.editor.schema, &edit.pointer)
+            .is_some_and(|(definition, _)| definition["x-ferrosky-secret"] == true);
+        if !secret {
+            if self.undo.len() == UNDO_STEPS {
+                self.undo.remove(0);
+            }
+            self.undo.push(back);
         }
-        self.undo.push(back);
         self.queue.push_back(Change {
             edit: Some(edit),
             patch,
+            undoable: !secret,
         });
     }
 
@@ -308,7 +309,11 @@ impl Panel {
         };
         if let Some(profile) = self.profile.as_mut() {
             merge(&mut profile.editor.document, &patch);
-            self.queue.push_back(Change { edit: None, patch });
+            self.queue.push_back(Change {
+                edit: None,
+                patch,
+                undoable: false,
+            });
         }
     }
 
@@ -357,6 +362,11 @@ impl Panel {
         if !context.connected {
             ui.label(language.t("settings-connect-daemon-edit-profile-settings"));
             return;
+        }
+        // Undo works on what is visible, not on a page the user has left.
+        let page = std::ptr::from_ref(sheet).addr();
+        if std::mem::replace(&mut self.undo_page, page) != page {
+            self.undo.clear();
         }
         if let Some(error) = &self.error {
             let text = error.text(language);
@@ -423,12 +433,12 @@ fn refuse(
     let reason = failure
         .fields
         .iter()
-        .find(|(pointer, _)| {
-            pointer.starts_with(&edit.pointer) || edit.pointer.starts_with(pointer.as_str())
+        .find(|item| {
+            item.pointer.starts_with(&edit.pointer) || edit.pointer.starts_with(&item.pointer)
         })
         .map_or_else(
             || failure.error.text(language),
-            |(_, message)| message.clone(),
+            |item| crate::i18n::refused_value_text(item, language),
         );
     profile
         .editor
@@ -516,7 +526,10 @@ mod tests {
         let _ = sent(&mut panel);
         let failure = Failure {
             error: crate::coach::ApiError::Other("refused".into()),
-            fields: vec![("/camera/binning".into(), "at most 16".into())],
+            fields: vec![ferrosky_proto::ValidationErrorItem::new(
+                "/camera/binning",
+                "must be at most 16",
+            )],
         };
         written(&mut panel, Err(failure));
         assert_eq!(panel.value("/camera/binning"), Some(&json!(2)));

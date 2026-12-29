@@ -11,7 +11,7 @@
 
 use super::{CoreHandle, Preemption, failed};
 use crate::jobs::{JobCtx, JobError, JobOutcome, JobSnapshot, ResourceId};
-use ferrosky_core::error::ErrorKind;
+use ferrosky_core::error::{DeviceError, ErrorKind, ErrorReason};
 use ferrosky_equipment::CameraHandle;
 use ferrosky_equipment::state::{CameraActivity, ShutterState};
 use ferrosky_guiding::GuiderState;
@@ -61,11 +61,19 @@ enum Status {
 
 /// The ordered log of a safety job.
 #[derive(Default)]
-pub(super) struct Steps(Vec<(&'static str, Status, String)>);
+pub(super) struct Steps(Vec<(&'static str, Status, String, Option<ErrorReason>)>);
 
 impl Steps {
     fn push(&mut self, step: &'static str, status: Status, message: impl Into<String>) {
-        self.0.push((step, status, message.into()));
+        self.0.push((step, status, message.into(), None));
+    }
+
+    /// A step that failed with an error, whose reason goes along for a text in the reader's
+    /// language.
+    pub(super) fn failed_by(&mut self, step: &'static str, error: &DeviceError) {
+        let reason = error.reason.clone();
+        self.0
+            .push((step, Status::Failed, error.to_string(), reason));
     }
 
     pub(super) fn done(&mut self, step: &'static str, message: impl Into<String>) {
@@ -83,8 +91,8 @@ impl Steps {
     fn failed_names(&self) -> Vec<&'static str> {
         self.0
             .iter()
-            .filter(|(_, status, _)| matches!(status, Status::Failed))
-            .map(|(step, _, _)| *step)
+            .filter(|(_, status, ..)| matches!(status, Status::Failed))
+            .map(|(step, ..)| *step)
             .collect()
     }
 
@@ -92,8 +100,8 @@ impl Steps {
         Value::Array(
             self.0
                 .iter()
-                .map(|(step, status, message)| {
-                    json!({
+                .map(|(step, status, message, reason)| {
+                    let mut item = json!({
                         "step": step,
                         "status": match status {
                             Status::Done => "done",
@@ -101,7 +109,14 @@ impl Steps {
                             Status::Failed => "failed",
                         },
                         "message": message,
-                    })
+                    });
+                    if let Some(reason) = reason {
+                        item["reason"] = json!(reason.id);
+                        if !reason.args.is_empty() {
+                            item["reasonArgs"] = json!(reason.args);
+                        }
+                    }
+                    item
                 })
                 .collect(),
         )
@@ -235,7 +250,7 @@ impl CoreHandle {
             }
             match camera.abort().await {
                 Ok(()) => steps.done(step, format!("the {label} exposure was aborted")),
-                Err(error) => steps.failed(step, error.to_string()),
+                Err(error) => steps.failed_by(step, &error),
             }
         }
     }
@@ -265,7 +280,7 @@ impl CoreHandle {
                 } else {
                     match mount.stop().await {
                         Ok(()) => steps.done("stop_mount", "the mount was stopped"),
-                        Err(error) => steps.failed("stop_mount", error.to_string()),
+                        Err(error) => steps.failed_by("stop_mount", &error),
                     }
                 }
             }
@@ -273,7 +288,7 @@ impl CoreHandle {
         match self.polar_adjuster().stop().await {
             Ok(true) => steps.done("stop_polar_adjuster", "the polar adjuster is at rest"),
             Ok(false) => steps.skipped("stop_polar_adjuster", "no polar adjuster is connected"),
-            Err(error) => steps.failed("stop_polar_adjuster", error.to_string()),
+            Err(error) => steps.failed_by("stop_polar_adjuster", &error),
         }
         match equipment.focuser().filter(|f| f.is_connected()) {
             None => steps.skipped("stop_focuser", "no focuser is connected"),
@@ -281,7 +296,7 @@ impl CoreHandle {
                 if focuser.state().status.is_some_and(|status| status.moving) {
                     match focuser.halt().await {
                         Ok(()) => steps.done("stop_focuser", "the focuser was halted"),
-                        Err(error) => steps.failed("stop_focuser", error.to_string()),
+                        Err(error) => steps.failed_by("stop_focuser", &error),
                     }
                 } else {
                     steps.skipped("stop_focuser", "the focuser is not moving");
@@ -295,7 +310,7 @@ impl CoreHandle {
                 if can_halt && rotator.state().status.is_some_and(|status| status.moving) {
                     match rotator.halt().await {
                         Ok(()) => steps.done("stop_rotator", "the rotator was halted"),
-                        Err(error) => steps.failed("stop_rotator", error.to_string()),
+                        Err(error) => steps.failed_by("stop_rotator", &error),
                     }
                 } else {
                     steps.skipped("stop_rotator", "the rotator is not moving");
@@ -312,7 +327,7 @@ impl CoreHandle {
                 if can_halt && state.status.is_some_and(|status| status.slewing) {
                     match dome.halt().await {
                         Ok(()) => steps.done("stop_dome", "the dome rotation was halted"),
-                        Err(error) => steps.failed("stop_dome", error.to_string()),
+                        Err(error) => steps.failed_by("stop_dome", &error),
                     }
                 } else {
                     steps.skipped("stop_dome", "the dome is not rotating");
@@ -336,7 +351,7 @@ impl CoreHandle {
         if self.guider_runs() {
             match self.guider().stop().await {
                 Ok(()) => steps.done("stop_guiding", "guiding was stopped"),
-                Err(error) => steps.failed("stop_guiding", error.to_string()),
+                Err(error) => steps.failed_by("stop_guiding", &super::guider_error(&error)),
             }
         } else {
             steps.skipped("stop_guiding", "the guider is not running");
@@ -360,7 +375,7 @@ impl CoreHandle {
                             mount_parked = Some(true);
                         }
                         Err(error) => {
-                            steps.failed("park_mount", error.to_string());
+                            steps.failed_by("park_mount", &error);
                             mount_parked = Some(false);
                         }
                     }
@@ -395,10 +410,17 @@ impl CoreHandle {
                             if closed {
                                 steps.done("close_dome", "the dome shutter is closed");
                             } else {
-                                steps.failed("close_dome", "the shutter does not report closed");
+                                steps.failed_by(
+                                    "close_dome",
+                                    &DeviceError::new(
+                                        ErrorKind::Driver,
+                                        "the shutter does not report closed",
+                                    )
+                                    .with_reason("observatory-shutter-not-closed"),
+                                );
                             }
                         }
-                        Err(error) => steps.failed("close_dome", error.to_string()),
+                        Err(error) => steps.failed_by("close_dome", &error),
                     }
                 } else {
                     steps.skipped("close_dome", "the dome has no shutter control");
@@ -407,7 +429,7 @@ impl CoreHandle {
                 if caps.can_park {
                     match self.park_dome(&ctx.token).await {
                         Ok(()) => steps.done("park_dome", "the dome is parked"),
-                        Err(error) => steps.failed("park_dome", error.to_string()),
+                        Err(error) => steps.failed_by("park_dome", &error),
                     }
                 } else {
                     steps.skipped("park_dome", "the dome cannot park");
@@ -423,7 +445,7 @@ impl CoreHandle {
                 if flat.state().capabilities.is_some_and(|c| c.can_set_cover) {
                     match flat.close_cover(&ctx.token).await {
                         Ok(()) => steps.done("close_cover", "the flat cover is closed"),
-                        Err(error) => steps.failed("close_cover", error.to_string()),
+                        Err(error) => steps.failed_by("close_cover", &error),
                     }
                 } else {
                     steps.skipped("close_cover", "the flat device has no cover");
@@ -454,7 +476,7 @@ impl CoreHandle {
                     let warmed = with_temperature(ctx, &camera, warming).await;
                     match warmed {
                         Ok(()) => steps.done("warm_camera", "the camera is warm"),
-                        Err(error) => steps.failed("warm_camera", error.to_string()),
+                        Err(error) => steps.failed_by("warm_camera", &error),
                     }
                 }
             }

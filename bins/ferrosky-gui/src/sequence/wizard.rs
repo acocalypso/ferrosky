@@ -89,11 +89,7 @@ impl RowDraft {
                 .map(Some)
                 .map_err(|_| tr!(language, "sequence-error-whole-number", field = field))
         }
-        let exposure_s: f64 = self
-            .exposure
-            .trim()
-            .parse()
-            .ok()
+        let exposure_s = crate::theme::components::parse_number(&self.exposure)
             .filter(|value: &f64| *value > 0.0 && *value <= 3600.0)
             .ok_or_else(|| language.t("sequence-error-exposure").to_owned())?;
         let count: u32 = self
@@ -680,12 +676,15 @@ impl Wizard {
             }
         });
         ui.horizontal(|ui| {
-            ui.add(crate::theme::components::input(
-                ui,
-                &mut self.preset_name,
-                crate::theme::components::FieldWidth::Default,
-                language.t("sequence-preset-name"),
-            ));
+            ui.add(
+                crate::theme::components::input(
+                    ui,
+                    &mut self.preset_name,
+                    crate::theme::components::FieldWidth::Default,
+                    language.t("sequence-preset-name"),
+                )
+                .char_limit(super::MAX_NAME),
+            );
             let plan = self.plan(language);
             if ui
                 .add_enabled(
@@ -705,12 +704,15 @@ impl Wizard {
         if self.append != Some(true) {
             ui.horizontal(|ui| {
                 ui.label(language.t("sequence-name"));
-                ui.add(crate::theme::components::input(
-                    ui,
-                    &mut self.name,
-                    crate::theme::components::FieldWidth::Default,
-                    "",
-                ));
+                ui.add(
+                    crate::theme::components::input(
+                        ui,
+                        &mut self.name,
+                        crate::theme::components::FieldWidth::Default,
+                        "",
+                    )
+                    .char_limit(super::MAX_NAME),
+                );
             });
             ui.add_space(crate::theme::space(ui).inline);
         }
@@ -776,7 +778,7 @@ impl Wizard {
             ui.add_enabled(
                 self.cooling,
                 crate::theme::components::number_drag(&mut self.cooling_c)
-                    .range(-50.0..=30.0)
+                    .range(-100.0..=50.0)
                     .suffix(" °C"),
             );
         });

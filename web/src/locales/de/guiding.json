@@ -1,5 +1,5 @@
 {
-  "guiding.blocked.offline": "Offline: Änderungen sind erst wieder möglich, wenn der Dienst erreichbar ist.",
+  "guiding.blocked.offline": "Offline: Änderungen sind erst wieder möglich, wenn Ferrosky erreichbar ist.",
   "guiding.blocked.scope": "Dein Zugang darf nur lesen. Zum Steuern ist der Scope \"control\" nötig.",
   "guiding.blocked.follower": "Diese Instanz folgt dem Guider des Gruppen-Leaders und kann ihn nicht steuern.",
   "guiding.blocked.notGuiding": "Dithern braucht ein laufendes Guiding.",
@@ -298,5 +298,9 @@
   "guiding.alertText.DitherFailed.explanation": "Dithern braucht ein laufendes, kalibriertes Guiding.",
   "guiding.alertText.DitherFailed.fix": "Starte das Guiding, bevor du ditherst.",
   "guiding.alertText.Internal.explanation": "Im Guider ist ein unerwarteter Fehler aufgetreten.",
-  "guiding.alertText.Internal.fix": "Details stehen im Protokoll. Melde das Problem."
+  "guiding.alertText.Internal.fix": "Details stehen im Protokoll. Melde das Problem.",
+  "guiding.calibration.retry": "Erneut laden",
+  "guiding.coach.unread": "Ältere Ergebnisse konnten nicht geladen werden.",
+  "guiding.source.peer": "Guiding einer anderen Ferrosky-Instanz",
+  "guiding.source.simulator": "Simulator"
 }

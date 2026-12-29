@@ -84,7 +84,7 @@
           {...rampJob ? { fraction: rampJob.progress.fraction, haltLabel: t("equipment.cancelRamp"), onhalt: cancelRamp, halting: act.busy("cancel"), reason } : {}}
         />
       {/if}
-      <NumberInput label={t("equipment.coolingTarget")} unit="°C" decimals={1} decimalSeparator={locale.current === "de" ? "," : "."} bind:value={() => goal, (v) => (wanted = v)} min={-60} max={40} invalidText={t("equipment.invalidNumber")} rangeText={t("equipment.range", { min: -60, max: 40 })} {...extra} />
+      <NumberInput label={t("equipment.coolingTarget")} unit="°C" decimals={1} decimalSeparator={locale.current === "de" ? "," : "."} bind:value={() => goal, (v) => (wanted = v)} min={-80} max={40} invalidText={t("equipment.invalidNumber")} rangeText={t("equipment.range", { min: -80, max: 40 })} {...extra} />
       <div class="row">
         <Button variant="primary" busy={act.busy("cool")} {...extra} onclick={cool}>{t("equipment.cool")}</Button>
         <Button busy={act.busy("warm")} {...extra} onclick={warm}>{t("equipment.warm")}</Button>

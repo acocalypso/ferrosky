@@ -134,12 +134,52 @@ pub(crate) fn problem_text(problem: &ferrosky_proto::Problem) -> String {
 
 /// [`problem_text`] for an explicit language.
 pub(crate) fn problem_text_in(problem: &ferrosky_proto::Problem, language: Language) -> String {
+    // A refused value names its field, since one form has several.
+    if problem
+        .reason
+        .as_deref()
+        .is_some_and(|reason| reason.starts_with("value-") || reason == "request-body-invalid")
+        && let Some(item) = refused_values(problem).first()
+        && let Some(field) = item.pointer.rsplit('/').next().filter(|f| !f.is_empty())
+    {
+        return format!("{field}: {}", refused_value_text(item, language));
+    }
     problem
         .reason
         .as_deref()
         .and_then(|reason| language.error_text(reason, &problem.reason_args))
         .or_else(|| problem.detail.clone())
         .unwrap_or_else(|| problem.title.clone())
+}
+
+/// The refused values of a `validation-failed` problem.
+pub(crate) fn refused_values(
+    problem: &ferrosky_proto::Problem,
+) -> Vec<ferrosky_proto::ValidationErrorItem> {
+    problem
+        .extensions
+        .get("errors")
+        .and_then(|errors| serde_json::from_value(errors.clone()).ok())
+        .unwrap_or_default()
+}
+
+/// Why a form with a single value was refused, without the name of the field.
+pub(crate) fn refusal_text(problem: &ferrosky_proto::Problem) -> String {
+    refused_values(problem).first().map_or_else(
+        || problem_text(problem),
+        |item| refused_value_text(item, error_language()),
+    )
+}
+
+/// Why one value was refused: the localized reason, else the message of the daemon.
+pub(crate) fn refused_value_text(
+    item: &ferrosky_proto::ValidationErrorItem,
+    language: Language,
+) -> String {
+    item.reason
+        .as_deref()
+        .and_then(|reason| language.error_text(reason, &item.reason_args))
+        .unwrap_or_else(|| item.message.clone())
 }
 
 /// Format a message with variables: `tr!(language, "id", name = value, count = 3)`.
@@ -298,10 +338,23 @@ impl Language {
     pub(crate) fn decimal(self, value: impl Into<f64>, digits: usize) -> String {
         let value: f64 = value.into();
         let text = format!("{value:.digits$}");
+        // A tiny negative value rounds to zero, which has no sign.
+        let text = match text.strip_prefix('-') {
+            Some(rest) if !rest.contains(|c: char| matches!(c, '1'..='9')) => rest.to_owned(),
+            _ => text,
+        };
         match self {
             Self::English => text,
             Self::German => text.replace('.', ","),
         }
+    }
+
+    /// The value at a mark of a chart axis, with as many decimals as the marks need.
+    pub(crate) fn axis(self, mark: egui_plot::GridMark) -> String {
+        let digits = (0..6)
+            .find(|digits| mark.step_size * 10_f64.powi(*digits) >= 1.0 - 1e-9)
+            .unwrap_or(6);
+        self.decimal(mark.value, digits.unsigned_abs() as usize)
     }
 
     /// Like [`Language::decimal`], with `+` in front of positive values.

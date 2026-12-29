@@ -467,6 +467,7 @@ impl App {
             self.own_instance.as_deref(),
             self.daemon_ready(),
         );
+        self.equipment.any_failure(ui);
         match self.rig_state.group.show(ui, &view, language) {
             Some(group::Request::Setup) => {
                 self.settings_tab = super::SettingsTab::Instances;

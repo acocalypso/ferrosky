@@ -15,16 +15,22 @@ use crate::validate::{Violation, check_range};
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct SchedulerWeights {
     /// Project priority.
+    #[schema(minimum = 0, maximum = 100)]
     pub priority: u32,
     /// Percent complete.
+    #[schema(minimum = 0, maximum = 100)]
     pub percent_complete: u32,
     /// Setting soonest.
+    #[schema(minimum = 0, maximum = 100)]
     pub setting_soonest: u32,
     /// Meridian-window preference.
+    #[schema(minimum = 0, maximum = 100)]
     pub meridian_window: u32,
     /// Switch stickiness.
+    #[schema(minimum = 0, maximum = 100)]
     pub stickiness: u32,
     /// Moon tolerance.
+    #[schema(minimum = 0, maximum = 100)]
     pub moon_tolerance: u32,
 }
 
@@ -46,14 +52,19 @@ impl Default for SchedulerWeights {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct SchedulerOverheads {
     /// Slew, centre and settle on a target change.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub target_change_s: f64,
     /// One filter change.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub filter_change_s: f64,
     /// One autofocus run.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub autofocus_s: f64,
     /// One meridian flip.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub flip_s: f64,
     /// One dither and settle.
+    #[schema(minimum = 0.0, maximum = 3600.0)]
     pub dither_s: f64,
 }
 
@@ -77,14 +88,17 @@ pub struct SchedulerSettings {
     /// Global rule weights; a project may override them.
     pub weights: SchedulerWeights,
     /// Over-shoot allowance without grading in percent of the wanted frames, 100 to 300.
+    #[schema(minimum = 100, maximum = 300)]
     pub exposure_throttle_percent: u32,
     /// Longest single wait in seconds, 60 to 86400.
+    #[schema(minimum = 60, maximum = 86400)]
     pub idle_wait_max_s: u32,
     /// Park the mount for waits longer than ten minutes and unpark afterwards.
     pub park_on_wait: bool,
     /// Modelled overheads of the preview.
     pub overheads: SchedulerOverheads,
     /// Finished visit children kept in the sequence tree, 10 to 1000.
+    #[schema(minimum = 10, maximum = 1000)]
     pub retain_children: u32,
     /// Template for new projects: a project document the scheduler service validates (the
     /// profile crate does not know the project model).

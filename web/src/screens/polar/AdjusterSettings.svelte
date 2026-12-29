@@ -102,7 +102,7 @@
             {@render field(t("polar.adjuster.backlash"), current[axis].backlash ?? 0, 0, 90, (s, v) => (s[axis].backlash = v), "′")}
           {/if}
           {#if aapa && current.aapa?.[axis]}
-            {@render field(t("polar.adjuster.gear"), current.aapa[axis]!.gear!.ratio, 1, 100000, (s, v) => (s.aapa![axis]!.gear!.ratio = v), ": 1")}
+            {@render field(t("polar.adjuster.gear"), current.aapa[axis]!.gear!.ratio, 0.01, 100000, (s, v) => (s.aapa![axis]!.gear!.ratio = v), ": 1")}
             {@render field(
               t("polar.adjuster.motorSteps"),
               current.aapa[axis]!.gear!.motorSteps,

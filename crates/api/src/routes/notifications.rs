@@ -72,10 +72,7 @@ fn problem(error: NotificationError) -> ApiProblem {
         NotificationError::Invalid(violations) => ApiProblem::validation(
             violations
                 .into_iter()
-                .map(|v| ValidationErrorItem {
-                    pointer: v.pointer,
-                    message: v.message,
-                })
+                .map(|v| ValidationErrorItem::new(v.pointer, v.message))
                 .collect(),
         )
         .with_reason("notification-channel-invalid", &[]),

@@ -32,6 +32,7 @@ pub mod instances;
 pub mod job;
 pub mod livestack;
 pub mod mount;
+pub mod mount_tilt;
 pub mod night;
 pub mod notifications;
 pub mod observatory;

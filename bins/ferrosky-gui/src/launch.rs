@@ -146,6 +146,38 @@ pub(super) fn remember(preferences: &mut Preferences, start: &Start, always: boo
     }
 }
 
+/// What a user types or pastes as a daemon address: `host`, `host:port` or a full address, as
+/// the web client reads it. Without a scheme it is `http` on Ferrosky's port. Text that is no
+/// `http` or `https` address stays as typed, so connecting says what is wrong with it.
+pub(super) fn daemon_address(input: &str) -> String {
+    let text = input.trim();
+    parse_address(text).unwrap_or_else(|| text.to_owned())
+}
+
+fn parse_address(text: &str) -> Option<String> {
+    let bare = !text.contains("://");
+    let mut url = if text.parse::<std::net::Ipv6Addr>().is_ok() {
+        reqwest::Url::parse(&format!("http://[{text}]"))
+    } else if bare {
+        reqwest::Url::parse(&format!("http://{text}"))
+    } else {
+        reqwest::Url::parse(text)
+    }
+    .ok()?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str()?.is_empty() {
+        return None;
+    }
+    // Port 80 drops out of a parsed address, so it is looked for in the text.
+    let port_80 = text.ends_with(":80") || text.contains(":80/");
+    if bare && url.port().is_none() && !port_80 {
+        url.set_port(Some(ferrosky_app::config::DEFAULT_PORT))
+            .ok()?;
+    }
+    let path = url.path().trim_end_matches('/');
+    let path = path.strip_suffix("/api/v1").unwrap_or(path);
+    Some(format!("{}{path}", url.origin().ascii_serialization()))
+}
+
 /// Canonical form of a daemon address (`http://host:port/`), or the trimmed text.
 pub(super) fn normalise(address: &str) -> String {
     reqwest::Url::parse(address.trim()).map_or_else(|_| address.trim().to_owned(), String::from)
@@ -384,24 +416,17 @@ impl Screen {
                     )
                     .clicked();
             });
-            ui.checkbox(&mut self.show_token, language.t("setup-launch-needs-token"));
-            if self.show_token {
-                let label = ui.label(language.t("setup-launch-token"));
-                ui.add(
-                    crate::theme::components::input(
-                        ui,
-                        &mut self.token,
-                        crate::theme::components::FieldWidth::Default,
-                        "",
-                    )
-                    .password(true)
-                    .desired_width(f32::INFINITY),
-                )
-                .labelled_by(label.id);
+            if self.address.trim().is_empty() {
+                status_text(
+                    ui,
+                    Severity::Info,
+                    language.t("dialogs-remote-address-missing"),
+                );
             }
+            self.token_field(ui, language);
             if submit && !self.address.trim().is_empty() {
                 action = Some(Action::Remote {
-                    address: self.address.trim().to_owned(),
+                    address: daemon_address(&self.address),
                     token: if self.show_token {
                         self.token.trim().to_owned()
                     } else {
@@ -411,6 +436,25 @@ impl Screen {
             }
         });
         action
+    }
+
+    /// The token, for those who have one.
+    fn token_field(&mut self, ui: &mut egui::Ui, language: Language) {
+        ui.checkbox(&mut self.show_token, language.t("setup-launch-needs-token"));
+        if self.show_token {
+            let label = ui.label(language.t("setup-launch-token"));
+            ui.add(
+                crate::theme::components::input(
+                    ui,
+                    &mut self.token,
+                    crate::theme::components::FieldWidth::Default,
+                    "",
+                )
+                .password(true)
+                .desired_width(f32::INFINITY),
+            )
+            .labelled_by(label.id);
+        }
     }
 
     /// Recent remote addresses that are not saved.
@@ -474,6 +518,8 @@ impl Screen {
                 action = Some(Action::Theme(chosen));
             }
         });
+        // Escape belongs to a dialog that lies over the screen.
+        let dialog = ui.ctx().memory(|memory| memory.top_modal_layer().is_some());
         if let Some(current) = &view.current {
             ui.add_space(crate::theme::space(ui).inline);
             if ui
@@ -483,7 +529,7 @@ impl Screen {
                     connection = current.as_str()
                 ))
                 .clicked()
-                || ui.input(|input| input.key_pressed(egui::Key::Escape))
+                || (!dialog && ui.input(|input| input.key_pressed(egui::Key::Escape)))
             {
                 action = Some(Action::Close);
             }
@@ -611,6 +657,77 @@ mod tests {
             Start::Remote("http://pi:7420".into())
         );
         assert!(!Preferences::default().auto_connect);
+    }
+
+    #[test]
+    fn typed_addresses_are_completed() {
+        for (typed, meant) in [
+            (" rig.local ", "http://rig.local:7420"),
+            ("rig.local:8000", "http://rig.local:8000"),
+            ("rig.local:80", "http://rig.local"),
+            ("192.168.1.20/", "http://192.168.1.20:7420"),
+            ("::1", "http://[::1]:7420"),
+            ("[fe80::1]:9000", "http://[fe80::1]:9000"),
+            ("https://rig.local", "https://rig.local"),
+            ("http://rig.local/api/v1/", "http://rig.local"),
+            (
+                "HTTP://Rig.local:7420/ferrosky/",
+                "http://rig.local:7420/ferrosky",
+            ),
+            ("ftp://rig.local", "ftp://rig.local"),
+            ("", ""),
+        ] {
+            assert_eq!(daemon_address(typed), meant, "{typed}");
+        }
+    }
+
+    #[test]
+    fn escape_over_a_dialog_keeps_the_screen_and_connect_says_why() {
+        use crate::test_window::BuildCtx as _;
+        use crate::theme::components::{Dialog, DialogSize};
+        use egui_kittest::{Harness, kittest::Queryable as _};
+        type Bench = (Screen, bool, bool);
+        let mut first = true;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(810.0, 1200.0))
+            .build_ctx_state(
+                move |ctx, (screen, dialog, closed): &mut Bench| {
+                    if std::mem::take(&mut first) {
+                        Theme::Dark.apply(ctx);
+                        ctx.request_repaint();
+                        return;
+                    }
+                    let view = View {
+                        language: Language::English,
+                        theme: Theme::Dark,
+                        saved: Some(&[]),
+                        recent: &[],
+                        current: Some("rig.local:7420".into()),
+                        error: None,
+                    };
+                    egui::CentralPanel::default().show(&mut crate::test_window::root(ctx), |ui| {
+                        *closed |= matches!(screen.show(ui, &view), Some(Action::Close));
+                    });
+                    if *dialog {
+                        let shown =
+                            Dialog::new("over", DialogSize::Small, "Over").show(ctx, |ui, _| {
+                                ui.label("over");
+                            });
+                        *dialog = !shown.close_requested;
+                    }
+                },
+                (Screen::default(), true, false),
+            );
+        h.run_steps(4);
+        let why = Language::English.t("dialogs-remote-address-missing");
+        assert!(h.query_by_label(why).is_some());
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+        let (_, dialog, closed) = h.state();
+        assert!(!dialog && !closed);
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+        assert!(h.state().2);
     }
 
     #[test]

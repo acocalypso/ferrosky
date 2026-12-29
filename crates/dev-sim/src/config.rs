@@ -190,6 +190,16 @@ pub struct MountCfg {
     /// lower-positive in the south, matching TPPA.
     #[serde(deserialize_with = "polar_error_arcmin")]
     pub polar_altitude_error_arcmin: f64,
+    /// Lean of the base towards east in arcminutes. The altitude error is the lean towards south.
+    #[serde(deserialize_with = "polar_error_arcmin")]
+    pub east_lean_arcmin: f64,
+    /// The mount moves in altitude and azimuth: it says so, has no pier side, and the picture
+    /// turns while it tracks.
+    pub alt_azimuth: bool,
+    /// The mount takes a tracking rate offset (default true).
+    pub tracking_offset: bool,
+    /// The mount takes guide pulses (default true).
+    pub pulse_guiding: bool,
 }
 
 impl Default for MountCfg {
@@ -203,6 +213,10 @@ impl Default for MountCfg {
             pointing_error_dec_arcsec: 0.0,
             polar_azimuth_error_arcmin: 0.0,
             polar_altitude_error_arcmin: 0.0,
+            east_lean_arcmin: 0.0,
+            alt_azimuth: false,
+            tracking_offset: true,
+            pulse_guiding: true,
         }
     }
 }

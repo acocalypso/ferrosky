@@ -2340,7 +2340,8 @@ impl Widget for Readout<'_> {
 // Check
 
 /// A check box with a label that wraps in the rest of the row. The whole row, at least `hit_min`
-/// high, is the hit target.
+/// high, is the hit target. In a row that wraps it is as wide as its label and stands beside the
+/// other controls.
 #[must_use = "add it with `ui.add`"]
 pub(crate) struct Check<'a> {
     checked: &'a mut bool,
@@ -2359,9 +2360,19 @@ impl Widget for Check<'_> {
         let t = t(ui);
         let c = &t.color;
         let icon = t.size.control_icon;
-        let width = ui.available_width();
-        let wrap = (width - icon - t.space.inline).max(0.0);
+        let in_a_row = ui.layout().is_horizontal() && ui.layout().main_wrap();
+        let room = if in_a_row {
+            ui.max_rect().width()
+        } else {
+            ui.available_width()
+        };
+        let wrap = (room - icon - t.space.inline).max(0.0);
         let galley = text_galley(ui, self.label, TextStyle::Body, TextWrapMode::Wrap, wrap);
+        let width = if in_a_row {
+            icon + t.space.inline + galley.size().x
+        } else {
+            room
+        };
         let height = t
             .size
             .hit_min

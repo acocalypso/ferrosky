@@ -85,3 +85,4 @@ plugins-ask-update = Update { $name } from { $old } to { $version }?
 plugins-ask-official = From the Ferrosky project.
 plugins-ask-catalogue = From the catalogue. The package comes unchanged from its author.
 plugins-ask-unlisted = Not in the catalogue. Install it only when you trust the author.
+plugins-key-missing = To install, enter the public key of the author.

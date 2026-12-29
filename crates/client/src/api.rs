@@ -32,6 +32,7 @@ use ferrosky_proto::instances::{
     GroupSetupDto, InstanceAccessDto, InstanceAccessRequest, InstancesDto,
 };
 use ferrosky_proto::mcp::{McpServerDto, McpServerRequest};
+use ferrosky_proto::mount_tilt::{MountTiltRequest, MountTiltState, MountTiltUpdate};
 use ferrosky_proto::night::NightForecast;
 use ferrosky_proto::pairing::{
     PairedClientDto, PairingCodeDto, PairingCodeRequest, PairingRedeemRequest, TokenCreateRequest,
@@ -1084,6 +1085,21 @@ impl Client {
             .await
     }
 
+    /// `GET /devices/mount/tilt`: the measured tilt and its correction.
+    pub async fn mount_tilt(&self) -> Result<MountTiltState, ClientError> {
+        self.get_json("/devices/mount/tilt").await
+    }
+
+    /// `PUT /devices/mount/tilt`: correct the tilt or not.
+    pub async fn set_mount_tilt(&self, r: &MountTiltUpdate) -> Result<MountTiltState, ClientError> {
+        self.send_json(Method::PUT, "/devices/mount/tilt", r).await
+    }
+
+    /// `DELETE /devices/mount/tilt`: forget the measured tilt.
+    pub async fn clear_mount_tilt(&self) -> Result<MountTiltState, ClientError> {
+        self.empty_json(Method::DELETE, "/devices/mount/tilt").await
+    }
+
     /// `PUT /devices/mount/tracking-offset`.
     pub async fn mount_tracking_offset(
         &self,
@@ -2024,6 +2040,15 @@ impl Client {
         wait: Option<Duration>,
     ) -> Result<Job, ClientError> {
         self.post_job("/observatory/secure", r, wait).await
+    }
+
+    /// `POST /observatory/mount-tilt`: measure how the base of an alt-azimuth mount leans.
+    pub async fn observatory_mount_tilt(
+        &self,
+        r: &MountTiltRequest,
+        wait: Option<Duration>,
+    ) -> Result<Job, ClientError> {
+        self.post_job("/observatory/mount-tilt", r, wait).await
     }
 
     /// `POST /observatory/solve-and-sync`.

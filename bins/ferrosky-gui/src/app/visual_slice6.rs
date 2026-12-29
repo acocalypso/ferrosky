@@ -246,10 +246,6 @@ fn areas(h: &mut H<'_, '_>, walk: &mut Walk) {
     h.run_steps(4);
     walk.view(h, "rig-devices", None);
     reset(h);
-    // Profile and session sit in a header that is closed on a short page.
-    press(h, "rig-profile-and-session");
-    // Let the header finish opening before its buttons are pressed.
-    h.run_steps(12);
     if press(h, "equipment-manage-profiles") {
         walk.dialog(
             h,

@@ -23,7 +23,7 @@
     topics: ["device.connected", "device.disconnected"],
   });
   const adjuster = resource<AdjusterDto | null>(loadAdjuster, {
-    topics: ["polar.adjuster", "profile.activated", "profile.changed"],
+    topics: ["polar.adjuster", "profile.activated", "settings.changed"],
     reduce: (_, event) => (event.topic === "polar.adjuster" ? (event.data as unknown as AdjusterDto) : undefined),
   });
   const act = actions();

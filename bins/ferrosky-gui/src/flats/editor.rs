@@ -131,12 +131,27 @@ pub(super) fn row_editor(
     action
 }
 
+/// Largest gain and offset; the gain of a DSLR is its ISO value.
+const MAX_GAIN: i32 = 1_000_000;
+
 /// Camera settings, target level and search bounds of a line (advanced mode).
 fn advanced_row(ui: &mut egui::Ui, language: Language, entry: &mut FlatEntryRequest) {
     ui.horizontal_wrapped(|ui| {
         optional_u32(ui, "Bin", &mut entry.binning, 1, 1..=8);
-        optional_i32(ui, "Gain", &mut entry.gain, 0, 0..=10_000);
-        optional_i32(ui, "Offset", &mut entry.offset, 0, 0..=10_000);
+        optional_i32(
+            ui,
+            language.t("sequence-gain"),
+            &mut entry.gain,
+            0,
+            0..=MAX_GAIN,
+        );
+        optional_i32(
+            ui,
+            language.t("sequence-offset"),
+            &mut entry.offset,
+            0,
+            0..=MAX_GAIN,
+        );
         ui.separator();
         ui.label(language.t("sequence-target"));
         percent(ui, &mut entry.target_fraction);

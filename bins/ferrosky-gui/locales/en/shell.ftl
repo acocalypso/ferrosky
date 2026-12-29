@@ -123,7 +123,9 @@ shell-job-equipment-switch-profile = Switching profile
 shell-job-equipment-connect-all = Connecting equipment
 shell-job-equipment-disconnect-all = Disconnecting equipment
 shell-job-sequence-run = Running sequence
+shell-job-sequence = Sequence
 shell-job-observatory-center = Centering target
+shell-job-observatory-mount-tilt = Measuring the tilt of the mount
 shell-job-camera-live-view = Live view
 shell-job-flats-run = Flat run
 shell-job-flat-device-acquire = Taking flats
@@ -159,6 +161,12 @@ shell-job-plugin-update = Updating plugin
 shell-job-plugin-rollback = Restoring earlier plugin version
 shell-job-plugin-remove = Removing plugin
 shell-job-update-install = Updating Ferrosky
+shell-job-livestack-master = Loading calibration frame
+shell-job-livestack-save = Saving live stack
+shell-job-notifications-report = Sending report
+shell-job-notifications-test = Test message
+shell-job-site-sync = Site sync
+shell-job-landscapes-custom = Preparing the landscape
 shell-job-other = Job { $kind }
 
 ## Keyboard keys and shortcuts

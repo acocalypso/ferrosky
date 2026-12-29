@@ -19,12 +19,14 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** A number with a fixed count of decimals (default: up to 2). */
 export function formatNumber(value: Value, digits?: number): string {
   if (!known(value)) return DASH;
-  return new Intl.NumberFormat(
+  const text = new Intl.NumberFormat(
     locale.current,
     digits === undefined
       ? { maximumFractionDigits: 2 }
       : { minimumFractionDigits: digits, maximumFractionDigits: digits },
   ).format(value);
+  // A tiny negative value rounds to zero, which has no sign.
+  return value < 0 && !/[1-9]/.test(text) ? text.replace("-", "") : text;
 }
 
 /** Right ascension in degrees as `05h 35m 17.3s`. */

@@ -54,7 +54,7 @@ describe("locales", () => {
     expect(problemText(device)).toBe("Nicht verbunden: Montierung.");
     // Unknown reason or a missing argument: the daemon's detail.
     expect(problemText(new ApiProblem(409, { reason: "new-one", detail: "d" }))).toBe("d");
-    expect(problemText(new ApiProblem(409, { reason: "resource-busy", detail: "d" }))).toBe("d");
+    expect(problemText(new ApiProblem(409, { reason: "mount-busy", detail: "d" }))).toBe("d");
     expect(problemText(new ApiProblem(502))).toContain("502");
     expect(problemText(new Error("x"))).toBe("Etwas ist schiefgelaufen.");
   });

@@ -6,7 +6,7 @@
    * server with a search for the right driver, and Alpaca servers outside the network.
    */
   import { api, unwrap, type Schemas } from "$core/api";
-  import { problemText, t } from "$core/i18n.svelte";
+  import { problemText, reasonText, t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
   import { session } from "$core/session.svelte";
   import { Badge, Button, ErrorState, NumberInput, Segmented, Select, Skeleton, TextInput } from "$ui";
@@ -161,7 +161,7 @@
               {:else if indi}<span>{t("equipment.setupUsbIndi", { driver: indi.driver ?? indi.name })}</span>
               {:else}
                 <span>{t("equipment.setupUsbMissing")}</span>
-                <ul>{#each device.candidates as candidate (candidate.name)}<li>{candidate.name}: {candidate.install}</li>{/each}</ul>
+                <ul>{#each device.candidates as candidate (candidate.name)}<li>{candidate.name}: {reasonText(candidate.installReason, candidate.installArgs, candidate.install)}</li>{/each}</ul>
               {/if}
             </div>
           {:else}

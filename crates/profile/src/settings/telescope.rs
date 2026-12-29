@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::validate::{Violation, check_range, push};
+use crate::validate::{MAX_NAME, Violation, check_length, check_range, push};
 
 /// Which way the site goes when a mount connects.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -35,6 +35,19 @@ pub enum MountTimeSync {
     Always,
     /// Nothing.
     Never,
+}
+
+/// How the mount moves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum MountType {
+    /// What the driver says. A mount that says nothing counts as equatorial.
+    #[default]
+    AsReported,
+    /// Altitude and azimuth, whatever the driver says.
+    AltAzimuth,
+    /// Right ascension and declination, whatever the driver says.
+    Equatorial,
 }
 
 /// What one clockwise turn of the azimuth knob does to the mount, seen from behind it while
@@ -66,12 +79,16 @@ pub enum AltitudeKnob {
 #[allow(clippy::struct_excessive_bools)] // Independent switches of the profile.
 pub struct TelescopeSettings {
     /// Telescope name.
+    #[schema(max_length = 200)]
     pub name: String,
     /// Focal length in millimetres.
+    #[schema(minimum = 1.0, maximum = 50000.0)]
     pub focal_length_mm: f64,
     /// Aperture in millimetres.
+    #[schema(minimum = 1.0, maximum = 10000.0)]
     pub aperture_mm: f64,
     /// Focal ratio; derived from focal length and aperture when absent.
+    #[schema(minimum = 0.1, maximum = 100.0)]
     pub focal_ratio: Option<f64>,
     /// Swap East and West for `mount.jog` and the manual direction pad (mirrored optics or a
     /// mount whose primary axis runs the other way).
@@ -82,15 +99,18 @@ pub struct TelescopeSettings {
     /// Earliest automatic meridian flip, in sidereal minutes after transit (0 to 60). Used by
     /// flip triggers that set no window of their own. There is no default for a physical mount.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(minimum = 0.0, maximum = 60.0)]
     pub flip_earliest_minutes: Option<f64>,
     /// Latest automatic meridian flip, in sidereal minutes after transit (0 to 60). Stay below
     /// the point where the telescope could touch the pier or tripod.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(minimum = 0.0, maximum = 60.0)]
     pub flip_latest_minutes: Option<f64>,
     /// Stop the mount this many sidereal minutes before transit until the flip (0 to 60), for a
     /// telescope that would touch the pier or tripod already before the meridian. 0 keeps tracking.
     /// This and the next two settings belong to the simple flip trigger; the programmable one has
     /// its own steps.
+    #[schema(minimum = 0.0, maximum = 60.0)]
     pub flip_pause_minutes: f64,
     /// Run autofocus after the flip.
     pub flip_autofocus: bool,
@@ -100,6 +120,8 @@ pub struct TelescopeSettings {
     /// The mount driver reports its pier side the wrong way round. INDI, ASCOM and Alpaca
     /// expect `east` while the telescope points west; some drivers report the opposite.
     pub pier_side_reversed: bool,
+    /// How the mount moves. The tilt of the base is only measured for an alt-azimuth mount.
+    pub mount_type: MountType,
     /// Which way the site goes when the mount connects.
     pub mount_site_sync: MountSiteSync,
     /// When the mount gets the daemon's time.
@@ -107,11 +129,13 @@ pub struct TelescopeSettings {
     /// Arcminutes that one turn of the azimuth knob of the mount moves the polar axis. With it the
     /// polar alignment says how many turns are left.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(minimum = 0.1, maximum = 6000.0)]
     pub azimuth_knob_arcmin_per_turn: Option<f64>,
     /// Direction of the mount for a clockwise turn of the azimuth knob.
     pub azimuth_knob_clockwise: AzimuthKnob,
     /// Arcminutes that one turn of the altitude knob of the mount moves the polar axis.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(minimum = 0.1, maximum = 6000.0)]
     pub altitude_knob_arcmin_per_turn: Option<f64>,
     /// Direction of the polar axis for a clockwise turn of the altitude knob.
     pub altitude_knob_clockwise: AltitudeKnob,
@@ -132,6 +156,7 @@ impl Default for TelescopeSettings {
             flip_autofocus: false,
             flip_rotate_image: false,
             pier_side_reversed: false,
+            mount_type: MountType::default(),
             mount_site_sync: MountSiteSync::default(),
             mount_time_sync: MountTimeSync::default(),
             azimuth_knob_arcmin_per_turn: None,
@@ -174,6 +199,7 @@ impl TelescopeSettings {
     }
 
     pub(crate) fn validate(&self, p: &str, out: &mut Vec<Violation>) {
+        check_length(out, p, "name", &self.name, MAX_NAME);
         check_range(out, p, "focalLengthMm", self.focal_length_mm, 1.0, 50_000.0);
         check_range(out, p, "apertureMm", self.aperture_mm, 1.0, 10_000.0);
         if let Some(r) = self.focal_ratio {

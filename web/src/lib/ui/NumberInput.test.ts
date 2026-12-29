@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NumberInput from "./NumberInput.svelte";
 import { parseNumber } from "./number";
+import TestHost from "./TestHost.svelte";
 
 afterEach(cleanup);
 
@@ -93,5 +94,34 @@ describe("NumberInput", () => {
 
   it("shows the configured decimal separator", () => {
     expect(setup({ value: 1.5, decimals: 2, decimalSeparator: "," }).input.value).toBe("1,50");
+  });
+});
+
+describe("whole numbers", () => {
+  it("rounds to the shown decimals, so the field and the value agree", async () => {
+    const { input, type, onchange } = setup({ decimals: 0 });
+    await type("2,6");
+    await fireEvent.blur(input);
+    expect(onchange).toHaveBeenCalledExactlyOnceWith(3);
+    expect(input.value).toBe("3");
+  });
+});
+
+describe("a refused number", () => {
+  it("keeps the primary button from sending the value from before", async () => {
+    const onclick = vi.fn();
+    const view = render(TestHost, { kind: "number", onclick });
+    const input = view.getByLabelText("Exposure") as HTMLInputElement;
+    const start = view.getByRole("button", { name: "Start" });
+    await fireEvent.input(input, { target: { value: "99" } });
+    await fireEvent.blur(input);
+    await fireEvent.click(start);
+    expect(onclick).not.toHaveBeenCalled();
+    expect(view.container.querySelector("details")?.open).toBe(true);
+    expect(document.activeElement).toBe(input);
+    await fireEvent.input(input, { target: { value: "5" } });
+    await fireEvent.blur(input);
+    await fireEvent.click(start);
+    expect(onclick).toHaveBeenCalledOnce();
   });
 });

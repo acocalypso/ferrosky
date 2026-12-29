@@ -81,6 +81,9 @@ impl From<PolarServiceError> for ApiProblem {
             PolarServiceError::Conflict => Self::new(ProblemCode::InvalidState, error.to_string())
                 .with_reason("polar-session-conflict", &[]),
             PolarServiceError::Invalid(message) => Self::validation_one("", message),
+            PolarServiceError::Refused(reason, message) => {
+                Self::validation_one("", message).with_reason(reason, &[])
+            }
             PolarServiceError::Job(error) => error.into(),
         }
     }

@@ -237,6 +237,14 @@ impl Default for Panel {
     }
 }
 
+/// Longest name of a saved sequence, preset or target; the daemon allows 256 bytes.
+const MAX_NAME: usize = 120;
+
+/// Why something cannot be done now, in the interface language.
+fn blocked(id: &'static str) -> String {
+    crate::i18n::error_language().t(id).to_owned()
+}
+
 impl Panel {
     /// Bring the next poll forward when the daemon emits a sequence event.
     pub(super) fn poke(&mut self) {
@@ -533,13 +541,13 @@ impl Panel {
     /// Whether the active definition may be replaced (load, new, import).
     fn can_replace(&self) -> Result<(), String> {
         if self.running() {
-            return Err("Stop the running sequence before opening another one.".to_owned());
+            return Err(blocked("sequence-blocked-running"));
         }
         if self.commanding || self.editing || self.refreshing {
-            return Err("Waiting for the daemon.".to_owned());
+            return Err(blocked("sequence-blocked-waiting"));
         }
         if self.current_tree().is_none() {
-            return Err("The active sequence is still loading.".to_owned());
+            return Err(blocked("sequence-blocked-loading"));
         }
         Ok(())
     }
@@ -547,18 +555,20 @@ impl Panel {
     /// Whether tree edits can be sent now.
     fn can_edit(&self) -> Result<(), String> {
         if let Some(reason) = &self.locked {
-            return Err(format!(
-                "Editing is locked while this run is active: {reason}"
+            return Err(tr!(
+                crate::i18n::error_language(),
+                "sequence-blocked-locked",
+                reason = reason.as_str()
             ));
         }
         if self.current_tree().is_none() {
-            return Err("The active sequence is still loading.".to_owned());
+            return Err(blocked("sequence-blocked-loading"));
         }
         if self.library.is_none() {
-            return Err("The item catalogue is still loading.".to_owned());
+            return Err(blocked("sequence-blocked-catalogue"));
         }
         if self.editing || self.commanding {
-            return Err("Waiting for the daemon.".to_owned());
+            return Err(blocked("sequence-blocked-waiting"));
         }
         Ok(())
     }
@@ -572,10 +582,7 @@ impl Panel {
             .is_some_and(|state| state.status == NodeStatus::Running)
             && self.running()
         {
-            return Err(
-                "Running now. It keeps the settings it started with; skip it or wait until it finishes to change it."
-                    .to_owned(),
-            );
+            return Err(blocked("sequence-blocked-item-running"));
         }
         Ok(())
     }
@@ -1403,6 +1410,8 @@ impl Panel {
                 .resizable(true)
                 .default_size(PALETTE_WIDTH)
                 .show(ui, |ui| {
+                    // A panel is as wide as its content, so short rows would shrink it.
+                    ui.take_available_width();
                     ui.label(RichText::new(language.t("sequence-add-items")).strong());
                     requests.extend(self.palette_ui(ui, theme, language));
                 });
@@ -1410,6 +1419,7 @@ impl Panel {
                 .resizable(true)
                 .default_size(INSPECTOR_WIDTH)
                 .show(ui, |ui| {
+                    ui.take_available_width();
                     requests.extend(self.inspector_ui(ui, theme, language));
                 });
         }
@@ -1783,9 +1793,8 @@ impl Panel {
                         etag: tree.etag.clone(),
                     }),
                     _ => {
-                        self.action_error = Some(
-                            "The converted document is not a valid Ferrosky sequence.".to_owned(),
-                        );
+                        self.action_error =
+                            Some(language.t("sequence-import-not-valid").to_owned());
                     }
                 }
             }

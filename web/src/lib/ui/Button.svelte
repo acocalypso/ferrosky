@@ -21,6 +21,11 @@
     explain?: boolean;
     /** Stretch to the container width. */
     block?: boolean;
+    /**
+     * Sends the numbers next to it: while one of them is refused, a press shows that field instead,
+     * because the field still holds the value from before. The default for a primary button.
+     */
+    checks?: boolean;
     onclick?: (event: MouseEvent) => void;
     children: Snippet;
   }
@@ -32,6 +37,7 @@
     disabledReason,
     explain = false,
     block = false,
+    checks = variant === "primary",
     onclick,
     type = "button",
     children,
@@ -48,6 +54,13 @@
     if (blocked || busy) {
       event.preventDefault();
       if (disabledReason && !explain) open = true;
+      return;
+    }
+    const refused = checks && element?.closest("form, section, dialog")?.querySelector<HTMLElement>("[data-refused]");
+    if (refused) {
+      event.preventDefault();
+      for (let at = refused.closest("details"); at; at = at.parentElement?.closest("details") ?? null) at.open = true;
+      refused.focus();
       return;
     }
     onclick?.(event);

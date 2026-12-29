@@ -62,6 +62,7 @@ incidents-state-reacquiring = Reacquiring
 incidents-state-paused = Paused
 incidents-state-failed = Failed
 incidents-flag-star-lost = star lost
+incidents-flag-picture = with picture
 incidents-flag-settling = settling
 
 ## List.

@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::validate::{Violation, check_range, push};
+use crate::validate::{MAX_HOST, MAX_NAME, MAX_PATH, Violation, check_length, check_range, push};
 
 /// Which guider drives the guider slot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -147,14 +147,19 @@ pub struct RaAlgorithmSettings {
     /// Algorithm (`none`, `hysteresis`, `lowpass`, `lowpass2`).
     pub algorithm: GuideAlgorithmChoice,
     /// Share of the error corrected per frame, 0 to 1.
+    #[schema(minimum = 0.0, maximum = 1.0)]
     pub aggression: f64,
     /// Hysteresis, 0 to 0.5.
+    #[schema(minimum = 0.0, maximum = 0.5)]
     pub hysteresis: f64,
     /// Lowpass2 aggressiveness, percent (0 to 120).
+    #[schema(minimum = 0.0, maximum = 120.0)]
     pub lowpass2_aggressiveness_pct: f64,
     /// Minimum move, pixels (0 = automatic from the image scale).
+    #[schema(minimum = 0.0, maximum = 5.0)]
     pub min_move_px: f64,
     /// Predictive: share of the remaining error corrected per frame, 0.2 to 1.
+    #[schema(minimum = 0.2, maximum = 1.0)]
     pub correction_pace: f64,
 }
 
@@ -178,16 +183,21 @@ pub struct DecAlgorithmSettings {
     /// Algorithm (`resistSwitch`, `hysteresis`, `lowpass`, `lowpass2`, `none`).
     pub algorithm: GuideAlgorithmChoice,
     /// Share of the error corrected per frame, 0 to 1.
+    #[schema(minimum = 0.0, maximum = 1.0)]
     pub aggression: f64,
     /// Hysteresis, 0 to 0.5.
+    #[schema(minimum = 0.0, maximum = 0.5)]
     pub hysteresis: f64,
     /// Lowpass2 aggressiveness, percent (0 to 120).
+    #[schema(minimum = 0.0, maximum = 120.0)]
     pub lowpass2_aggressiveness_pct: f64,
     /// Resist switch: switch direction quickly on large errors.
     pub fast_switch: bool,
     /// Minimum move, pixels (0 = automatic from the image scale).
+    #[schema(minimum = 0.0, maximum = 5.0)]
     pub min_move_px: f64,
     /// Predictive: share of the remaining error corrected per frame, 0.2 to 1.
+    #[schema(minimum = 0.2, maximum = 1.0)]
     pub correction_pace: f64,
 }
 
@@ -214,16 +224,22 @@ impl Default for DecAlgorithmSettings {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct InternalGuiderOptions {
     /// Guide exposure, seconds (0.01 to 30).
+    #[schema(minimum = 0.01, maximum = 30.0)]
     pub exposure_s: f64,
     /// Gain; `null` = the guide camera defaults (`guideCamera.gain`).
+    #[schema(minimum = 0)]
     pub gain: Option<i32>,
     /// Offset; `null` = the guide camera defaults.
+    #[schema(minimum = 0)]
     pub offset: Option<i32>,
     /// Binning (1 to 4).
+    #[schema(minimum = 1, maximum = 4)]
     pub binning: u8,
     /// Guide focal length, mm (0 = from the profile's guide telescope).
+    #[schema(minimum = 0.0, maximum = 10000.0)]
     pub focal_length_mm: f64,
     /// Pixel size override, µm (0 = camera driver value).
+    #[schema(minimum = 0.0, maximum = 50.0)]
     pub pixel_size_um: f64,
     /// Noise reduction.
     pub noise_reduction: NoiseReduction,
@@ -235,22 +251,29 @@ pub struct InternalGuiderOptions {
     /// Guide on several stars.
     pub multi_star: bool,
     /// Maximum guide stars (1 to 12).
+    #[schema(minimum = 1, maximum = 12)]
     pub max_stars: u32,
     /// Minimum star SNR (3 to 100).
+    #[schema(minimum = 3.0, maximum = 100.0)]
     pub min_snr: f64,
     /// Search region, pixels (7 to 50).
+    #[schema(minimum = 7, maximum = 50)]
     pub search_region_px: u32,
     /// Minimum star HFD, pixels.
+    #[schema(minimum = 0.1, maximum = 10.0)]
     pub min_hfd_px: f64,
     /// Maximum star HFD, pixels.
+    #[schema(minimum = 1.0, maximum = 50.0)]
     pub max_hfd_px: f64,
     /// Reject frames whose star mass changes abruptly.
     pub mass_change_enabled: bool,
     /// Star mass change threshold, 0.1 to 1.
+    #[schema(minimum = 0.1, maximum = 1.0)]
     pub mass_change_threshold: f64,
     /// Keep guiding on the secondary stars when the primary drops out.
     pub primary_dropout_fallback: bool,
     /// Saturation level, ADU (0 = detect from the star profile).
+    #[schema(minimum = 0, maximum = 65535)]
     pub saturation_adu: u32,
 
     /// RA algorithm.
@@ -260,21 +283,26 @@ pub struct InternalGuiderOptions {
     /// Dec guide mode.
     pub dec_guide_mode: DecGuideModeChoice,
     /// Maximum RA pulse, ms (50 to 8000).
+    #[schema(minimum = 50, maximum = 8000)]
     pub max_ra_duration_ms: u32,
     /// Maximum Dec pulse, ms (50 to 8000).
+    #[schema(minimum = 50, maximum = 8000)]
     pub max_dec_duration_ms: u32,
     /// Minimum pulse, ms (0 to 50).
+    #[schema(minimum = 0, maximum = 50)]
     pub min_pulse_ms: u32,
     /// Issue RA and Dec pulses at the same time when the output allows it.
     pub simultaneous_pulses: bool,
     /// Dec backlash compensation.
     pub backlash_compensation: bool,
     /// Dec backlash pulse, ms (20 to 8000).
+    #[schema(minimum = 20, maximum = 8000)]
     pub backlash_pulse_ms: u32,
     /// Dec backlash model (the play model needs the Predictive Dec algorithm).
     pub backlash_model: BacklashModelChoice,
     /// Play model: measure the Dec play again after a slew of more than this, degrees (0 to 180;
     /// 0 = never).
+    #[schema(minimum = 0.0, maximum = 180.0)]
     pub backlash_remeasure_after_slew_deg: f64,
     /// Learn the pulse size per axis from the dithers.
     pub pulse_model: bool,
@@ -283,17 +311,21 @@ pub struct InternalGuiderOptions {
     /// Whether the worm is given as teeth or as seconds.
     pub worm_period_unit: WormPeriodUnit,
     /// Teeth of the RA worm wheel (0 to 2000; 0 = detect).
+    #[schema(minimum = 0, maximum = 2000)]
     pub worm_teeth: u32,
     /// RA worm period, seconds (0 = detect, otherwise 180 to 1200).
+    #[schema(minimum = 0.0, maximum = 1200.0)]
     pub worm_period_s: f64,
     /// Analyse the guiding while it runs and raise live coaching hints.
     pub live_hints: bool,
     /// Record incidents (flight recorder).
     pub incident_recorder: bool,
     /// Disk budget of the recorded incidents, MB (100 to 20000).
+    #[schema(minimum = 100, maximum = 20000)]
     pub incident_budget_mb: u32,
 
     /// Calibration step, ms (0 = automatic from optics, guide rate and declination).
+    #[schema(minimum = 0, maximum = 10000)]
     pub calibration_step_ms: u32,
     /// Keep the calibration across sessions, adjusted for declination and pier side.
     pub reuse_calibration: bool,
@@ -311,13 +343,16 @@ pub struct InternalGuiderOptions {
     /// Dither pattern.
     pub dither_mode: DitherMode,
     /// Dither scale factor (0.1 to 100).
+    #[schema(minimum = 0.1, maximum = 100.0)]
     pub dither_scale: f64,
     /// Recentre quickly after a dither.
     pub fast_recenter: bool,
 
     /// Lost-star timeout, seconds (10 to 600).
+    #[schema(minimum = 10, maximum = 600)]
     pub reacquire_timeout_s: u32,
     /// Maximum correction duty, percent (10 to 100).
+    #[schema(minimum = 10, maximum = 100)]
     pub max_pulse_duty_percent: u32,
     /// Pause guiding while the mount slews.
     pub pause_when_slewing: bool,
@@ -595,14 +630,19 @@ impl InternalGuiderOptions {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Phd2Settings {
     /// Host of the PHD2 event server.
+    #[schema(max_length = 253)]
     pub host: String,
     /// Base port; the instance's port is `port + instance - 1`.
+    #[schema(minimum = 1, maximum = 65535)]
     pub port: u16,
     /// PHD2 instance number (1 to 32).
+    #[schema(minimum = 1, maximum = 32)]
     pub instance: u32,
     /// PHD2 executable; `null` = the platform default.
+    #[schema(max_length = 1024)]
     pub exe_path: Option<String>,
     /// PHD2 equipment profile selected on connect; `null` = keep PHD2's current one.
+    #[schema(max_length = 200)]
     pub profile: Option<String>,
     /// Start PHD2 when it is not running (local host only).
     pub auto_launch: bool,
@@ -633,6 +673,10 @@ impl Phd2Settings {
         if self.host.trim().is_empty() {
             push(out, &format!("{p}/host"), "must not be empty".into());
         }
+        check_length(out, p, "host", &self.host, MAX_HOST);
+        let text = |value: &Option<String>| value.clone().unwrap_or_default();
+        check_length(out, p, "exePath", &text(&self.exe_path), MAX_PATH);
+        check_length(out, p, "profile", &text(&self.profile), MAX_NAME);
         if self.port == 0 {
             push(out, &format!("{p}/port"), "must be > 0".into());
         }
@@ -654,8 +698,10 @@ pub struct MgenSettings {
     /// Serial port of the MGEN-2; `null` = the one port that names itself an MGEN.
     pub port: Option<String>,
     /// Focal length of the guide scope, mm (0 = the profile's telescope).
+    #[schema(minimum = 0.0, maximum = 10000.0)]
     pub focal_length_mm: f64,
     /// How far from the sensor edge the MGEN-2 may choose a guide star, pixels.
+    #[schema(minimum = 0, maximum = 200)]
     pub pixel_margin: u32,
 }
 
@@ -688,10 +734,13 @@ impl MgenSettings {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct SettleSettings {
     /// Tolerance, guide pixels.
+    #[schema(minimum = 0.1, maximum = 50.0)]
     pub pixels: f64,
     /// Seconds within tolerance.
+    #[schema(minimum = 0.0, maximum = 600.0)]
     pub time_s: f64,
     /// Timeout, seconds.
+    #[schema(minimum = 1.0, maximum = 3600.0)]
     pub timeout_s: f64,
 }
 
@@ -710,10 +759,12 @@ impl Default for SettleSettings {
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct DitherSettings {
     /// Maximum dither amount, guide pixels.
+    #[schema(minimum = 0.0, maximum = 100.0)]
     pub pixels: f64,
     /// Dither in RA only.
     pub ra_only: bool,
     /// Dither after every N light exposures (0 = never).
+    #[schema(minimum = 0, maximum = 1000)]
     pub every_n_exposures: u32,
     /// Settle criteria after a dither and at guide start.
     pub settle: SettleSettings,

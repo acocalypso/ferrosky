@@ -343,7 +343,19 @@ fn controls(
             ui.spinner();
         }
     });
+    if idle_without_star(state, context) {
+        ui.weak(context.language.t("guiding-select-needs-loop"));
+    }
     request
+}
+
+/// Whether the guide star cannot be chosen because the guide camera takes no pictures.
+fn idle_without_star(state: &GuiderStateDto, context: &Context<'_>) -> bool {
+    context.connected
+        && !context.pending
+        && state.connected
+        && can_prepare(state.state)
+        && !can_select(state.state)
 }
 
 fn confirm_recalibration(

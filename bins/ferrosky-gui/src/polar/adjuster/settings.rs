@@ -177,14 +177,14 @@ impl Draft {
                         number(l.t("polar-adjuster-gear")).number(
                             ui,
                             &mut gear.ratio,
-                            1.0..=100_000.0,
+                            0.01..=100_000.0,
                             Some(": 1"),
                         );
                         whole(
                             ui,
                             l.t("polar-adjuster-motor-steps"),
                             &mut gear.motor_steps,
-                            1..=10_000,
+                            1..=100_000,
                             None,
                         );
                     });

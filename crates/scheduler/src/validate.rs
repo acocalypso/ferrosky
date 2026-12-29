@@ -216,7 +216,7 @@ fn sched_target(report: &mut Report, base: &str, t: &SchedTarget, goal_ids: &mut
     {
         report.add(
             &format!("{base}/rotationDeg"),
-            "must be at least 0 and below 360",
+            "must be in [0, 360) degrees",
         );
     }
     report.count(&format!("{base}/goals"), t.goals.len(), 1..=16);

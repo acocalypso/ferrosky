@@ -66,7 +66,7 @@
     { topics: DEVICE_TOPICS },
   );
   const profile = resource((signal) => unwrap(api.GET("/profiles/active", { signal })), {
-    topics: ["profile.activated", "profile.changed"],
+    topics: ["profile.activated", "settings.changed"],
   });
 
   /** A running job of one kind, whoever started it: it survives a reload. */

@@ -90,10 +90,7 @@ fn validation(violations: Vec<ferrosky_scheduler::validate::Violation>) -> ApiPr
     let problem = ApiProblem::validation(
         violations
             .into_iter()
-            .map(|v| ValidationErrorItem {
-                pointer: v.pointer,
-                message: v.message,
-            })
+            .map(|v| ValidationErrorItem::new(v.pointer, v.message))
             .collect(),
     );
     if order {

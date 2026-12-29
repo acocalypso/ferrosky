@@ -112,7 +112,8 @@ pub(super) fn start(core: &CoreHandle, request: RunRequest) -> ApiResult<JobSnap
             ApiProblem::new(ProblemCode::InvalidState, error.to_string())
                 .with_reason("autofocus-focuser-busy", &[])
         }
-        AutofocusJobError::WrongCamera => ApiProblem::validation_one("/camera", error.to_string()),
+        AutofocusJobError::WrongCamera => ApiProblem::validation_one("/camera", error.to_string())
+            .with_reason("autofocus-wrong-camera", &[]),
     })
 }
 

@@ -4,10 +4,11 @@
   /* Test fixture: components that need snippets. */
   import Button from "./Button.svelte";
   import Dialog from "./Dialog.svelte";
+  import NumberInput from "./NumberInput.svelte";
   import Tabs from "./Tabs.svelte";
 
   interface Props {
-    kind: "dialog" | "button" | "tabs";
+    kind: "dialog" | "button" | "tabs" | "number";
     busy?: boolean;
     disabledReason?: string;
     onclick?: () => void;
@@ -20,6 +21,14 @@
 
 {#if kind === "button"}
   <Button {busy} {disabledReason} {onclick}>Park</Button>
+{:else if kind === "number"}
+  <section>
+    <details>
+      <summary>Options</summary>
+      <NumberInput label="Exposure" value={2} max={60} invalidText="Not a number" />
+    </details>
+    <Button variant="primary" {onclick}>Start</Button>
+  </section>
 {:else if kind === "dialog"}
   <Button onclick={() => (open = true)}>Open</Button>
   <Dialog bind:open title="Settings" closeLabel="Close" {busy} {onclose}>

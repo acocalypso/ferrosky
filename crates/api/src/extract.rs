@@ -9,7 +9,7 @@ use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
-use ferrosky_proto::{PageQuery, ProblemCode};
+use ferrosky_proto::{PageQuery, ProblemCode, ValidationErrorItem};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::time::Duration;
@@ -42,17 +42,46 @@ async fn read_body(req: Request) -> Result<Bytes, ApiProblem> {
 }
 
 fn parse_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, ApiProblem> {
-    serde_json::from_slice(bytes).map_err(|e| {
-        use serde_json::error::Category;
-        match e.classify() {
-            Category::Data => ApiProblem::new(
-                ProblemCode::InvalidArgument,
-                format!("invalid request body: {e}"),
-            )
-            .with_reason("request-body-invalid", &[]),
-            _ => ApiProblem::new(ProblemCode::BadRequest, format!("malformed JSON: {e}"))
-                .with_reason("request-body-invalid", &[]),
+    use serde_json::error::Category;
+    let malformed = |e: &serde_json::Error| {
+        ApiProblem::new(ProblemCode::BadRequest, format!("malformed JSON: {e}"))
+            .with_reason("request-body-invalid", &[])
+    };
+    let mut body = serde_json::Deserializer::from_slice(bytes);
+    let value = serde_path_to_error::deserialize(&mut body).map_err(|e| {
+        if e.inner().classify() != Category::Data {
+            return malformed(e.inner());
         }
+        let text = e.inner().to_string();
+        let message = text.rsplit_once(" at line ").map_or(&*text, |(m, _)| m);
+        let item = ValidationErrorItem::new(json_pointer(e.path()), message);
+        ApiProblem::new(
+            ProblemCode::InvalidArgument,
+            format!("invalid request body: {text}"),
+        )
+        .with_reason("request-body-invalid", &[])
+        .with("errors", [item])
+    })?;
+    body.end().map_err(|e| malformed(&e))?;
+    Ok(value)
+}
+
+/// JSON Pointer of the refused value.
+fn json_pointer(path: &serde_path_to_error::Path) -> String {
+    use serde_path_to_error::Segment;
+    path.iter().fold(String::new(), |mut pointer, segment| {
+        match segment {
+            Segment::Seq { index } => {
+                pointer.push('/');
+                pointer.push_str(&index.to_string());
+            }
+            Segment::Map { key } => {
+                pointer.push('/');
+                pointer.push_str(&key.replace('~', "~0").replace('/', "~1"));
+            }
+            Segment::Enum { .. } | Segment::Unknown => {}
+        }
+        pointer
     })
 }
 

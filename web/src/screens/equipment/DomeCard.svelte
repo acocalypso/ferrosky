@@ -96,7 +96,7 @@
         <div class="fields">
           <NumberInput label={t("equipment.targetAzimuth")} unit="°" bind:value={azimuth} min={0} max={359.999} invalidText={t("equipment.invalidNumber")} rangeText={t("equipment.angleRange")} {...extra} />
           {#if caps.canSlew}<Button variant="primary" disabled={moving || !valid} {...slewExtra} onclick={slew}>{t("equipment.slewDome")}</Button>{/if}
-          {#if caps.canSync}<Button disabled={moving || !valid} busy={act.busy("sync")} {...extra} onclick={sync}>{t("equipment.syncAzimuth")}</Button>{/if}
+          {#if caps.canSync}<Button checks disabled={moving || !valid} busy={act.busy("sync")} {...extra} onclick={sync}>{t("equipment.syncAzimuth")}</Button>{/if}
         </div>
       </details>
     {/if}

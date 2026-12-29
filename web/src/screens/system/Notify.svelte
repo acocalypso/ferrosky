@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
-  import { api, unwrap, type ApiProblem, type Schemas } from "$core/api";
+  import { api, ApiProblem, unwrap, type Schemas } from "$core/api";
   import { formatDateTime } from "$core/format";
-  import { problemText, t } from "$core/i18n.svelte";
+  import { problemText, refusedText, t } from "$core/i18n.svelte";
   import { runJob } from "$core/jobs.svelte";
   import { resource } from "$core/resource.svelte";
   import { session } from "$core/session.svelte";
@@ -90,12 +90,15 @@
   let values = $state<Record<string, string>>({});
   let adding = $state(false);
   let formError = $state("");
+  /** Refused values by field name. */
+  let refused = $state<Record<string, string>>({});
   let form: HTMLDetailsElement | undefined = $state();
   const missing = $derived(!name.trim() || FIELDS[kind]!.some((f) => f.required && !values[f.name]?.trim()));
 
   async function add() {
     adding = true;
     formError = "";
+    refused = {};
     const settings: Record<string, string> = { kind };
     for (const field of FIELDS[kind]!) {
       const text = values[field.name]?.trim();
@@ -113,7 +116,12 @@
       done(t("system.notify.added"));
       await channels.reload();
     } catch (error) {
-      formError = problemText(error as ApiProblem);
+      const shown = ["name", ...FIELDS[kind]!.map((field) => field.name)];
+      for (const item of error instanceof ApiProblem ? error.errors : []) {
+        const field = item.pointer.split("/").at(-1) ?? "";
+        if (shown.includes(field)) refused[field] = refusedText(item);
+      }
+      if (Object.keys(refused).length === 0) formError = problemText(error);
     } finally {
       adding = false;
     }
@@ -166,15 +174,16 @@
             placeholder={t("system.notify.service")}
             closeLabel={t("system.close")}
             emptyText=""
-            onchange={() => (values = {})}
+            onchange={() => ((values = {}), (refused = {}), (formError = ""))}
           />
-          <TextInput label={t("system.notify.name")} bind:value={name} maxlength={64} />
+          <TextInput label={t("system.notify.name")} bind:value={name} maxlength={64} error={refused.name} />
           {#each FIELDS[kind]! as field (`${kind} ${field.name}`)}
             <TextInput
               label={`${t(`system.notify.field.${field.name}`)}${field.required ? "" : ` (${t("system.notify.optional")})`}`}
               type={field.secret ? "password" : "text"}
               autocomplete={field.secret ? "new-password" : "off"}
               value={values[field.name] ?? ""}
+              error={refused[field.name]}
               oninput={(next) => (values[field.name] = next)}
             />
           {/each}

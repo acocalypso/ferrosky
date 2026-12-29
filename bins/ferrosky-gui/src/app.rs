@@ -114,6 +114,7 @@ const POLL: Duration = Duration::from_secs(2);
 enum Update {
     Local(Result<LocalConnection, String>),
     Setup(Result<setup::Preferences, String>),
+    SetupSite(Option<setup::Site>),
     /// The saved connection for a remote address chosen without a token, if any.
     SavedConnection(Option<RemoteConnection>),
     Remote(Box<remote::Update>),
@@ -970,6 +971,7 @@ impl App {
                 }
             }
             Update::Setup(result) => self.apply_setup(ctx, result),
+            Update::SetupSite(site) => self.setup.set_current_site(site),
             Update::SavedConnection(found) => self.apply_saved_connection(ctx, found),
             Update::Remote(update) => self.apply_remote(ctx, *update),
             Update::InterfaceSaved(result) => {
@@ -1614,6 +1616,7 @@ impl App {
                             .custom_parser(|text| {
                                 text.trim_end_matches('%')
                                     .trim()
+                                    .replace(',', ".")
                                     .parse::<f64>()
                                     .ok()
                                     .map(|value| value / 100.0)
@@ -1832,10 +1835,19 @@ impl App {
             return;
         }
         self.plugins_beside_image(ctx, ui);
-        self.imaging_frames(ctx, ui);
+        let height = ui.available_height();
+        // The picture fills the page. It keeps a useful height in a small window, where the page
+        // then scrolls.
+        egui::ScrollArea::vertical()
+            .id_salt("capture-page")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let bottom = ui.cursor().top() + height;
+                self.imaging_frames(ctx, ui, bottom);
+            });
     }
 
-    fn imaging_frames(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+    fn imaging_frames(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, bottom: f32) {
         if let Some(state) = self.snapshot.as_ref()
             && state.devices.camera.connected
             && let Some(client) = self.client.clone()
@@ -1892,6 +1904,7 @@ impl App {
             (fraction as f32, text)
         });
         let workspace = capture::Workspace {
+            bottom,
             hide_inspector: self.interface.hide_inspector,
             theme: self.theme,
             language: self.interface.language,
@@ -1900,10 +1913,17 @@ impl App {
             mode: self.mode(),
             camera: if running.is_some() || snapshot.is_some_and(|s| s.imaging.busy) {
                 capture::CameraState::Busy
-            } else if snapshot.is_some_and(|s| s.devices.camera.connected) {
-                capture::CameraState::Idle
-            } else {
+            } else if !snapshot.is_some_and(|s| s.devices.camera.connected) {
                 capture::CameraState::Disconnected
+            } else if snapshot.is_some_and(|s| {
+                s.jobs.iter().any(|job| {
+                    !job.state.is_terminal()
+                        && matches!(job.kind.as_str(), "sequence.run" | "flats.run")
+                })
+            }) {
+                capture::CameraState::Sequence
+            } else {
+                capture::CameraState::Idle
             },
             progress,
             target: self.target_name.as_deref(),
@@ -2096,6 +2116,13 @@ impl App {
     }
 
     fn show_setup(&mut self, ctx: &egui::Context, ready: bool) {
+        if let Some(client) = self.client.clone()
+            && self.setup.wants_site(ready)
+        {
+            self.dispatch(ctx, async move {
+                Update::SetupSite(setup::Site::load(&client).await)
+            });
+        }
         if let Some(request) = self.setup.show(
             ctx,
             self.interface.language,

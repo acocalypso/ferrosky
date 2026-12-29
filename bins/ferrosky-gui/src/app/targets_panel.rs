@@ -141,6 +141,14 @@ pub(super) fn visibility_view(
             .color(palette.muted),
         );
     }
+    // Above the curve, which fills the whole box.
+    if visibility.curve.len() > 1 {
+        ui.label(
+            RichText::new(language.t("targets-altitude-axis"))
+                .small()
+                .color(palette.muted),
+        );
+    }
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 64.0), egui::Sense::hover());
     if let Some(first) = visibility.curve.first()
@@ -177,13 +185,6 @@ pub(super) fn visibility_view(
             points,
             egui::Stroke::new(t.shape.emphasis, palette.accent),
         ));
-        painter.text(
-            rect.left_top(),
-            egui::Align2::LEFT_TOP,
-            language.t("targets-altitude-axis"),
-            egui::FontId::proportional(t.text.caption),
-            palette.muted,
-        );
     }
 }
 
@@ -567,6 +568,10 @@ impl App {
         let can_slew = mount_ready && point;
         let can_center = can_slew && camera_ready;
         let can_store = point && usable && !self.target_library.pending;
+        // A mount or camera that is not connected does not appear.
+        let (has_mount, has_camera) = self.snapshot.as_ref().map_or((false, false), |s| {
+            (s.devices.mount.connected, s.devices.camera.connected)
+        });
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             let mut offer = |ui: &mut egui::Ui, enabled, button, chosen| {
@@ -601,7 +606,14 @@ impl App {
                     TargetAction::Capture,
                 ),
             ] {
-                offer(ui, enabled, button, Chosen::Do(chosen));
+                let shown = match chosen {
+                    TargetAction::Center => has_mount && has_camera,
+                    TargetAction::Slew => has_mount,
+                    _ => true,
+                };
+                if shown {
+                    offer(ui, enabled, button, Chosen::Do(chosen));
+                }
             }
             match saved {
                 Some(Saved::Entry(entry)) if entry.built_in => {}
@@ -625,7 +637,9 @@ impl App {
                 self.shell.nav.area = Area::Guiding;
             }
         });
-        if point && !can_center {
+        if !point {
+            status_text(ui, Severity::Info, l.t("targets-choose-first"));
+        } else if has_mount && !(can_center || can_slew && !has_camera) {
             let reason = if can_slew {
                 l.t("targets-center-needs-camera")
             } else {

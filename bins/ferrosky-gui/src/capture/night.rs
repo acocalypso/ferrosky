@@ -556,13 +556,7 @@ impl Chart<'_> {
             .x_axis_formatter(|mark, range| time_text(mark.value, range))
             .grid_spacing(GRID_FADE)
             .y_grid_spacer(|input: GridInput| value_marks(input.bounds, input.base_step_size))
-            .y_axis_formatter(move |mark, _| {
-                let digits = [0, 1, 2, 3, 4];
-                let decimals = digits
-                    .into_iter()
-                    .find(|digits| mark.step_size * 10_f64.powi(*digits) >= 1.0 - 1e-9);
-                l.decimal(mark.value, decimals.unwrap_or(4).unsigned_abs() as usize)
-            })
+            .y_axis_formatter(move |mark, _| l.axis(mark))
             .label_formatter(|_| None)
             .show(ui, |plot| {
                 let mut places = Vec::new();

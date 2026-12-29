@@ -4,7 +4,7 @@
 // The active profile with changes that are shown at once and saved in the background.
 
 import { api, ApiProblem, unwrap } from "$core/api";
-import { problemText } from "$core/i18n.svelte";
+import { problemText, refusedText } from "$core/i18n.svelte";
 import { resource } from "$core/resource.svelte";
 import { toast } from "$ui";
 import { at, difference, nest } from "./sheets";
@@ -14,8 +14,6 @@ interface Loaded {
   name: string;
   settings: unknown;
 }
-
-type Answer = { errors?: { pointer: string; message: string }[] } | undefined;
 
 /** Call it while a component starts. */
 export function profileSettings() {
@@ -50,9 +48,10 @@ export function profileSettings() {
           body: nest(pointer, patch),
         });
         if (!answer.response.ok) {
-          const listed = (answer.error as Answer)?.errors ?? [];
+          const problem = ApiProblem.from(answer.response.status, answer.error);
+          const listed = problem.errors;
           const own = listed.find((e) => e.pointer === pointer || e.pointer.startsWith(`${pointer}/`)) ?? listed[0];
-          const text = own?.message ?? problemText(ApiProblem.from(answer.response.status, answer.error));
+          const text = own ? refusedText(own) : problemText(problem);
           errors = { ...errors, [pointer]: text };
           undo = undo.filter((step) => step.pointer !== pointer);
           return;
