@@ -308,6 +308,7 @@
     "focalRatio": null,
     "mountSiteSync": "ask",
     "mountTimeSync": "whenMissing",
+    "mountType": "asReported",
     "name": "RedCat 51",
     "pierSideReversed": false,
     "reverseDec": false,

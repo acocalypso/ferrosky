@@ -110,6 +110,7 @@
   "core.error.mcp-session-limit": "Ferrosky already holds the most MCP sessions it allows. Close one or try again in a moment.",
   "core.error.mount-busy": "The mount is busy: {job} is running.",
   "core.error.mount-jog-rate-invalid": "The move rate is not a valid number.",
+  "core.error.mount-tracking-refused": "The mount cannot track where it points now. It reports: {detail}. Unfold it or point it above the horizon, then try again.",
   "core.error.mount-parked": "The mount is parked. Unpark it first.",
   "core.error.polar-adjuster-external": "The other program moves the axes. Move, calibrate and connect them there.",
   "core.error.polar-controller-failed": "The other program could not move the axes: {detail}",

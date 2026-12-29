@@ -10,6 +10,16 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.53] - 2026-12-29
+
+### Fixed
+
+- Centering, polar alignment and the measurement of the tilt work when Skyshot is the only plate solver. Every picture they took failed with
+  "internal error", because a folder for it was missing. This affected each new installation with only the Skyshot index.
+- A Seestar that is still folded can be sent to a target. It refuses to track while it looks below the horizon, so Ferrosky now goes to the
+  target first and switches tracking on there.
+- A failed job no longer fills the log with the same line.
+
 ## [0.2.52] - 2026-12-29
 
 ### Added
@@ -799,7 +809,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.52...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.53...HEAD
+[0.2.53]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.53
 [0.2.52]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.52
 [0.2.51]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.51
 [0.2.48]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.48

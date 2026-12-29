@@ -3,6 +3,8 @@
 
 //! RFC 9457 problem responses, request correlation and the `ErrorKind` mapping.
 
+use std::sync::{Mutex, PoisonError};
+
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -160,11 +162,22 @@ pub fn from_kind(kind: ErrorKind, detail: &str) -> ApiProblem {
         ErrorKind::DeviceClaimed => ProblemCode::DeviceClaimed,
         ErrorKind::PeerReadOnly => ProblemCode::PeerReadOnly,
         ErrorKind::Io | ErrorKind::Internal => {
-            tracing::error!(?kind, detail, "internal error mapped to problem");
+            log_internal(kind, detail);
             return ApiProblem::new(ProblemCode::Internal, "internal error");
         }
     };
     ApiProblem::new(code, detail)
+}
+
+/// Log an internal error once. A failed job is mapped again on every read of the job list, which
+/// would fill the log with the same line.
+fn log_internal(kind: ErrorKind, detail: &str) {
+    static LAST: Mutex<String> = Mutex::new(String::new());
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    if *last != detail {
+        detail.clone_into(&mut last);
+        tracing::error!(?kind, detail, "internal error mapped to problem");
+    }
 }
 
 /// Carry the reason of a [`DeviceError`] onto the problem, except for internal errors, whose

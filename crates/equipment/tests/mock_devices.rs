@@ -709,6 +709,11 @@ struct MountShared {
     answer: Duration,
     /// First stop past a running call.
     stopped: Option<Instant>,
+    /// Folded like a Seestar at first: it looks below the horizon and refuses to track there.
+    folded: bool,
+    /// Whether it takes a goto to sky coordinates while it does not track.
+    goto_untracked: bool,
+    site: Option<ferrosky_core::coords::Site>,
 }
 
 struct MockMount(Arc<Mutex<MountShared>>);
@@ -762,7 +767,7 @@ impl MountDriver for MockMount {
         }
         Ok(MountStatus {
             coordinates: jnow(s.ra_deg, 10.0),
-            coordinates_j2000: jnow(0.0, 0.0),
+            coordinates_j2000: jnow(s.ra_deg, 10.0),
             pointing_known: true,
             clock_offset_s: None,
             alt: Angle::from_deg(45.0),
@@ -779,7 +784,7 @@ impl MountDriver for MockMount {
             pulse_guiding: false,
             time_to_meridian_s: None,
             time_to_flip_s: None,
-            site: None,
+            site: s.site,
             utc: None,
             guide_rate_ra_sidereal: None,
             guide_rate_dec_sidereal: None,
@@ -787,12 +792,17 @@ impl MountDriver for MockMount {
     }
     async fn slew_to(&mut self, t: Equatorial) -> DeviceResult<()> {
         let mut s = self.0.lock();
+        if s.tracking == TrackingMode::Stopped && !s.goto_untracked {
+            return Err(DeviceError::new(ErrorKind::Driver, "not tracking"));
+        }
+        s.folded = false;
         s.ra_deg = t.ra.deg();
         s.slew_until = Some(Instant::now() + s.slew_len);
         Ok(())
     }
     async fn slew_to_alt_az(&mut self, _t: Horizontal) -> DeviceResult<()> {
         let mut s = self.0.lock();
+        s.folded = false;
         s.slew_until = Some(Instant::now() + s.slew_len);
         Ok(())
     }
@@ -816,7 +826,11 @@ impl MountDriver for MockMount {
         Ok(())
     }
     async fn set_tracking(&mut self, m: TrackingMode) -> DeviceResult<()> {
-        self.0.lock().tracking = m;
+        let mut s = self.0.lock();
+        if s.folded && m != TrackingMode::Stopped {
+            return Err(DeviceError::new(ErrorKind::Driver, "fail: below horizon"));
+        }
+        s.tracking = m;
         Ok(())
     }
     async fn set_pier_side(&mut self, side: PierSide) -> DeviceResult<()> {
@@ -849,6 +863,9 @@ async fn mount(
         synced: None,
         answer: Duration::ZERO,
         stopped: None,
+        folded: false,
+        goto_untracked: true,
+        site: None,
     }));
     let mut c = ctx(DeviceKind::Mount, "mock:mount", &b);
     c.clock = Arc::new(ManualClock::new(
@@ -897,6 +914,48 @@ async fn mount_slew_completes_with_events_and_j2000() {
         ev.iter()
             .any(|e| matches!(e, EquipmentEvent::SlewFinished { .. }))
     );
+}
+
+/// A Seestar that is still folded refuses to track, so tracking follows the goto.
+#[tokio::test]
+async fn a_mount_that_cannot_track_yet_goes_to_the_target_first() {
+    use ferrosky_core::coords::Site;
+    let site = Site {
+        latitude: Angle::from_deg(48.0),
+        longitude: Angle::from_deg(11.0),
+        elevation_m: 500.0,
+    };
+    let clock = jiff::Timestamp::from_second(946_728_000).unwrap();
+    let up = ferrosky_astrometry::local_sidereal_time(clock, site.longitude);
+    let target = jnow(up.deg(), 10.0);
+    let below = jnow((up + Angle::from_deg(180.0)).wrap_0_360().deg(), 10.0);
+    for (goto_untracked, known, goal, works) in [
+        (true, None, target, true),
+        (false, Some(site), target, true),
+        (false, None, target, false),
+        (false, Some(site), below, false),
+    ] {
+        let (h, s, _rx) = mount(20).await;
+        {
+            let mut s = s.lock();
+            s.folded = true;
+            s.tracking = TrackingMode::Stopped;
+            s.goto_untracked = goto_untracked;
+            s.site = known;
+            s.ra_deg = (up.deg() + 90.0) % 360.0;
+        }
+        h.set_tracking(TrackingMode::Stopped).await.unwrap();
+        let result = h.slew(goal, &nct()).await;
+        if works {
+            result.unwrap();
+            assert_eq!(s.lock().tracking, TrackingMode::Sidereal);
+            assert!((s.lock().ra_deg - goal.ra.deg()).abs() < 0.01);
+        } else {
+            let error = result.unwrap_err();
+            assert_eq!(error.reason.as_ref().unwrap().id, "mount-tracking-refused");
+            assert!(error.message.contains("below horizon"), "{error}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -1801,6 +1860,9 @@ async fn read_only_open_skips_the_claim() {
             synced: None,
             answer: Duration::ZERO,
             stopped: None,
+            folded: false,
+            goto_untracked: true,
+            site: None,
         }))
     };
     let manager = |instance: &str| {
@@ -1910,6 +1972,9 @@ async fn read_only_mount_rejects_every_write() {
         synced: None,
         answer: Duration::ZERO,
         stopped: None,
+        folded: false,
+        goto_untracked: true,
+        site: None,
     }));
     let mut c = ctx(DeviceKind::Mount, "mock:mount", &b);
     c.descriptor.read_only = true;

@@ -3,6 +3,7 @@
 
 error-mount-busy = Die Montierung ist belegt: { $job } läuft.
 error-mount-polar-alignment-active = Die Polarausrichtung steuert die Montierung. Beende sie, bevor du die Montierung von Hand bewegst.
+error-mount-tracking-refused = Die Montierung kann dort, wohin sie jetzt zeigt, nicht nachführen. Sie meldet: { $detail }. Klappe sie aus oder richte sie über den Horizont, dann versuche es noch einmal.
 error-mount-parked = Die Montierung ist geparkt. Entparke sie zuerst.
 error-polar-adjuster-external = Das andere Programm bewegt die Achsen. Bewege, kalibriere und verbinde sie dort.
 error-polar-controller-failed = Das andere Programm konnte die Achsen nicht bewegen: { $detail }

@@ -26,6 +26,22 @@ const PARK_FLAG_GRACE: Duration = Duration::from_secs(10);
 /// rate of a comet or asteroid does not fit.
 const OFFSET_KEPT_WITHIN_DEG: f64 = 1.0;
 
+/// The mount is gone or the client stopped the slew: nothing else may be tried.
+fn ends_the_slew(error: &DeviceError) -> bool {
+    matches!(
+        error.kind,
+        ErrorKind::Cancelled
+            | ErrorKind::Disconnected
+            | ErrorKind::NotConnected
+            | ErrorKind::PeerReadOnly
+    )
+}
+
+/// Whether a goto may be tried although the mount did not start to track.
+fn tracking_may_follow(target: &SlewTarget, error: &DeviceError) -> bool {
+    matches!(target, SlewTarget::Equatorial(_)) && !ends_the_slew(error)
+}
+
 /// A measured pointing model between the mount and the sky, for example of an alt-azimuth mount
 /// whose base leans. Both directions take and return J2000 coordinates.
 pub trait PointingModel: Send + Sync {
@@ -546,9 +562,18 @@ impl<D: MountDriver> MountActor<D> {
         if self.another_target(&target, &before) {
             let _ = self.clear_tracking_offset().await;
         }
-        self.set_tracking_for(&target, &before).await?;
+        let untracked = match self.set_tracking_for(&target, &before).await {
+            Err(error) if tracking_may_follow(&target, &error) => Some(error),
+            result => {
+                result?;
+                None
+            }
+        };
         self.core.emit(EquipmentEvent::SlewStarted { target });
-        let r = self.motion(m, ct, rx).await;
+        let r = match untracked {
+            None => self.motion(m, ct, rx).await,
+            Some(refused) => self.slew_untracked(target, refused, ct, rx).await,
+        };
         if r.is_ok() {
             let to = self
                 .core
@@ -560,6 +585,64 @@ impl<D: MountDriver> MountActor<D> {
             });
         }
         r
+    }
+
+    /// Go to sky coordinates with a mount that refuses to track where it points now. A Seestar
+    /// does so while it is folded and looks below the horizon. Some mounts take the goto anyway;
+    /// others are first sent to the direction of the target, where they can track.
+    async fn slew_untracked(
+        &mut self,
+        target: SlewTarget,
+        refused: DeviceError,
+        ct: CancellationToken,
+        rx: &mut mpsc::Receiver<MountCmd>,
+    ) -> DeviceResult<()> {
+        let detail = refused.message.clone();
+        let refused = refused
+            .with_reason("mount-tracking-refused")
+            .with_arg("detail", detail);
+        let SlewTarget::Equatorial(goal) = target else {
+            return Err(refused);
+        };
+        tracing::info!(error = %refused, "mount refuses to track here; going to the target first");
+        match self
+            .motion(Motion::Equ(self.command_for(goal)), ct.clone(), rx)
+            .await
+        {
+            Ok(()) => {
+                let there = self
+                    .core
+                    .status()
+                    .is_some_and(|status| !self.another_target(&target, &status));
+                if there {
+                    return self.set_tracking(TrackingMode::Sidereal).await;
+                }
+            }
+            Err(error) if ends_the_slew(&error) => return Err(error),
+            Err(error) => tracing::info!(%error, "mount refuses the goto without tracking"),
+        }
+        let now = self.core.ctx.clock.now();
+        let direction = self
+            .core
+            .status()
+            .and_then(|status| status.site)
+            .map(|site| ferrosky_astrometry::to_horizontal(goal, &site, now))
+            .filter(|direction| direction.alt.deg() > 0.0);
+        let direct = self.core.caps().is_some_and(|caps| caps.can_slew_alt_az);
+        let Some(direction) = direction.filter(|_| direct) else {
+            return Err(refused);
+        };
+        match self.motion(Motion::AltAz(direction), ct.clone(), rx).await {
+            Ok(()) => {}
+            Err(error) if ends_the_slew(&error) => return Err(error),
+            Err(error) => {
+                tracing::info!(%error, "mount refuses the direction of the target");
+                return Err(refused);
+            }
+        }
+        self.set_tracking(TrackingMode::Sidereal).await?;
+        self.motion(Motion::Equ(self.command_for(goal)), ct, rx)
+            .await
     }
 
     async fn park(

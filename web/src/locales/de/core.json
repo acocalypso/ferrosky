@@ -110,6 +110,7 @@
   "core.error.mcp-session-limit": "Ferrosky hält bereits die meisten erlaubten MCP-Sitzungen. Schließe eine Sitzung oder versuche es gleich noch einmal.",
   "core.error.mount-busy": "Die Montierung ist belegt: {job} läuft.",
   "core.error.mount-jog-rate-invalid": "Die Bewegungsgeschwindigkeit ist keine gültige Zahl.",
+  "core.error.mount-tracking-refused": "Die Montierung kann dort, wohin sie jetzt zeigt, nicht nachführen. Sie meldet: {detail}. Klappe sie aus oder richte sie über den Horizont, dann versuche es noch einmal.",
   "core.error.mount-parked": "Die Montierung ist geparkt. Entparke sie zuerst.",
   "core.error.polar-adjuster-external": "Das andere Programm bewegt die Achsen. Bewege, kalibriere und verbinde sie dort.",
   "core.error.polar-controller-failed": "Das andere Programm konnte die Achsen nicht bewegen: {detail}",

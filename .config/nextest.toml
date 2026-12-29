@@ -1,0 +1,13 @@
+# cargo-nextest runs the tests of all programs at the same time, `cargo test` one program after
+# the other. `cargo test` still works and needs none of this.
+
+[profile.default]
+fail-fast = false
+slow-timeout = { period = "120s" }
+status-level = "fail"
+final-status-level = "slow"
+
+# Measurements need the processor for themselves.
+[[profile.default.overrides]]
+filter = 'binary(livestack_perf)'
+threads-required = "num-test-threads"

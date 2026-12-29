@@ -3,6 +3,7 @@
 
 error-mount-busy = The mount is busy: { $job } is running.
 error-mount-polar-alignment-active = Polar alignment is driving the mount. Stop it before you move the mount by hand.
+error-mount-tracking-refused = The mount cannot track where it points now. It reports: { $detail }. Unfold it or point it above the horizon, then try again.
 error-mount-parked = The mount is parked. Unpark it first.
 error-polar-adjuster-external = The other program moves the axes. Move, calibrate and connect them there.
 error-polar-controller-failed = The other program could not move the axes: { $detail }

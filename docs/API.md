@@ -269,7 +269,7 @@ Reason ids (arguments in braces):
 
 | Area | Ids |
 |---|---|
-| Mount | `slew-below-horizon` {altitudeDeg, horizonDeg}, `mount-busy` {job}, `mount-polar-alignment-active`, `mount-parked`, `mount-stop-guiding-first`, `mount-jog-rate-invalid`, `mount-tracking-offset-range` {max}, `mount-tracking-offset-unsupported`, `mount-tilt-equatorial`, `mount-tilt-range` {min}, `mount-tilt-unknown`, `mount-tilt-horizon`, `mount-tilt-too-few` {solved}, `mount-tilt-too-close`, `mount-tilt-no-fit`, `mount-tilt-no-position` |
+| Mount | `slew-below-horizon` {altitudeDeg, horizonDeg}, `mount-busy` {job}, `mount-polar-alignment-active`, `mount-parked`, `mount-stop-guiding-first`, `mount-jog-rate-invalid`, `mount-tracking-offset-range` {max}, `mount-tracking-offset-unsupported`, `mount-tracking-refused` {detail}, `mount-tilt-equatorial`, `mount-tilt-range` {min}, `mount-tilt-unknown`, `mount-tilt-horizon`, `mount-tilt-too-few` {solved}, `mount-tilt-too-close`, `mount-tilt-no-fit`, `mount-tilt-no-position` |
 | Connect / generic | `device-not-connected`, `no-device-connected` {device}, `no-device-selected`, `device-already-open` {device, slot}, `device-setup-needs-disconnect`, `operation-cancelled`, `resource-busy` {resource, job}, `daemon-shutting-down`, `device-driver-stopped` |
 | Vendor libraries | `vendor-library-crashed` {library}, `vendor-library-hung` {library}, `vendor-library-paused` {library, seconds}, `vendor-library-not-started` {library} |
 | Camera / capture | `camera-disconnected`, `camera-not-exposing`, `camera-usb-claimed`, `camera-mode-not-manual`, `camera-needs-bulb`, `camera-raw-decoder-missing`, `camera-raw-format-unavailable`, `camera-shutter-stuck`, `capture-filter-wheel-missing` |

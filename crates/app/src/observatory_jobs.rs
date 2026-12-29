@@ -376,9 +376,7 @@ impl CoreHandle {
         }
         let root = self.0.paths.data.join("platesolve");
         let (temporary, path) = tokio::task::spawn_blocking(move || {
-            let temporary = tempfile::Builder::new()
-                .prefix("ferrosky-input-")
-                .tempdir_in(std::path::absolute(root)?)?;
+            let temporary = input_folder(&std::path::absolute(root)?)?;
             let path = temporary.path().join("image.fits");
             write_fits(&path, &frame, &metadata, &FitsWriteOptions::default())?;
             Ok::<_, std::io::Error>((temporary, path))
@@ -851,12 +849,28 @@ pub(super) fn solution_value(solution: &Solution, image_id: Option<Uuid>) -> Job
     to_value(&plate_result(solution, image_id))
 }
 
+/// A folder for one picture that is solved. A solver that was installed while the daemon runs is the
+/// first to need the folder around it.
+fn input_folder(root: &std::path::Path) -> std::io::Result<tempfile::TempDir> {
+    std::fs::create_dir_all(root)?;
+    tempfile::Builder::new()
+        .prefix("ferrosky-input-")
+        .tempdir_in(root)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ferrosky_imageio::CardValue;
 
     /// The errors a real alt-azimuth mount on an uneven tripod left after each correction.
+    #[test]
+    fn the_first_picture_to_solve_creates_the_folder_of_the_solvers() {
+        let data = tempfile::tempdir().unwrap();
+        let folder = input_folder(&data.path().join("platesolve")).unwrap();
+        assert!(folder.path().is_dir());
+    }
+
     #[test]
     fn centering_goes_on_while_the_target_comes_closer() {
         let errors = [11396.1, 1942.0, 346.4, 113.3, 52.2];
