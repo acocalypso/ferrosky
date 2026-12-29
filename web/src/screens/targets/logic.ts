@@ -104,7 +104,8 @@ export function horizonAt(points: readonly HorizonPoint[], azimuthDeg: number): 
   const next = sorted.findIndex((p) => p.az > az);
   const before = next > 0 ? (sorted[next - 1] ?? last) : last;
   const after = next >= 0 ? (sorted[next] ?? first) : first;
-  const span = wrap(after.az - before.az);
+  // Past the last point or before the first one the line runs through north.
+  const span = after.az - before.az + (next > 0 ? 0 : 360);
   return span === 0 ? before.alt : before.alt + (wrap(az - before.az) / span) * (after.alt - before.alt);
 }
 

@@ -96,6 +96,19 @@ describe("sky position", () => {
     expect(horizonAt([], 5)).toBe(0);
   });
 
+  it("reads a horizon that closes the circle at 360 and is not in order", () => {
+    const points = [
+      { azimuthDeg: 270, altitudeDeg: 33 },
+      { azimuthDeg: 269, altitudeDeg: 27 },
+      { azimuthDeg: 360, altitudeDeg: 13 },
+      { azimuthDeg: 0, altitudeDeg: 10 },
+    ];
+    expect(horizonAt(points, 269.5)).toBeCloseTo(30);
+    expect(horizonAt(points, 315)).toBeCloseTo(23);
+    expect(horizonAt(points, 0)).toBeCloseTo(10);
+    expect(horizonAt([{ azimuthDeg: 0, altitudeDeg: 10 }, { azimuthDeg: 360, altitudeDeg: 20 }], 180)).toBeCloseTo(15);
+  });
+
   it("measures separations", () => {
     expect(separationDeg({ raDeg: 359, decDeg: 0 }, { raDeg: 1, decDeg: 0 })).toBeCloseTo(2);
   });

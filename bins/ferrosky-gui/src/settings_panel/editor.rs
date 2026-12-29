@@ -953,16 +953,18 @@ fn parse_number(text: &str, language: Language) -> Result<f64, String> {
         .ok_or_else(|| language.t("settings-enter-finite-number").to_owned())
 }
 
-/// One point per line: azimuth and altitude.
+/// One point per line: azimuth and altitude. `#` starts a comment, as in horizon files.
 fn horizon(text: &str, language: Language) -> Result<Value, String> {
     let mut points = Vec::new();
     for (index, line) in text.lines().enumerate() {
-        if line.trim().is_empty() {
+        if line.trim().is_empty() || line.trim().starts_with('#') {
             continue;
         }
         let mut numbers = line.split_whitespace().map(|n| parse_number(n, language));
         match (numbers.next(), numbers.next(), numbers.next()) {
-            (Some(Ok(azimuth)), Some(Ok(altitude)), None) => {
+            (Some(Ok(azimuth)), Some(Ok(altitude)), None)
+                if (0.0..=360.0).contains(&azimuth) && (-90.0..=90.0).contains(&altitude) =>
+            {
                 points.push(json!({"azimuthDeg": azimuth, "altitudeDeg": altitude}));
             }
             _ => return Err(tr!(language, "profile-horizon-line", line = index + 1)),
@@ -1313,6 +1315,10 @@ mod tests {
         assert_eq!(value[1], json!({"azimuthDeg": 90.0, "altitudeDeg": 25.5}));
         assert_eq!(lines.text(&value, german), "0 10\n90 25,5");
         assert!(lines.value("0 10 20", german).is_err());
+        let closed = lines.value("# my garden\n0 13\n360 13", german).unwrap();
+        assert_eq!(closed[1]["azimuthDeg"], json!(360.0));
+        let error = lines.value("0 13\n361 13", german).unwrap_err();
+        assert!(error.contains("Zeile 2"), "{error}");
     }
 
     #[test]

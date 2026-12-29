@@ -6,13 +6,13 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::validate::{Violation, check_range, push};
+use crate::validate::{Violation, check_range};
 
 /// A point of the local horizon profile.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct HorizonPoint {
-    /// Azimuth in degrees, [0, 360).
+    /// Azimuth in degrees, 0 to 360. Horizon files often close the circle with a point at 360.
     pub azimuth_deg: f64,
     /// Horizon altitude in degrees.
     pub altitude_deg: f64,
@@ -77,14 +77,29 @@ impl SiteSettings {
         check_range(out, p, "elevationM", self.elevation_m, -500.0, 10_000.0);
         for (i, h) in self.horizon.iter().enumerate() {
             let hp = format!("{p}/horizon/{i}");
-            if !(h.azimuth_deg.is_finite() && (0.0..360.0).contains(&h.azimuth_deg)) {
-                push(
-                    out,
-                    &format!("{hp}/azimuthDeg"),
-                    "must be in [0, 360)".into(),
-                );
-            }
+            check_range(out, &hp, "azimuthDeg", h.azimuth_deg, 0.0, 360.0);
             check_range(out, &hp, "altitudeDeg", h.altitude_deg, -90.0, 90.0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_horizon_may_close_the_circle_at_360() {
+        let with = |azimuth_deg| SiteSettings {
+            horizon: vec![HorizonPoint {
+                azimuth_deg,
+                altitude_deg: 13.0,
+            }],
+            ..SiteSettings::default()
+        };
+        assert_eq!(with(0.0).violations(), []);
+        assert_eq!(with(360.0).violations(), []);
+        for wrong in [-0.1, 360.1, f64::NAN] {
+            assert_eq!(with(wrong).violations().len(), 1, "{wrong}");
         }
     }
 }

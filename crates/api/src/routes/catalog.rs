@@ -448,7 +448,7 @@ pub(super) fn site_model(settings: &SiteSettings) -> Site {
 
 fn sorted_horizon(settings: &SiteSettings) -> Vec<HorizonPoint> {
     let mut horizon = settings.horizon.clone();
-    horizon.sort_unstable_by(|a, b| a.azimuth_deg.total_cmp(&b.azimuth_deg));
+    horizon.sort_by(|a, b| a.azimuth_deg.total_cmp(&b.azimuth_deg));
     horizon
 }
 

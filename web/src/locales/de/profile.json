@@ -246,7 +246,7 @@
   "profile.guiding-source-peer": "Guiding einer anderen Ferrosky-Instanz",
   "profile.guiding-source-phd2": "PHD2",
   "profile.guiding-source-simulator": "Simulator",
-  "profile.horizon-line": "Zeile {line} braucht zwei Zahlen: Azimut und Höhe.",
+  "profile.horizon-line": "Zeile {line} braucht zwei Zahlen: Azimut (0 bis 360) und Höhe (-90 bis 90).",
   "profile.hubs": "Zusammengefasste Geräte",
   "profile.hubs-help": "Mehrere Sicherheitsmonitore, Schalter oder Wetterstationen als ein Gerät",
   "profile.imaging-directory": "Zielordner",

@@ -56,6 +56,9 @@ describe("settings sheets", () => {
       { azimuthDeg: 90, altitudeDeg: 25.5 },
     ]);
     expect(parseHorizon("0 10\n5")).toBe(2);
+    expect(parseHorizon("# my garden\n0 13\n360 13")).toHaveLength(2);
+    expect(parseHorizon("0 13\n361 13")).toBe(2);
+    expect(parseHorizon("0 13\n90 x")).toBe(2);
     expect(exampleName("{date12}/{type}/{target}_{exposureS}s_{frame:04}", "/x/dark", "xisf")).toBe(
       "2026-12-22/DARK/M31_180.00s_0042.xisf",
     );

@@ -10,6 +10,14 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.50] - 2026-12-29
+
+### Fixed
+
+- A horizon with a point at azimuth 360 can be saved. Horizon files often close the circle with it. A line that cannot be used is named with
+  its number and the allowed range, and lines starting with `#` are comments.
+- The atlas draws a horizon correctly whose points are not in the order of the azimuth.
+
 ## [0.2.49] - 2026-12-29
 
 ### Added
@@ -742,8 +750,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.49...HEAD
-[0.2.49]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.49
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.50...HEAD
+[0.2.50]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.50
 [0.2.48]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.48
 [0.2.46]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.46
 [0.2.45]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.45

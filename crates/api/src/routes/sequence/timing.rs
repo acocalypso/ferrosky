@@ -447,7 +447,7 @@ impl TargetGate {
             }
             Self::Horizon(offset, comparison) => {
                 let mut horizon = settings.horizon.clone();
-                horizon.sort_unstable_by(|a, b| a.azimuth_deg.total_cmp(&b.azimuth_deg));
+                horizon.sort_by(|a, b| a.azimuth_deg.total_cmp(&b.azimuth_deg));
                 comparison.passes(
                     current.alt.deg(),
                     catalog::horizon_degrees(current.az, &horizon) + offset,

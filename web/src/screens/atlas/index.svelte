@@ -218,7 +218,9 @@
   });
   $effect(() => {
     const points = settings.landscape === "plain" ? [] : site.horizon;
-    sky?.viewer.setHorizon(points.map((p) => ({ azimuthDeg: p.azimuthDeg ?? 0, altitudeDeg: p.altitudeDeg ?? 0 })));
+    // The viewer expects the points by azimuth; a profile may hold them in any order.
+    const sorted = points.map((p) => ({ azimuthDeg: p.azimuthDeg ?? 0, altitudeDeg: p.altitudeDeg ?? 0 })).sort((a, b) => a.azimuthDeg - b.azimuthDeg);
+    sky?.viewer.setHorizon(sorted);
   });
 
   let choice = $state(surveyChoice.read());

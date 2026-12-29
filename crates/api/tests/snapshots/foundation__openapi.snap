@@ -12612,7 +12612,7 @@ expression: doc
           },
           "azimuthDeg": {
             "default": 0.0,
-            "description": "Azimuth in degrees, [0, 360).",
+            "description": "Azimuth in degrees, 0 to 360. Horizon files often close the circle with a point at 360.",
             "format": "double",
             "type": "number"
           }

@@ -12107,7 +12107,7 @@ export interface components {
             altitudeDeg?: number;
             /**
              * Format: double
-             * @description Azimuth in degrees, [0, 360).
+             * @description Azimuth in degrees, 0 to 360. Horizon files often close the circle with a point at 360.
              * @default 0
              */
             azimuthDeg?: number;

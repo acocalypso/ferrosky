@@ -93,6 +93,31 @@ fn orientation_and_rear_clipping() {
 }
 
 #[test]
+fn horizon_points_may_come_in_any_order_and_close_the_circle() {
+    let site = Site {
+        latitude: Angle::from_deg(48.),
+        longitude: Angle::from_deg(10.),
+        elevation_m: 320.,
+    };
+    let points = [(270., 33.), (269., 27.), (360., 13.), (0., 10.)];
+    let horizon = landscape::Horizon::new(
+        &site,
+        Timestamp::from_millisecond(1_770_000_000_000).unwrap(),
+        points
+            .map(|(azimuth_deg, altitude_deg)| landscape::HorizonPoint {
+                azimuth_deg,
+                altitude_deg,
+            })
+            .to_vec(),
+    )
+    .unwrap();
+    for (azimuth, altitude) in [(269.5, 30.), (315., 23.), (0., 10.), (360., 10.)] {
+        let found = horizon.altitude(azimuth);
+        assert!((found - altitude).abs() < 1e-9, "{azimuth}: {found}");
+    }
+}
+
+#[test]
 fn horizon_clips_constellations_across_azimuth_zero() {
     let site = Site {
         latitude: Angle::from_deg(48.),

@@ -144,15 +144,16 @@ export interface HorizonPoint {
   altitudeDeg: number;
 }
 
-/** One point per line: azimuth and altitude. A number is the line that is wrong. */
+/** One point per line: azimuth and altitude, `#` starts a comment. A number is the line that is wrong. */
 export function parseHorizon(text: string): HorizonPoint[] | number {
   const points: HorizonPoint[] = [];
   for (const [index, line] of text.split("\n").entries()) {
-    if (!line.trim()) continue;
+    if (!line.trim() || line.trim().startsWith("#")) continue;
     const numbers = line.trim().split(/\s+/).map((n) => Number(n.replace(",", ".")));
     const [azimuthDeg, altitudeDeg] = numbers;
-    if (numbers.length !== 2 || !numbers.every(Number.isFinite)) return index + 1;
-    points.push({ azimuthDeg: azimuthDeg as number, altitudeDeg: altitudeDeg as number });
+    if (numbers.length !== 2 || azimuthDeg === undefined || altitudeDeg === undefined) return index + 1;
+    if (!(azimuthDeg >= 0 && azimuthDeg <= 360 && altitudeDeg >= -90 && altitudeDeg <= 90)) return index + 1;
+    points.push({ azimuthDeg, altitudeDeg });
   }
   return points;
 }

@@ -22,9 +22,10 @@ pub struct Horizon {
 }
 
 impl Horizon {
-    /// Create a horizon from the active observing site.
+    /// Create a horizon from the active observing site. The points may come in any order.
     #[must_use]
-    pub fn new(site: &Site, at: Timestamp, profile: Vec<HorizonPoint>) -> Option<Self> {
+    pub fn new(site: &Site, at: Timestamp, mut profile: Vec<HorizonPoint>) -> Option<Self> {
+        profile.sort_by(|a, b| a.azimuth_deg.total_cmp(&b.azimuth_deg));
         Some(Self {
             rotation: equator_j2000_to_horizon(at, site)?,
             profile,

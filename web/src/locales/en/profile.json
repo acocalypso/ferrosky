@@ -246,7 +246,7 @@
   "profile.guiding-source-peer": "Guiding of another Ferrosky instance",
   "profile.guiding-source-phd2": "PHD2",
   "profile.guiding-source-simulator": "Simulator",
-  "profile.horizon-line": "Line {line} needs two numbers: azimuth and altitude.",
+  "profile.horizon-line": "Line {line} needs two numbers: azimuth (0 to 360) and altitude (-90 to 90).",
   "profile.hubs": "Combined devices",
   "profile.hubs-help": "Several safety monitors, switches or weather stations as one device",
   "profile.imaging-directory": "Folder",
