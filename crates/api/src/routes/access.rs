@@ -160,11 +160,13 @@ async fn setup(
     if !local_name(&uri, &headers) {
         return Err(problem(&AccessError::SetupClosed));
     }
-    core.tokens()
+    let client = core
+        .tokens()
         .setup_password(&request, address(peer), device_token_expiry(&core))
         .await
-        .map(private_json)
-        .map_err(|error| problem(&error))
+        .map_err(|error| problem(&error))?;
+    core.instances().share_password(&core).await;
+    Ok(private_json(client))
 }
 
 /// Exchange the access password for an access token of this device.
@@ -221,6 +223,7 @@ async fn set_password(
         .flatten()
         .map_err(|error| problem(&error))?;
     tracing::info!(by = %principal.name, "access password changed");
+    core.instances().share_password(&core).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

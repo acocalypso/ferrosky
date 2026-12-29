@@ -454,5 +454,21 @@
   "core.import.device-safetyMonitor": "safety monitor",
   "core.import.device-switch": "switch",
   "core.import.device-weather": "weather",
-  "core.import.device-guider": "guider"
+  "core.import.device-guider": "guider",
+  "core.error.client-name-invalid": "The name of this device may have at most 25 characters.",
+  "core.error.group-code-invalid": "The code is incomplete or damaged. Copy it again in full.",
+  "core.error.group-exists": "This instance already belongs to a group. Dissolve that one first.",
+  "core.error.group-invalid": "This group is not possible: {message}",
+  "core.error.group-leader-unreachable": "The leader does not answer at {addresses}. Are both computers in the same network?",
+  "core.error.group-not-in-network": "This Ferrosky does not accept connections from the network. Allow that first in the settings of the web interface.",
+  "core.error.instance-busy": "{instance} is working.",
+  "core.error.instance-exists": "There is already an instance {instance}.",
+  "core.error.instance-in-group": "{instance} belongs to a group. Take it out first.",
+  "core.error.instance-main": "The main instance starts the others and cannot be ended here.",
+  "core.error.instance-name-invalid": "Use 1 to 32 lower-case letters, digits and hyphens.",
+  "core.error.instance-not-running": "{instance} is not running.",
+  "core.error.instance-unknown": "There is no instance {instance}.",
+  "core.error.instance-unreachable": "The instance does not answer. Try again in a moment.",
+  "core.error.internal": "That did not work. The log tells why.",
+  "core.error.instances-unsupported": "This Ferrosky cannot manage further instances."
 }

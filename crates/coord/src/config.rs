@@ -59,6 +59,16 @@ pub enum OnLeaderLost {
     Abort,
 }
 
+impl From<OnLeaderLostDto> for OnLeaderLost {
+    fn from(value: OnLeaderLostDto) -> Self {
+        match value {
+            OnLeaderLostDto::Continue => Self::Continue,
+            OnLeaderLostDto::Pause => Self::Pause,
+            OnLeaderLostDto::Abort => Self::Abort,
+        }
+    }
+}
+
 impl From<OnLeaderLost> for OnLeaderLostDto {
     fn from(value: OnLeaderLost) -> Self {
         match value {
@@ -79,6 +89,10 @@ impl From<OnLeaderLost> for OnLeaderLostDto {
 pub struct PeersConfig {
     /// Group name, `[a-z0-9-]{1,32}`.
     pub group: String,
+    /// Name of this instance in the group; the instance name when absent. Two computers may both
+    /// have an instance `default`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Role of this instance (defaults to `leader`; the group name has no default).
     pub role: PeerRole,
     /// Follower only: base URL (`http://` or `https://`) of the leader.
@@ -89,6 +103,9 @@ pub struct PeersConfig {
     pub expected: Vec<String>,
     /// Follower only: how the leader's mount appears locally.
     pub mount: FollowerMount,
+    /// Follower only: the wait, the reaction to a lost leader and what to follow are those of the
+    /// leader once it has answered.
+    pub leader_rules: bool,
     /// Longest wait for a peer in seconds (0..=3600).
     pub max_wait_s: u32,
     /// Time peers get to prepare; defaults to `max_wait_s + 30`.
@@ -117,11 +134,13 @@ impl Default for PeersConfig {
     fn default() -> Self {
         Self {
             group: String::new(),
+            name: None,
             role: PeerRole::default(),
             leader: None,
             token: None,
             expected: Vec::new(),
             mount: FollowerMount::default(),
+            leader_rules: false,
             max_wait_s: 60,
             prepare_timeout_s: None,
             settle_timeout_s: 60,
@@ -153,6 +172,8 @@ pub struct Policies {
     pub expected: Vec<String>,
     /// Follower mount mode.
     pub mount: FollowerMount,
+    /// The rules of the leader apply (follower only).
+    pub leader_rules: bool,
     /// Longest wait for a peer.
     pub max_wait: Duration,
     /// Time peers get to prepare.
@@ -226,6 +247,12 @@ fn url_ok(url: &str) -> bool {
 }
 
 impl PeersConfig {
+    /// The name of `instance` in the group.
+    #[must_use]
+    pub fn member_name<'a>(&'a self, instance: &'a str) -> &'a str {
+        self.name.as_deref().unwrap_or(instance)
+    }
+
     /// Check ranges and role-specific keys against this instance's name.
     ///
     /// # Errors
@@ -236,6 +263,12 @@ impl PeersConfig {
             return Err(format!(
                 "[peers] group '{}' must match [a-z0-9-]{{1,32}}",
                 self.group
+            ));
+        }
+        let instance = self.member_name(instance);
+        if self.name.is_some() && !name_ok(instance) {
+            return Err(format!(
+                "[peers] name '{instance}' must match [a-z0-9-]{{1,32}}"
             ));
         }
         range("max_wait_s", self.max_wait_s, 0, 3600)?;
@@ -301,6 +334,7 @@ impl PeersConfig {
             token: self.token.clone(),
             expected: self.expected.clone(),
             mount: self.mount,
+            leader_rules: self.leader_rules && self.role == PeerRole::Follower,
             max_wait: Duration::from_secs(self.max_wait_s.into()),
             prepare_timeout: Duration::from_secs(prepare.into()),
             settle_timeout: Duration::from_secs(self.settle_timeout_s.into()),
@@ -317,9 +351,10 @@ impl PeersConfig {
 }
 
 /// True when `leader` (a follower's leader URL) points at one of this daemon's own listeners,
-/// which would make the follower talk to itself.
+/// which would make the follower talk to itself. `own` are the network addresses of this computer,
+/// at which a listener on all interfaces answers.
 #[must_use]
-pub fn leader_is_self(leader: &str, listeners: &[SocketAddr]) -> bool {
+pub fn leader_is_self(leader: &str, listeners: &[SocketAddr], own: &[IpAddr]) -> bool {
     let (default_port, rest) = if let Some(rest) = leader.strip_prefix("https://") {
         (443, rest)
     } else if let Some(rest) = leader.strip_prefix("http://") {
@@ -347,7 +382,7 @@ pub fn leader_is_self(leader: &str, listeners: &[SocketAddr]) -> bool {
     listeners.iter().any(|addr| {
         addr.port() == port
             && (addr.ip() == ip
-                || addr.ip().is_unspecified()
+                || (addr.ip().is_unspecified() && (ip.is_loopback() || own.contains(&ip)))
                 || (addr.ip().is_loopback() && ip.is_loopback())
                 || ip.is_unspecified())
     })
@@ -474,13 +509,19 @@ mod tests {
     #[test]
     fn leader_url_equal_to_own_listener_is_detected() {
         let own: Vec<SocketAddr> = vec!["0.0.0.0:7421".parse().expect("addr")];
-        assert!(leader_is_self("http://127.0.0.1:7421", &own));
-        assert!(leader_is_self("http://localhost:7421/", &own));
-        assert!(!leader_is_self("http://127.0.0.1:7422", &own));
-        assert!(!leader_is_self("http://rig-a.local:7421", &own));
+        assert!(leader_is_self("http://127.0.0.1:7421", &own, &[]));
+        assert!(leader_is_self("http://localhost:7421/", &own, &[]));
+        assert!(!leader_is_self("http://127.0.0.1:7422", &own, &[]));
+        assert!(!leader_is_self("http://rig-a.local:7421", &own, &[]));
         let local: Vec<SocketAddr> = vec!["127.0.0.1:9000".parse().expect("addr")];
-        assert!(leader_is_self("http://[::1]:9000", &local));
-        assert!(!leader_is_self("http://192.168.1.5:9000", &local));
+        assert!(leader_is_self("http://[::1]:9000", &local, &[]));
+        assert!(!leader_is_self("http://192.168.1.5:9000", &local, &[]));
+        // Two computers use the same port; only the own address is this daemon.
+        let all = ["0.0.0.0:7420".parse().unwrap()];
+        let here = ["192.168.1.6".parse().unwrap()];
+        assert!(leader_is_self("http://127.0.0.1:7420", &all, &here));
+        assert!(leader_is_self("http://192.168.1.6:7420", &all, &here));
+        assert!(!leader_is_self("http://192.168.1.5:7420", &all, &here));
     }
 
     #[test]

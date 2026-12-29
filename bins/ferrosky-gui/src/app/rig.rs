@@ -462,8 +462,13 @@ impl App {
             self.own_instance.as_deref(),
             self.daemon_ready(),
         );
-        if let Some(request) = self.rig_state.group.show(ui, &view, language) {
-            self.run_group(ctx, request);
+        match self.rig_state.group.show(ui, &view, language) {
+            Some(group::Request::Setup) => {
+                self.settings_tab = super::SettingsTab::Instances;
+                self.shell.nav.area = Area::Settings;
+            }
+            Some(request) => self.run_group(ctx, request),
+            None => {}
         }
     }
 

@@ -9,6 +9,7 @@
   import Diagnostics from "./Diagnostics.svelte";
   import Events from "./Events.svelte";
   import Files from "./Files.svelte";
+  import Instances from "./Instances.svelte";
   import Jobs from "./Jobs.svelte";
   import Notify from "./Notify.svelte";
   import Overview from "./Overview.svelte";
@@ -27,6 +28,7 @@
     files: Files,
     notifications: Notify,
     access: Access,
+    instances: Instances,
     plugins: Plugins,
     update: Update,
     diagnostics: Diagnostics,

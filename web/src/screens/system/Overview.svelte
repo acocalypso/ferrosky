@@ -21,6 +21,7 @@
     files: "image",
     notifications: "info",
     access: "connect",
+    instances: "switch",
     plugins: "plugin",
     update: "download",
     diagnostics: "info",

@@ -285,7 +285,10 @@ impl CoordService {
             config.role.instance_role()
         });
         let me = PeerRef {
-            instance: instance.name.clone(),
+            instance: peers.as_ref().map_or_else(
+                || instance.name.clone(),
+                |peers| peers.member_name(&instance.name).to_owned(),
+            ),
             id: instance.id,
             role,
         };

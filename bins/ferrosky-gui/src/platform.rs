@@ -7,6 +7,7 @@
 //! Every panel keeps its state as plain data, answers `show` with the requests to run and takes
 //! the results back in `apply`, so each state can be drawn and tested without a daemon.
 
+pub(crate) mod instances;
 pub(crate) mod livestack;
 pub(crate) mod mcp;
 pub(crate) mod notifications;

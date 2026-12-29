@@ -33,6 +33,29 @@ fn internal(error: impl std::fmt::Display) -> ApiProblem {
     ApiProblem::new(ProblemCode::Internal, "internal error")
 }
 
+/// The addresses at which other devices reach this daemon, the most likely one first. Looks at the
+/// network interfaces of the computer.
+pub(super) fn network_addresses(core: &CoreHandle) -> Vec<SocketAddr> {
+    let bind = &core.config().security.bind;
+    let port = core.instance().port;
+    if bind.iter().all(IpAddr::is_loopback) {
+        return core.web().last_report().addresses;
+    }
+    let mut addresses = Vec::new();
+    if bind.iter().any(IpAddr::is_unspecified) {
+        addresses.extend(
+            lan_addresses()
+                .into_iter()
+                .map(|ip| SocketAddr::new(ip, port)),
+        );
+    }
+    let fixed = bind
+        .iter()
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified());
+    addresses.extend(fixed.map(|ip| SocketAddr::new(*ip, port)));
+    addresses
+}
+
 /// Looks at the files and the network interfaces of the computer.
 fn describe(core: &CoreHandle) -> WebInterfaceDto {
     let config = core.config();
@@ -49,22 +72,11 @@ fn describe(core: &CoreHandle) -> WebInterfaceDto {
     };
     let url = |address: SocketAddr| format!("{scheme}://{address}/");
     let open = settings.enabled && web.served().is_some();
-    let mut addresses = Vec::new();
-    if open && network_always {
-        if bind.iter().any(IpAddr::is_unspecified) {
-            addresses.extend(
-                lan_addresses()
-                    .into_iter()
-                    .map(|ip| SocketAddr::new(ip, port)),
-            );
-        }
-        let fixed = bind
-            .iter()
-            .filter(|ip| !ip.is_loopback() && !ip.is_unspecified());
-        addresses.extend(fixed.map(|ip| SocketAddr::new(*ip, port)));
-    } else if open {
-        addresses.extend(&report.addresses);
-    }
+    let addresses = if open {
+        network_addresses(core)
+    } else {
+        Vec::new()
+    };
     let local = bind
         .iter()
         .find(|ip| ip.is_loopback())
@@ -141,6 +153,7 @@ async fn set_web_interface(
         .with_reason("web-network-unavailable", &[]));
     }
     core.web().set(settings).await.map_err(internal)?;
+    core.instances().share_web();
     tracing::info!(
         enabled = settings.enabled,
         network = settings.network,

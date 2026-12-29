@@ -300,6 +300,21 @@ fn daemon_reason_ids() -> BTreeSet<String> {
                         ids.insert(rest[..end].to_owned());
                     }
                 }
+                // Refusals of the instances: the problem code, then the id.
+                for (at, code_name) in code.match_indices("ProblemCode::") {
+                    let rest = &code[at + code_name.len()..];
+                    let Some((_, rest)) = rest.split_once(',') else {
+                        continue;
+                    };
+                    if path.components().any(|part| {
+                        part.as_os_str() == "instances" || part.as_os_str() == "instances.rs"
+                    }) && let Some(rest) = rest.trim_start().strip_prefix('"')
+                        && let Some(end) = rest.find('"')
+                        && !rest[..end].contains(' ')
+                    {
+                        ids.insert(rest[..end].to_owned());
+                    }
+                }
                 // Problem bodies built by hand (the MCP session limit).
                 for (at, _) in code.match_indices("\"reason\": ") {
                     let rest = &code[at + "\"reason\": ".len()..];

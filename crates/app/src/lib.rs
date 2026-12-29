@@ -21,6 +21,7 @@ pub mod gnss;
 pub mod guider;
 mod indi;
 pub mod instance;
+pub mod instances;
 pub mod jobs;
 pub mod journal;
 pub mod livestack;

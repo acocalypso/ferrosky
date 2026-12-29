@@ -7,8 +7,7 @@ use std::net::{IpAddr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use argon2::Argon2;
-use argon2::password_hash::{PasswordVerifier as _, phc::PasswordHash};
+use argon2::password_hash::phc::PasswordHash;
 use ferrosky_proto::access::{CLIENT_NAME_MAX_BYTES, valid_password};
 use ferrosky_proto::{AccessLoginRequest, AccessStatusDto, PairedClientDto, Scope, Timestamp};
 use uuid::Uuid;
@@ -98,6 +97,46 @@ impl TokenStore {
         self.store_password(password, false)
     }
 
+    /// The hash of the password, for the other instances of this computer.
+    pub(crate) fn password_hash(&self) -> Option<String> {
+        self.inner.lock().password.clone()
+    }
+
+    /// Take over the password of the main instance. Its owner is known, so nobody else may do
+    /// the first-time setup here.
+    pub(crate) fn adopt_password(&self, hash: Option<String>) -> anyhow::Result<()> {
+        let mut inner = self.inner.lock();
+        let hash = hash.or_else(|| inner.password.clone());
+        if inner.password == hash && !inner.setup_open {
+            return Ok(());
+        }
+        self.persist(&inner.records, hash.as_deref(), false)?;
+        inner.password = hash;
+        inner.setup_open = false;
+        Ok(())
+    }
+
+    /// Bring the token file of an instance that does not run up to date. A new file gets no
+    /// `admin` token: nobody would see it.
+    pub(crate) fn prepare(path: &std::path::Path, hash: Option<String>) -> anyhow::Result<()> {
+        let (store, admin) = Self::open(path)?;
+        if admin.is_some() {
+            store.revoke("admin")?;
+        }
+        store.adopt_password(hash)
+    }
+
+    /// A token for a device that is signed in to another instance of this computer.
+    pub(crate) async fn admit(
+        self: &Arc<Self>,
+        name: &str,
+        expires: Option<Duration>,
+    ) -> Result<PairedClientDto, AccessError> {
+        let name = client_name(name)?.to_owned();
+        let tokens = Arc::clone(self);
+        blocking(move || tokens.sign_in(&name, expires)).await
+    }
+
     fn store_password(&self, password: &str, first: bool) -> Result<(), AccessError> {
         if !valid_password(password) {
             return Err(AccessError::InvalidPassword);
@@ -164,9 +203,7 @@ impl TokenStore {
         let right = blocking(move || {
             let parsed = PasswordHash::new(&hash)
                 .map_err(|error| anyhow::anyhow!("stored password: {error}"))?;
-            Ok(Argon2::default()
-                .verify_password(password.as_bytes(), &parsed)
-                .is_ok())
+            Ok(super::matches(&password, &parsed))
         })
         .await?;
         if !right {

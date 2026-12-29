@@ -5539,6 +5539,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The group this instance is set up for. `GET /coordination` tells how the group is doing. */
+        get: operations["getGroupSetup"];
+        /**
+         * Form a group of instances on this computer, or change it. The keys are exchanged and the
+         *     instances restart after this answer. Members on other computers join with an invitation.
+         */
+        put: operations["formGroup"];
+        post?: never;
+        /** Dissolve the group of this instance. Its members on this computer restart after this answer. */
+        delete: operations["dissolveGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/group/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let an instance on another computer join the group this instance leads. The code contains a
+         *     key and stays valid until the member is taken out of the group or invited again.
+         */
+        post: operations["inviteGroupMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/group/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the group of another computer with the code of its leader. This instance restarts after
+         *     this answer.
+         */
+        post: operations["joinGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/health": {
         parameters: {
             query?: never;
@@ -5601,6 +5663,95 @@ export interface paths {
         get: operations["info"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The instances on this computer, the main one first. */
+        get: operations["listInstances"];
+        put?: never;
+        /**
+         * Create an instance and start it. It takes over the settings of the main instance except the
+         *     equipment. An instance of this name that existed before keeps its own settings.
+         */
+        post: operations["createInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/instances/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop an instance and take it off the list. Its settings and images stay on the disk. */
+        delete: operations["removeInstance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/instances/{name}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Port of another instance and a credential for it, so that a client can switch to it. */
+        post: operations["accessInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/instances/{name}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an instance, now and with every start of the main instance. */
+        post: operations["startInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/instances/{name}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an instance until it is started again. */
+        post: operations["stopInstance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7943,6 +8094,11 @@ export interface components {
          * @enum {string}
          */
         CoverStateDto: "open" | "closed" | "moving" | "unknown" | "error";
+        /** @description `POST /system/instances`: create an instance and start it. */
+        CreateInstanceRequest: {
+            /** @description Name of the instance: 1 to 32 lower-case letters, digits and `-`. */
+            name: string;
+        };
         /** @description Body of `GET /guider/dark-library`. */
         DarkLibraryDto: {
             /** @description A library for the current guide camera exists. */
@@ -10140,6 +10296,83 @@ export interface components {
              */
             sigmaK?: number;
         };
+        /** @description An invitation into a group. */
+        GroupInvitationDto: {
+            /** @description The code for the other computer. It contains a key: treat it like a password. */
+            code: string;
+            /** @description Name of the instance in the group. */
+            name: string;
+        };
+        /** @description `POST /system/group/invitations`: let an instance on another computer join (leader only). */
+        GroupInviteRequest: {
+            /** @description Name the instance gets in the group. A second invitation replaces the first one. */
+            name: string;
+        };
+        /** @description `POST /system/group/join`: join the group of another computer. This instance restarts. */
+        GroupJoinRequest: {
+            /** @description The code from the leader. */
+            code: string;
+        };
+        /** @description An instance that belongs to a group. */
+        GroupMemberDto: {
+            /** @description Its name in the group. */
+            name: string;
+            /** @description It runs on another computer. */
+            remote: boolean;
+        };
+        /**
+         * @description `PUT /system/group`: form a group of instances on this computer, or change it. Instances that
+         *     belonged to it and are not named any more leave it. The instances restart.
+         */
+        GroupRequest: {
+            /** @description The other instances on this computer. */
+            followers: string[];
+            /** @description The instance on this computer that owns the mount and the guider. */
+            leader: string;
+            /** @description Name of the group: 1 to 32 lower-case letters, digits and `-`. */
+            name: string;
+            /** @description Names of the members on other computers that stay in the group. */
+            remote?: string[];
+            /** @description The rules. */
+            rules: components["schemas"]["GroupRulesDto"];
+        };
+        /** @description The rules of a group a user chooses. */
+        GroupRulesDto: {
+            /** @description The sequences of the followers start and stop with that of the leader. */
+            followGroupSequence: boolean;
+            /** @description Followers take over the target of the leader. */
+            followTarget: boolean;
+            /**
+             * Format: int32
+             * @description Longest wait for the exposure of another instance before a dither, in seconds (0 to 3600).
+             */
+            maxWaitS: number;
+            /** @description What followers do when the leader does not answer. */
+            onLeaderLost: components["schemas"]["OnLeaderLostDto"];
+        };
+        /**
+         * @description `GET /system/group`: the group this instance is set up for. `GET /coordination` tells how the
+         *     group is doing.
+         */
+        GroupSetupDto: {
+            /** @description The followers the leader expects (leader only). */
+            followers: components["schemas"]["GroupMemberDto"][];
+            /** @description Address of the leader (followers only). */
+            leaderUrl?: string | null;
+            /** @description Name of the group. */
+            name?: string | null;
+            /** @description Role of this instance. */
+            role: components["schemas"]["InstanceRole"];
+            /** @description The rules. */
+            rules: components["schemas"]["GroupRulesDto"];
+            /** @description Where the group is configured. */
+            source: components["schemas"]["GroupSource"];
+        };
+        /**
+         * @description Where the group of an instance is configured.
+         * @enum {string}
+         */
+        GroupSource: "none" | "file" | "api";
         /** @description State of a learning guide algorithm on one axis. */
         GuideAlgorithmStateDto: {
             /**
@@ -12458,6 +12691,20 @@ export interface components {
             /** @description Package. */
             package: components["schemas"]["SolverPackageId"];
         };
+        /** @description The way into another instance on the same computer. */
+        InstanceAccessDto: {
+            client?: components["schemas"]["PairedClientDto"] | null;
+            /**
+             * Format: int32
+             * @description Port of its API. The computer is the one that answered.
+             */
+            port: number;
+        };
+        /** @description `POST /system/instances/{name}/access`: ask for the way into another instance. */
+        InstanceAccessRequest: {
+            /** @description Name of the asking device, shown in the list of signed-in devices. */
+            clientName: string;
+        };
         /** @description Identity of this daemon instance. */
         InstanceInfo: {
             /**
@@ -12480,6 +12727,13 @@ export interface components {
          * @enum {string}
          */
         InstanceRole: "standalone" | "leader" | "follower";
+        /** @description `GET /system/instances`: the instances on this computer, the main one first. */
+        InstancesDto: {
+            /** @description The instances. */
+            instances: components["schemas"]["LocalInstanceDto"][];
+            /** @description This daemon can start further instances. */
+            supported: boolean;
+        };
         /**
          * @description Slot in a sequence tree where the registry item can be used.
          * @enum {string}
@@ -13057,6 +13311,40 @@ export interface components {
             width?: number | null;
         };
         LoadRequest: components["schemas"]["SequenceDoc"] | components["schemas"]["StoredSequence"];
+        /** @description One instance on this computer. */
+        LocalInstanceDto: {
+            /** @description It exposes, guides or runs a task. */
+            busy: boolean;
+            /** @description The instance that answers this request. */
+            current: boolean;
+            /** @description Why it does not run, in the words of the program. */
+            error?: string | null;
+            /** @description Name of its group. */
+            group?: string | null;
+            /** @description The instance that starts and stops the others. It cannot be stopped or removed here. */
+            main: boolean;
+            /**
+             * @description The main instance starts and stops it. An instance started in another way, for example by
+             *     a service of its own, is only listed.
+             */
+            managed: boolean;
+            /** @description Name of the instance. */
+            name: string;
+            /**
+             * Format: int32
+             * @description Port of its API.
+             */
+            port: number;
+            /** @description Role in its group. */
+            role: components["schemas"]["InstanceRole"];
+            /** @description What it is doing. */
+            state: components["schemas"]["LocalInstanceState"];
+        };
+        /**
+         * @description What an instance of this computer is doing.
+         * @enum {string}
+         */
+        LocalInstanceState: "stopped" | "starting" | "running" | "stopping" | "failed";
         /** @description Body of `PUT /guider/lock-position`. */
         LockPositionRequest: {
             /** @description Use the position as is (`false` = snap to the nearest star, PHD2 semantics). */
@@ -40719,6 +41007,245 @@ export interface operations {
             };
         };
     };
+    getGroupSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupSetupDto"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    formGroup: {
+        parameters: {
+            query?: {
+                /** @description Also restart instances that are working */
+                force?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupRequest"];
+            };
+        };
+        responses: {
+            /** @description The instances restart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown instance (instance-unknown) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An instance is working (instance-busy) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid values (group-invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dissolveGroup: {
+        parameters: {
+            query?: {
+                /** @description Also restart instances that are working */
+                force?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instances restart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An instance is working (instance-busy) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inviteGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupInviteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupInvitationDto"];
+                };
+            };
+            /** @description Not the leader (coordination-not-leader) or closed to the network (group-not-in-network) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid name (group-invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    joinGroup: {
+        parameters: {
+            query?: {
+                /** @description Also restart instances that are working */
+                force?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description The instance restarts */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It belongs to a group (group-exists) or is working (instance-busy) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Damaged code (group-code-invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The leader does not answer (group-leader-unreachable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -40846,6 +41373,291 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemInfo"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listInstances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstancesDto"];
+                };
+            };
+            /** @description The main instance does not answer (instance-unreachable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInstanceRequest"];
+            };
+        };
+        responses: {
+            /** @description It starts */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name is taken (instance-exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid name (instance-name-invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeInstance: {
+        parameters: {
+            query?: {
+                /** @description Also stop an instance that is working */
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is taken off the list */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown instance (instance-unknown) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It is working (instance-busy), belongs to a group (instance-in-group) or is the main instance (instance-main) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    accessInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceAccessRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAccessDto"];
+                };
+            };
+            /** @description Unknown instance (instance-unknown) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It does not run (instance-not-running) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid client name (client-name-invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It starts */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown instance (instance-unknown) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stopInstance: {
+        parameters: {
+            query?: {
+                /** @description Also stop an instance that is working */
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It stops */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown instance (instance-unknown) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It is working (instance-busy) or is the main instance (instance-main) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Request failed */

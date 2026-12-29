@@ -785,6 +785,7 @@ topocentric for the active profile's site.
                           metrics (cpu, memory, disks, temperatures, throttling), capabilities, serial-ports
                           shutdown | restart (daemon, admin); host/shutdown | host/reboot (admin + explicit
                           `[security] allowHostPower = true`, via a privileged helper; off by default)
+                          instances/ {name} {name}/start|stop|access; group, group/invitations, group/join (section 12)
   openapi.json asyncapi.json docs
   ws  events
   jobs/ {id}
@@ -2078,6 +2079,27 @@ any more.
 
 ## 12. Coordination (dual rig)
 
+### 12.0 Instances and group setup
+
+All routes need `admin`; the two `GET`s need `read`. They give the same answer on every instance the main one started. Actions
+answer `202` and take effect shortly after the answer, because the instance that answers may restart. `?force=true` interrupts an
+instance that is working; without it the answer is `409` reason `instance-busy` with `reasonArgs.instance`.
+
+| Route | Meaning |
+|---|---|
+| `GET /system/instances` | `200 { supported, instances: [{ name, port, state, main, current, managed, busy, role, group?, error? }] }`. `state` is `stopped`, `starting`, `running`, `stopping` or `failed`. `managed` instances were started by the main one. |
+| `POST /system/instances` | `{ "name": "camera-2" }` creates an instance and starts it. `409 instance-exists`, `422 instance-name-invalid`. |
+| `POST /system/instances/{name}/start`, `/stop` | Start or stop it. It stays that way after a restart of the main instance. `409 instance-main`. |
+| `DELETE /system/instances/{name}` | Stop it and take it off the list. Its files stay. `409 instance-in-group`. |
+| `POST /system/instances/{name}/access` | `{ "clientName": "..." }` gives `200 { port, client? }` with a credential of that instance for this device. `client` is absent for an instance Ferrosky did not start. |
+| `GET /system/group` | `200 { source, name?, role, leaderUrl?, followers: [{ name, remote }], rules }`. `source` is `none`, `file` (`[peers]`) or `api`. |
+| `PUT /system/group` | `{ name, leader, followers, remote, rules: { maxWaitS, onLeaderLost, followTarget, followGroupSequence } }` forms or changes the group of this computer. `remote` keeps members on other computers. The instances restart. |
+| `DELETE /system/group` | Dissolve the group on this computer. A follower of another computer leaves it. |
+| `POST /system/group/invitations` | Leader only: `{ "name": "nuc" }` gives `200 { name, code }`. The code contains a token. `409 group-not-in-network` when the daemon only listens on loopback. |
+| `POST /system/group/join` | `{ "code": "fskgroup-..." }`. `422 group-code-invalid`, `409 group-exists`, `503 group-leader-unreachable`. |
+
+### 12.1 Coordination
+
 The model is in ARCHITECTURE §15.3. All coordination calls are made **on the leader**. A follower's own `coordination/requests` call is forwarded to the leader by the follower's daemon.
 
 ```json
@@ -2156,7 +2178,7 @@ Validation:
 - A follower creating a mount-moving kind without `followerMayMoveMount` gets `403 forbidden` with `code: "coordination-not-permitted"`.
 - An unknown kind gets `422`.
 
-Policies are read from `ferroskyd.toml [peers]`: `maxWaitS`, `prepareTimeoutS`, `settleTimeoutS`, `coalesceS`, `onLeaderLost`, `pauseOnGuidingLost`, `followTarget` and `followGroupSequence`. They are reported in `GET coordination`.
+A follower set up through the API (`leader_rules`) takes `maxWaitS`, `onLeaderLost`, `followTarget` and `followGroupSequence` from the leader each time the link comes up. Policies are read from `ferroskyd.toml [peers]`: `maxWaitS`, `prepareTimeoutS`, `settleTimeoutS`, `coalesceS`, `onLeaderLost`, `pauseOnGuidingLost`, `followTarget` and `followGroupSequence`. They are reported in `GET coordination`.
 
 Sequencer integration (wave 5). In a group every sequence instruction first waits at the group
 gate; while it waits, a `sequence.node` event carries `detail: "waiting for group"`. Items that

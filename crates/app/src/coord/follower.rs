@@ -377,10 +377,13 @@ impl Shared {
                     flags.lock().leader_link(at, true);
                 }
                 if let Some(participant) = &self.participant {
+                    let mut participant = participant.lock();
+                    if let Some(rules) = &snapshot.policies {
+                        participant.adopt_rules(rules);
+                    }
                     let actions: Vec<ParticipantAction> =
-                        participant
-                            .lock()
-                            .leader_link(now(), PeerLink::Up, session_changed);
+                        participant.leader_link(now(), PeerLink::Up, session_changed);
+                    drop(participant);
                     self.run_actions(actions);
                 }
                 if session_changed {

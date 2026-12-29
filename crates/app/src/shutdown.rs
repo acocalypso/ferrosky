@@ -59,6 +59,9 @@ pub async fn signal() {
     }
 }
 
+/// Time the other instances of the computer get beyond [`BUDGET`].
+const OTHERS: Duration = Duration::from_secs(3);
+
 async fn phase<F: Future>(name: &str, limit: Duration, fut: F) {
     let t = Instant::now();
     if tokio::time::timeout(limit, fut).await.is_err() {
@@ -82,6 +85,7 @@ pub async fn shutdown(core: &CoreHandle, budget: Duration) {
     let deadline = Instant::now() + budget;
     let left = || deadline.saturating_duration_since(Instant::now());
     core.shutdown_token().cancel();
+    core.instances().close();
     // Its axes stop before anything waits for a job to end.
     core.polar_adjuster().request_stop();
 
@@ -121,6 +125,8 @@ pub async fn shutdown(core: &CoreHandle, budget: Duration) {
         }
     })
     .await;
+    // The other instances have had the same time; the next start needs their ports and devices.
+    phase("instances", left() + OTHERS, core.instances().ended()).await;
 }
 /// What the launcher should do after the running daemon has shut down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

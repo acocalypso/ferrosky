@@ -129,6 +129,21 @@ fn slot_for(name: &str, roots: &Roots) -> io::Result<u16> {
     Ok(slot)
 }
 
+/// The slot of `name`; a new name gets the next free one.
+pub(crate) fn reserve(name: &str, roots: &Roots) -> io::Result<u16> {
+    slot_for(name, roots)
+}
+
+/// Every instance that ever ran below `roots`, with its standard port.
+pub(crate) fn registered(roots: &Roots) -> io::Result<Vec<(String, u16)>> {
+    let registry = read_registry(roots)?;
+    Ok(registry
+        .instances
+        .into_iter()
+        .map(|(name, slot)| (name, port_of_slot(slot)))
+        .collect())
+}
+
 fn port_of_slot(slot: u16) -> u16 {
     DEFAULT_PORT.saturating_add(slot)
 }

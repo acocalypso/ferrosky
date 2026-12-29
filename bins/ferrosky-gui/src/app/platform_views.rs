@@ -7,6 +7,13 @@ use super::{App, Area, CaptureTab, SettingsTab, Update};
 use crate::theme;
 use eframe::egui;
 
+/// The address of the instance on `port` of the same computer.
+fn sibling(address: &str, port: u16) -> Option<String> {
+    let mut url: reqwest::Url = address.parse().ok()?;
+    url.set_port(Some(port)).ok()?;
+    Some(url.to_string())
+}
+
 impl App {
     fn platform_ready(&self) -> bool {
         self.client.is_some() && self.connection_error.is_none()
@@ -73,6 +80,86 @@ impl App {
                 });
             }
         }
+    }
+
+    /// Settings > Instances and group.
+    pub(super) fn instances_settings(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        let language = self.interface.language;
+        let ready = self.platform_ready();
+        for action in self.instances.show(ui, language, ready) {
+            if let Some(client) = self.client.clone() {
+                self.dispatch(ctx, async move {
+                    let device = crate::remote::this_computer();
+                    Update::Instances(Box::new(action.execute(client, device).await))
+                });
+            }
+        }
+    }
+
+    /// Go to another instance on the computer of this one. A desktop daemon stays leased, so it
+    /// keeps running with the instances it started.
+    pub(super) fn open_instance(
+        &mut self,
+        ctx: &egui::Context,
+        door: crate::platform::instances::Door,
+    ) {
+        if door.main && self.leased() {
+            self.connect_local(ctx);
+            return;
+        }
+        let Some(address) = sibling(&self.address, door.access.port) else {
+            return;
+        };
+        let Some(client) = door.access.client else {
+            // It was not started by Ferrosky and asks for its own password.
+            self.connect_remote(ctx, &address, String::new());
+            return;
+        };
+        self.credential = Some(crate::remote::RemoteConnection {
+            address: address.clone(),
+            token: client.token,
+        });
+        self.address = address;
+        self.token.clear();
+        self.opened_at = std::time::Instant::now();
+        self.reconnect(ctx);
+    }
+
+    /// This window holds the lease of a desktop daemon.
+    fn leased(&self) -> bool {
+        self.link == super::Link::Local
+            && self
+                .local
+                .as_ref()
+                .is_some_and(|local| local.lease.is_some())
+    }
+
+    /// The window shows another instance than the desktop daemon it holds.
+    pub(super) fn at_sibling(&self) -> bool {
+        self.leased()
+            && self.credential.is_some()
+            && self
+                .local
+                .as_ref()
+                .is_some_and(|local| !super::same_address(&local.address, &self.address))
+    }
+
+    /// Return to the main instance when the one shown does not come back, for example because it
+    /// was stopped.
+    pub(super) fn leave_silent_instance(&mut self, ctx: &egui::Context) {
+        const PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
+        if !self.at_sibling() || self.connection_error.is_none() {
+            return;
+        }
+        let heard = self.snapshot_at.unwrap_or(self.opened_at);
+        if heard.max(self.opened_at).elapsed() < PATIENCE {
+            return;
+        }
+        self.connect_local(ctx);
+        let text = self.interface.language.t("instances-gone").to_owned();
+        self.instances
+            .tell(crate::theme::components::Severity::Warning, text.clone());
+        self.notice = Some(text);
     }
 
     /// Settings > MCP.

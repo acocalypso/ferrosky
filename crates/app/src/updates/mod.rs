@@ -370,9 +370,20 @@ fn result_dto(state: &State) -> Option<UpdateResultDto> {
 }
 
 impl CoreHandle {
-    /// What the equipment is doing that an update would interrupt.
+    /// What the equipment is doing that an update or a restart would interrupt, also that of the
+    /// instances this one has started.
     #[must_use]
     pub fn busy_with(&self) -> Option<&'static str> {
+        self.own_work().or_else(|| {
+            self.instances()
+                .others_busy()
+                .then_some("another instance on this computer is working")
+        })
+    }
+
+    /// What the equipment of this instance is doing.
+    #[must_use]
+    pub fn own_work(&self) -> Option<&'static str> {
         let imaging = self.imaging().state().borrow().clone();
         let guiding = self.guider().status().state;
         if imaging.busy || imaging.save_queue_len > 0 {
@@ -383,7 +394,8 @@ impl CoreHandle {
             .jobs()
             .list(None, None)
             .iter()
-            .any(|job| !job.state.is_finished() && job.kind != JOB)
+            // A connection being made is lost without harm.
+            .any(|job| !job.state.is_finished() && job.kind != JOB && job.kind != "device.connect")
         {
             Some("a task is running")
         } else {
@@ -398,6 +410,9 @@ impl CoreHandle {
     /// The version is not offered, the equipment is working, or this installation is updated in
     /// another way.
     pub async fn install_update(&self, version: &str) -> Result<JobSnapshot, UpdateError> {
+        if self.instances().is_child() {
+            return Err(UpdateError::NotSupported);
+        }
         let updates = self.updates().clone();
         let looked = updates.clone();
         let method = tokio::task::spawn_blocking(move || looked.method())

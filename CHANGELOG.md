@@ -10,6 +10,25 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.46] - 2026-12-29
+
+### Added
+
+- Several cameras on one mount are set up in the desktop app, the browser and the phone app: **Instances and group** creates and
+  starts a further instance for each camera, opens it without a new sign-in, and forms the group that dithers and flips together.
+  Editing `ferroskyd.toml` is no longer necessary.
+- An instance on another computer joins the group with a code.
+- The top bar of the desktop app names the instance when it is not the usual one.
+
+### Changed
+
+- A new group waits up to 600 seconds for the exposure of another camera. Groups in `ferroskyd.toml` without `maxWaitS` keep 60.
+
+### Fixed
+
+- A follower starts when its leader runs on another computer and both listen on all network addresses with the same port.
+- A computer that is short of memory for a moment no longer refuses a valid sign-in as wrong. Ferrosky tries the check again.
+
 ## [0.2.45] - 2026-12-28
 
 ### Fixed
@@ -691,7 +710,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.45...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.46...HEAD
+[0.2.46]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.46
 [0.2.45]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.45
 [0.2.44]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.44
 [0.2.43]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.43

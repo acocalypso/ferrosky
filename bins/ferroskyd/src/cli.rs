@@ -45,6 +45,12 @@ pub struct Cli {
     /// Run the library of one device vendor for a daemon, which starts this itself.
     #[arg(long, value_name = "VENDOR", hide = true)]
     pub sdk_host: Option<String>,
+    /// Run for another instance on this computer, which starts this itself.
+    #[arg(long, hide = true, conflicts_with = "desktop")]
+    pub child: bool,
+    /// With `--child`: accept connections from this computer only, like the desktop daemon.
+    #[arg(long, hide = true, requires = "child")]
+    pub local: bool,
     /// Run for the current desktop user on authenticated loopback with a GUI lease.
     #[arg(long, conflicts_with = "service")]
     pub desktop: bool,

@@ -1176,6 +1176,18 @@ fn update_page_stays_inside_the_window_in_every_state() {
 }
 
 #[test]
+fn instances_page_stays_inside_the_window_in_every_state() {
+    each(|theme, language| {
+        for (name, panel) in super::instances::examples() {
+            let h = harness(theme, language, panel, |ui, panel, language| {
+                panel.show(ui, language, true);
+            });
+            inside(&h, name);
+        }
+    });
+}
+
+#[test]
 fn web_page_stays_inside_the_window_in_every_state() {
     each(|theme, language| {
         for (name, panel) in super::web::examples() {

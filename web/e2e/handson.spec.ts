@@ -187,3 +187,23 @@ test("guiding and a running sequence", async ({ browser }) => {
   }
   await daemon.api("POST", "/sequencer/stop");
 });
+
+test("several cameras: instances and group", async ({ browser }) => {
+  test.setTimeout(120_000);
+  await daemon.api("PUT", "/system/access/password", { password: PASSWORD });
+  await daemon.api("POST", "/system/instances", { name: "camera-2" });
+  await daemon.api("POST", "/system/instances", { name: "camera-3" });
+  const running = async () =>
+    (await daemon.api<{ instances: { state: string }[] }>("GET", "/system/instances")).instances.filter((i) => i.state === "running").length;
+  await expect.poll(running, { timeout: 60_000 }).toBe(3);
+  for (const language of LANGUAGES) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await speak(page, language);
+    await page.goto(`${daemon.url}/#/system/instances`);
+    await page.locator('input[name="password"]').fill(PASSWORD);
+    await page.locator('input[name="password"]').press("Enter");
+    await expect(page.locator('input[name="group"]')).toBeVisible();
+    await shot(page, "instances", language);
+    await page.close();
+  }
+});

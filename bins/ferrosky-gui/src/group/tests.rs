@@ -533,12 +533,14 @@ fn only_own_holds_can_be_released() {
 }
 
 #[test]
-fn standalone_explains_the_peers_section() {
+fn standalone_leads_to_the_setup() {
     let case = case("standalone");
     let mut h = harness(&case, false);
     h.run_steps(4);
-    h.get_by_label_contains("[peers]");
     h.get_by_label("This instance is not part of a group");
+    h.get_by_label("Set up group").click();
+    h.run_steps(2);
+    assert_eq!(h.state().out, [Request::Setup]);
 }
 
 #[test]

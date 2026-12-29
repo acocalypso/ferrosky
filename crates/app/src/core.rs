@@ -201,6 +201,8 @@ pub struct CoreOptions {
     pub jog_deadman: Duration,
     /// The service manager of the computer started the daemon.
     pub service: bool,
+    /// The place among the instances of this computer.
+    pub place: crate::instances::Place,
 }
 
 impl CoreOptions {
@@ -224,6 +226,7 @@ impl CoreOptions {
             instance,
             jog_deadman: JOG_DEADMAN,
             service: false,
+            place: crate::instances::Place::default(),
         }
     }
 }
@@ -292,11 +295,22 @@ struct CoreInner {
     web: Arc<crate::web::WebInterface>,
     updates: Arc<crate::updates::Updates>,
     mcp: crate::mcp::McpSwitch,
+    instances: crate::instances::Instances,
 }
 
 /// The service layer. Cheap to clone.
 #[derive(Clone)]
 pub struct CoreHandle(Arc<CoreInner>);
+
+/// A handle that does not keep the services alive.
+#[derive(Clone)]
+pub(crate) struct WeakCore(std::sync::Weak<CoreInner>);
+
+impl WeakCore {
+    pub(crate) fn upgrade(&self) -> Option<CoreHandle> {
+        self.0.upgrade().map(CoreHandle)
+    }
+}
 
 /// Namespace of [`Core::start`].
 pub struct Core;
@@ -396,7 +410,12 @@ impl Core {
             instance,
             jog_deadman,
             service,
+            place,
         } = opts;
+        let mut config = config;
+        config.peers =
+            crate::instances::group::resolve(config.peers.take(), &instance.name, &paths.data);
+        let instances = crate::instances::Instances::new(place, &paths.data);
         if let Some(peers) = &config.peers {
             peers
                 .validate(&instance.name)
@@ -419,6 +438,7 @@ impl Core {
         if sim {
             seed_sim_selection(&profiles);
         }
+        crate::instances::group::follow_mount(&profiles, config.peers.as_ref(), &paths.data);
         // A group follower mirrors the leader's mount and guider (ARCHITECTURE 15.3).
         let follower = config
             .peers
@@ -723,10 +743,15 @@ impl Core {
             &paths.data,
         ));
         let updates = Arc::new(crate::updates::Updates::open(
-            crate::updates::ReleaseSource::configured(
-                config.updates.url.as_deref(),
-                config.updates.key.as_deref(),
-            ),
+            // The main instance updates the program for all of them.
+            (!instances.is_child())
+                .then(|| {
+                    crate::updates::ReleaseSource::configured(
+                        config.updates.url.as_deref(),
+                        config.updates.key.as_deref(),
+                    )
+                })
+                .flatten(),
             &paths.data,
             service,
             bus.emitter(|()| Event::UpdateChanged),
@@ -803,7 +828,9 @@ impl Core {
             web,
             mcp,
             updates,
+            instances,
         }));
+        core.0.instances.start(&core);
         core.0.updates.spawn_daily(core.0.shutdown.clone());
         core.spawn_close_on_unsafe(core.0.shutdown.clone());
         core.watch_camera_defaults();
@@ -1427,6 +1454,23 @@ impl CoreHandle {
         self.0.shutdown.cancel();
         Ok(())
     }
+    pub(crate) fn downgrade(&self) -> WeakCore {
+        WeakCore(Arc::downgrade(&self.0))
+    }
+
+    /// The instances on this computer.
+    #[must_use]
+    pub fn instances(&self) -> &crate::instances::Instances {
+        &self.0.instances
+    }
+
+    /// How long the token of a device stays valid.
+    #[must_use]
+    pub fn device_token_expiry(&self) -> Option<Duration> {
+        let days = self.0.config.security.paired_token_expiry_days?;
+        (days > 0).then(|| Duration::from_hours(24 * u64::from(days)))
+    }
+
     /// Instance identity.
     #[must_use]
     pub fn instance(&self) -> &InstanceIdentity {

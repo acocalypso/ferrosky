@@ -454,5 +454,21 @@
   "core.import.device-safetyMonitor": "Sicherheitsmonitor",
   "core.import.device-switch": "Schalter",
   "core.import.device-weather": "Wetter",
-  "core.import.device-guider": "Guider"
+  "core.import.device-guider": "Guider",
+  "core.error.client-name-invalid": "Der Name dieses Geräts darf höchstens 25 Zeichen haben.",
+  "core.error.group-code-invalid": "Der Code ist unvollständig oder beschädigt. Kopiere ihn noch einmal vollständig.",
+  "core.error.group-exists": "Diese Instanz gehört schon zu einer Gruppe. Löse diese zuerst auf.",
+  "core.error.group-invalid": "Diese Gruppe ist nicht möglich: {message}",
+  "core.error.group-leader-unreachable": "Der Leader antwortet nicht unter {addresses}. Sind beide Rechner im selben Netzwerk?",
+  "core.error.group-not-in-network": "Dieses Ferrosky nimmt keine Verbindungen aus dem Netzwerk an. Erlaube das zuerst in den Einstellungen des Webinterface.",
+  "core.error.instance-busy": "{instance} arbeitet gerade.",
+  "core.error.instance-exists": "Es gibt schon eine Instanz {instance}.",
+  "core.error.instance-in-group": "{instance} gehört zu einer Gruppe. Nimm die Instanz zuerst heraus.",
+  "core.error.instance-main": "Die Hauptinstanz startet die anderen und lässt sich hier nicht beenden.",
+  "core.error.instance-name-invalid": "Erlaubt sind 1 bis 32 Kleinbuchstaben, Ziffern und Bindestriche.",
+  "core.error.instance-not-running": "{instance} läuft nicht.",
+  "core.error.instance-unknown": "Es gibt keine Instanz {instance}.",
+  "core.error.instance-unreachable": "Die Instanz antwortet nicht. Versuche es gleich noch einmal.",
+  "core.error.internal": "Das hat nicht geklappt. Den Grund findest du im Protokoll.",
+  "core.error.instances-unsupported": "Dieses Ferrosky kann keine weiteren Instanzen verwalten."
 }

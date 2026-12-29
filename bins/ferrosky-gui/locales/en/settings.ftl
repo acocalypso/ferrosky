@@ -117,5 +117,6 @@ settings-page-planning = Night planning
 settings-page-planetarium = Planetarium
 settings-page-surveys = Sky pictures
 settings-page-web = Phone and web
+settings-page-instances = Instances and group
 settings-page-mcp = AI access (MCP)
 settings-page-updates = Updates

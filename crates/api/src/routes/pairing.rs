@@ -104,11 +104,7 @@ fn pem_fingerprint(pem: &str) -> Option<String> {
 
 /// How long the token of a device stays valid.
 pub(super) fn device_token_expiry(core: &CoreHandle) -> Option<Duration> {
-    core.config()
-        .security
-        .paired_token_expiry_days
-        .filter(|days| *days > 0)
-        .map(|days| Duration::from_hours(24 * u64::from(days)))
+    core.device_token_expiry()
 }
 
 async fn identity(core: &CoreHandle) -> ApiResult<PairingIdentity> {

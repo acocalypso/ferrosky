@@ -21,6 +21,13 @@ Set a password with `ferrosky password` on the host and sign in with it instead 
 To start the daemon at boot, install it as a service as described below. The Windows MSI's
 **Headless service only** setup type does that for the `default` instance.
 
+## Several instances on one computer
+
+One running `ferroskyd` starts further instances itself: **Settings > Instances and group** in the desktop app, **System > Instances
+and group** in the browser, or `POST /system/instances`. They run as child processes, start and end with the main instance and
+share its access password. The first gets port 7421, and so on. `<data>/instances.json` of the main instance remembers them. Use the
+manual way below only for instances that have to run without the main one, for example under another user.
+
 ## Install as a service
 
 The examples install an instance named `rig2`. Use the same instance name in the startup command and

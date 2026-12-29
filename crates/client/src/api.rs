@@ -27,6 +27,10 @@ use ferrosky_proto::guider_advanced::{
     GuideIncidentImageDto, GuideIncidentImageKind, GuideIncidentKeptRequest, GuideIncidentListDto,
     GuideIncidentMarkRequest, GuideIncidentMarkedDto, GuideIncidentsDeletedDto,
 };
+use ferrosky_proto::instances::{
+    CreateInstanceRequest, GroupInvitationDto, GroupInviteRequest, GroupJoinRequest, GroupRequest,
+    GroupSetupDto, InstanceAccessDto, InstanceAccessRequest, InstancesDto,
+};
 use ferrosky_proto::mcp::{McpServerDto, McpServerRequest};
 use ferrosky_proto::night::NightForecast;
 use ferrosky_proto::pairing::{
@@ -494,6 +498,109 @@ impl Client {
         request: &WebInterfaceRequest,
     ) -> Result<WebInterfaceDto, ClientError> {
         self.send_json(Method::PUT, "/system/web", request).await
+    }
+
+    /// `GET /system/instances`: the instances on the daemon's computer.
+    pub async fn instances(&self) -> Result<InstancesDto, ClientError> {
+        self.get_json("/system/instances").await
+    }
+
+    /// `POST /system/instances`: create an instance and start it (admin).
+    pub async fn create_instance(
+        &self,
+        request: &CreateInstanceRequest,
+    ) -> Result<(), ClientError> {
+        self.command(Method::POST, "/system/instances", request)
+            .await
+    }
+
+    /// `POST /system/instances/{name}/start` (admin).
+    pub async fn start_instance(&self, name: &str) -> Result<(), ClientError> {
+        self.command(
+            Method::POST,
+            &format!("/system/instances/{name}/start"),
+            &(),
+        )
+        .await
+    }
+
+    /// `POST /system/instances/{name}/stop`: `force` also stops a working instance (admin).
+    pub async fn stop_instance(&self, name: &str, force: bool) -> Result<(), ClientError> {
+        self.command(
+            Method::POST,
+            &format!("/system/instances/{name}/stop?force={force}"),
+            &(),
+        )
+        .await
+    }
+
+    /// `DELETE /system/instances/{name}`: take it off the list, its files stay (admin).
+    pub async fn remove_instance(&self, name: &str, force: bool) -> Result<(), ClientError> {
+        self.command(
+            Method::DELETE,
+            &format!("/system/instances/{name}?force={force}"),
+            &(),
+        )
+        .await
+    }
+
+    /// `POST /system/instances/{name}/access`: port and credential of another instance (admin).
+    pub async fn access_instance(
+        &self,
+        name: &str,
+        request: &InstanceAccessRequest,
+    ) -> Result<InstanceAccessDto, ClientError> {
+        self.send_json(
+            Method::POST,
+            &format!("/system/instances/{name}/access"),
+            request,
+        )
+        .await
+    }
+
+    /// `GET /system/group`: the group this instance is set up for.
+    pub async fn group_setup(&self) -> Result<GroupSetupDto, ClientError> {
+        self.get_json("/system/group").await
+    }
+
+    /// `PUT /system/group`: form or change a group; its instances restart (admin).
+    pub async fn form_group(&self, request: &GroupRequest, force: bool) -> Result<(), ClientError> {
+        self.command(
+            Method::PUT,
+            &format!("/system/group?force={force}"),
+            request,
+        )
+        .await
+    }
+
+    /// `DELETE /system/group`: dissolve the group; its instances restart (admin).
+    pub async fn dissolve_group(&self, force: bool) -> Result<(), ClientError> {
+        self.command(Method::DELETE, &format!("/system/group?force={force}"), &())
+            .await
+    }
+
+    /// `POST /system/group/invitations`: a code for an instance on another computer (admin).
+    pub async fn invite_group_member(
+        &self,
+        request: &GroupInviteRequest,
+    ) -> Result<GroupInvitationDto, ClientError> {
+        self.send_json(Method::POST, "/system/group/invitations", request)
+            .await
+    }
+
+    /// `POST /system/group/join`: join the group of another computer; the instance restarts
+    /// (admin).
+    pub async fn join_group(
+        &self,
+        request: &GroupJoinRequest,
+        force: bool,
+    ) -> Result<(), ClientError> {
+        self.command(
+            Method::POST,
+            &format!("/system/group/join?force={force}"),
+            request,
+        )
+        .await
     }
 
     /// `GET /system/metrics`.

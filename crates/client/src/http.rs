@@ -236,6 +236,17 @@ impl Client {
         Self::decode(self.send(rb).await?).await
     }
 
+    /// Send a request whose answer has no body.
+    pub(crate) async fn command<B: Serialize + ?Sized>(
+        &self,
+        method: Method,
+        path: &str,
+        body: &B,
+    ) -> Result<(), ClientError> {
+        let rb = self.req(method, path, Some(self.inner.timeout))?.json(body);
+        self.send(rb).await.map(drop)
+    }
+
     /// Send any request of the API and return the successful response unread.
     ///
     /// `path` is relative to `/api/v1` and already encoded, `body` carries its media type.

@@ -882,7 +882,14 @@ The source is `reference/celestia_atlas` (MIT, about 7.9k lines in `src/`, plus 
 - The leader owns the mount and the guider.
 - Followers never move the mount.
 - Config in `ferroskyd.toml [peers]`: `group`, `role`, `leader = "http://host:7421"`, `token` (a leader-issued token with `control` scope).
+- Setup through the API: `PUT /system/group` writes `<data>/group.json` of each instance on the computer and issues the peer tokens. This file wins over `[peers]`; `DELETE /system/group` leaves an empty one, so a dissolved group does not come back from the TOML file. An instance on another computer joins with a code from `POST /system/group/invitations`. A follower gets `peer:mount`, and its own mount is remembered and restored when it leaves.
+- `[peers] name` sets the name of an instance in the group when it differs from the instance name, because two computers may both run `default`.
 - Followers connect to the leader (star topology). The leader is the single authority and fans out to everyone.
+
+**Instances on one computer** (`ferrosky_app::instances`): the main daemon starts the others as child processes (`ferroskyd --instance <name> --port <n> --child`) and exchanges JSON lines with them over stdin and stdout.
+- Closing stdin ends a child in order. A child that wants to restart exits with code 76. After a crash the main instance starts it again after 1, 3, 10 and 30 s and then reports `failed`.
+- A child passes requests about instances on to the main one, so every instance answers the same list.
+- The access password and the switch of the web interface apply to all of them.
 
 **Mount and guider sharing**:
 - Default: the `peer` backend (`ferrosky-dev-peer`, built on `ferrosky-client`) gives followers virtual `peer:mount` and `peer:guider` devices.

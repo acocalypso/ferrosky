@@ -58,6 +58,8 @@ pub(crate) enum Request {
     Cancel(Uuid),
     /// Release the hold with this id.
     Release(Uuid),
+    /// Open the page that sets up the group.
+    Setup,
 }
 
 impl Request {
@@ -66,6 +68,7 @@ impl Request {
         match self {
             Self::Cancel(id) => client.coord_cancel(id).await.map(drop),
             Self::Release(id) => client.coord_release_hold(id).await,
+            Self::Setup => Ok(()),
         }
         .map_err(|error| crate::i18n::client_error_text(&error))
     }
@@ -96,8 +99,7 @@ impl Panel {
             .data
             .filter(|data| data.role != InstanceRole::Standalone)
         else {
-            empty(ui, view.online, language);
-            return None;
+            return empty(ui, view.online, language).then_some(Request::Setup);
         };
         let t = theme::tokens(ui.ctx());
         let mut request = None;
@@ -106,7 +108,9 @@ impl Panel {
             .min_scrolled_height(0.0)
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                summary(ui, data, language);
+                if summary(ui, data, language) {
+                    request = Some(Request::Setup);
+                }
                 ui.add_space(t.space.stack);
                 let columns = if ui.available_width()
                     >= 2.0 * t.size.live_min_width + ui.spacing().item_spacing.x
@@ -129,7 +133,7 @@ impl Panel {
                     ui.add_space(t.space.stack);
                     // Holds with a release button come before the followers; an empty list last.
                     if !data.holds.is_empty() {
-                        request = holds(ui, data, view, language);
+                        request = holds(ui, data, view, language).or(request);
                         ui.add_space(t.space.stack);
                     }
                     let ui = &mut panes[columns - 1];
@@ -293,22 +297,26 @@ impl Panel {
     }
 }
 
-/// The empty state: the instance is not in a group.
-fn empty(ui: &mut egui::Ui, online: bool, language: Language) {
+/// The empty state: the instance is not in a group. Returns whether to set one up.
+fn empty(ui: &mut egui::Ui, online: bool, language: Language) -> bool {
     if !online {
         Banner::new(Severity::Warning, language.t("group-standalone-offline")).show(ui);
-        return;
+        return false;
     }
     Card::new()
         .fill_width()
         .title(language.t("group-standalone-title"))
         .show(ui, |ui| {
             ui.label(language.t("group-standalone-body"));
-        });
+            ui.add(Button::secondary(language.t("group-setup-open")))
+                .clicked()
+        })
+        .inner
 }
 
-/// Group name, own role and the shared target.
-fn summary(ui: &mut egui::Ui, data: &CoordinationDto, language: Language) {
+/// Group name, own role and the shared target. Returns whether to change the group.
+fn summary(ui: &mut egui::Ui, data: &CoordinationDto, language: Language) -> bool {
+    let mut change = false;
     let t = theme::tokens(ui.ctx());
     let name = data
         .group
@@ -325,6 +333,9 @@ fn summary(ui: &mut egui::Ui, data: &CoordinationDto, language: Language) {
             if let Some(target) = data.shared_target.as_ref().and_then(|t| t.name.as_deref()) {
                 pair(ui, language.t("group-label-target"), target);
             }
+            change = ui
+                .add(Button::quiet(language.t("group-setup-change")))
+                .clicked();
         });
         if data.role == InstanceRole::Follower && data.leader_link == Some(PeerLink::Lost) {
             ui.add_space(t.space.inline);
@@ -345,6 +356,7 @@ fn summary(ui: &mut egui::Ui, data: &CoordinationDto, language: Language) {
             );
         }
     });
+    change
 }
 
 /// A small muted label with its value after it.

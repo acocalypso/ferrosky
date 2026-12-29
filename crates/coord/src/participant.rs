@@ -14,10 +14,11 @@ use crate::engine::{Now, PeerRef};
 use ferrosky_proto::Timestamp;
 use ferrosky_proto::coord::{
     AckDecision, CoordAckBody, CoordKind, CoordNotificationEvent, CoordPhase, CoordPhaseEvent,
-    PeerLink, SharedTargetDto,
+    CoordPolicies, PeerLink, SharedTargetDto,
 };
 use serde_json::Value;
 use std::collections::HashMap;
+use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;
 
@@ -98,6 +99,17 @@ impl Participant {
             signals: HashMap::new(),
             pending_target: None,
         }
+    }
+
+    /// Take over the rules of the leader, when this instance is set up to follow them.
+    pub fn adopt_rules(&mut self, leader: &CoordPolicies) {
+        if !self.policies.leader_rules {
+            return;
+        }
+        self.policies.max_wait = Duration::from_secs(leader.max_wait_s.into());
+        self.policies.on_leader_lost = leader.on_leader_lost.into();
+        self.policies.follow_target = leader.follow_target;
+        self.policies.follow_group_sequence = leader.follow_group_sequence;
     }
 
     /// React to a phase event of the leader. `exposing_until` is the end of the exposure in
@@ -521,6 +533,19 @@ mod tests {
         assert_eq!(p.take_signal("other"), None);
         assert_eq!(p.take_signal("flats-done"), Some(json!({"n": 5})));
         assert_eq!(p.take_signal("flats-done"), None);
+    }
+
+    #[test]
+    fn the_rules_of_the_leader_apply_only_when_asked_for() {
+        for (asked, wait) in [(true, 300), (false, 60)] {
+            let mut p = participant(|cfg| cfg.leader_rules = asked);
+            let mut rules = p.policies.to_dto();
+            rules.max_wait_s = 300;
+            rules.on_leader_lost = ferrosky_proto::coord::OnLeaderLostDto::Abort;
+            p.adopt_rules(&rules);
+            assert_eq!(p.policies.max_wait, Duration::from_secs(wait));
+            assert_eq!(p.policies.on_leader_lost == OnLeaderLost::Abort, asked);
+        }
     }
 
     #[test]

@@ -293,7 +293,11 @@ async fn check(address: String) -> Result<Gate, Failure> {
     })
 }
 
-/// The name of this computer as the daemon lists it.
+/// The name of this computer as a daemon lists it.
+pub(super) fn this_computer() -> String {
+    client_name(sysinfo::System::host_name().ok())
+}
+
 fn client_name(host: Option<String>) -> String {
     let mut name: String = host
         .unwrap_or_default()
@@ -318,7 +322,7 @@ async fn enter(gate: Gate, password: Secret, remember: bool) -> Result<Selection
     let client = network::connect(&gate.address, "")?;
     let request = AccessLoginRequest {
         password: password.into_text(),
-        client_name: client_name(sysinfo::System::host_name().ok()),
+        client_name: this_computer(),
     };
     let answer = if gate.status.password_set {
         client.access_login(&request).await

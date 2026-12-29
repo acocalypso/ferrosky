@@ -557,7 +557,9 @@ fn reject_self_leader(core: &CoreHandle, addresses: &[SocketAddr]) -> anyhow::Re
         .peers
         .as_ref()
         .and_then(|peers| peers.leader.as_deref())
-        .filter(|leader| ferrosky_coord::config::leader_is_self(leader, addresses))
+        .filter(|leader| {
+            ferrosky_coord::config::leader_is_self(leader, addresses, &network::lan_addresses())
+        })
     {
         anyhow::bail!(
             "invalid [peers] configuration: leader {leader} is this instance's own listener"

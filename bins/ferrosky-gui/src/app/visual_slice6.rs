@@ -666,6 +666,15 @@ fn web_pages(h: &mut H<'_, '_>, walk: &mut Walk) {
         h.state_mut().web = panel;
         stage(h, walk, name, None);
     }
+    h.state_mut().settings_tab = SettingsTab::Instances;
+    for (name, panel) in crate::platform::instances::examples() {
+        // Their dialogs carry names in the title.
+        if matches!(name, "instances-busy" | "instances-remove") {
+            continue;
+        }
+        h.state_mut().instances = panel;
+        stage(h, walk, name, None);
+    }
 }
 
 /// The daemon's administrator, a phone with the longest name and an expired script token.

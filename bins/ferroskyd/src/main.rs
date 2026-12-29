@@ -16,6 +16,7 @@ use cli::Cli;
 use ferrosky_app::config::{self, PathsConfig};
 use ferrosky_app::desktop::{self, DesktopEndpoint, DesktopFiles};
 use ferrosky_app::instance::{self, EXIT_ALREADY_RUNNING, InstanceError};
+use ferrosky_app::instances::{EXIT_RESTART, Launcher as InstanceLauncher, Place, Ports};
 use ferrosky_app::paths::Roots;
 use ferrosky_app::shutdown::RunExit;
 use ferrosky_app::tokens::TokenStore;
@@ -32,6 +33,8 @@ enum Failure {
 
 enum LauncherExit {
     Stop,
+    /// The main instance starts this one again.
+    ChildRestart,
     #[cfg(target_os = "linux")]
     SupervisorRestart,
     #[cfg(windows)]
@@ -68,6 +71,7 @@ fn main() -> ExitCode {
     }
     match real_main(&cli, &Launcher::default()) {
         Ok(LauncherExit::Stop) => ExitCode::SUCCESS,
+        Ok(LauncherExit::ChildRestart) => ExitCode::from(EXIT_RESTART),
         #[cfg(target_os = "linux")]
         Ok(LauncherExit::SupervisorRestart) => ExitCode::from(76),
         #[cfg(windows)]
@@ -92,7 +96,7 @@ fn start_windows_service(cli: Cli) -> anyhow::Result<()> {
         let launcher = Launcher { scm: Some(scm) };
         while !stop.is_cancelled() {
             match real_main(&cli, &launcher) {
-                Ok(LauncherExit::Stop) => return Ok(()),
+                Ok(LauncherExit::Stop | LauncherExit::ChildRestart) => return Ok(()),
                 Ok(LauncherExit::ServiceRestart) => {}
                 Err(Failure::AlreadyRunning(detail)) => anyhow::bail!("{detail}"),
                 Err(Failure::Other(error)) => return Err(error),
@@ -132,7 +136,7 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     if !cli.sim && cfg.drivers.isolate {
         cfg.sdk.get_or_insert_default().detect_installed();
     }
-    if cli.desktop {
+    if cli.desktop || cli.local {
         cfg.security.bind = vec![std::net::Ipv4Addr::LOCALHOST.into()];
         cfg.security.trust_loopback = false;
         cfg.security.allow_from.clear();
@@ -197,6 +201,7 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     let (tokens, first_token) = TokenStore::open(&paths.tokens_file)?;
     if let Some(t) = &first_token
         && !cli.desktop
+        && !cli.child
     {
         println!("ferroskyd: initial admin token (shown once): {t}");
     }
@@ -214,6 +219,7 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     let tokens = Arc::new(tokens);
     tracing::info!(instance = %inst.name, port, data = %paths.data.display(), "starting");
 
+    let place = place(cli, &probe, &roots, &config_file, &cfg)?;
     let mut opts = CoreOptions::new(
         cfg,
         paths,
@@ -227,6 +233,7 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     );
     opts.sim = cli.sim;
     opts.service = cli.service;
+    opts.place = place;
 
     let workers = std::thread::available_parallelism()
         .map_or(2, usize::from)
@@ -244,7 +251,14 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     let desktop_run = desktop.clone();
     #[cfg(windows)]
     let scm = launcher.scm.clone();
+    let child = cli.child;
     let result = rt.block_on(ferrosky_app::core::run_with_exit(opts, move |core| {
+        if child {
+            return Box::pin(ferrosky_api::serve_with_ready(core.clone(), move || {
+                core.instances().ready(&core);
+                Ok(())
+            }));
+        }
         #[cfg(windows)]
         if let Some(scm) = scm {
             let stop = scm.stop_token();
@@ -313,12 +327,51 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     drop(inst);
     match result.map_err(Failure::Other)? {
         RunExit::Stop => Ok(LauncherExit::Stop),
+        RunExit::Restart if cli.child => Ok(LauncherExit::ChildRestart),
         #[cfg(target_os = "linux")]
         RunExit::Restart if supervised => Ok(LauncherExit::SupervisorRestart),
         #[cfg(windows)]
         RunExit::Restart if launcher.scm.is_some() => Ok(LauncherExit::ServiceRestart),
         RunExit::Restart => restart(cli).map_err(Failure::Other),
     }
+}
+
+/// How this daemon starts further instances, or that another one has started it.
+fn place(
+    cli: &Cli,
+    config_roots: &Roots,
+    roots: &Roots,
+    config_file: &std::path::Path,
+    cfg: &config::DaemonConfig,
+) -> anyhow::Result<Place> {
+    if cli.child {
+        return Ok(Place::Child);
+    }
+    let mut args = Vec::new();
+    if let Some(dir) = &cli.data_dir {
+        args.extend(["--data-dir".into(), std::path::absolute(dir)?.into()]);
+    }
+    for (enabled, option) in [
+        (cli.service, "--service"),
+        (cli.sim, "--sim"),
+        (cli.desktop, "--local"),
+    ] {
+        if enabled {
+            args.push(option.into());
+        }
+    }
+    Ok(Place::Main(Box::new(InstanceLauncher {
+        program: std::env::current_exe()?,
+        args,
+        roots: roots.clone(),
+        config_roots: config_roots.clone(),
+        config_file: config_file.to_owned(),
+        ports: match cli.port.or(cfg.api.explicit_port()) {
+            None => Ports::Standard,
+            Some(0) => Ports::Free,
+            Some(port) => Ports::From(port),
+        },
+    })))
 }
 
 fn restart(cli: &Cli) -> anyhow::Result<LauncherExit> {

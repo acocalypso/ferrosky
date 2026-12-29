@@ -62,6 +62,10 @@ name = "p1_plugins"
 path = "p1_plugins.rs"
 
 [[test]]
+name = "instances"
+path = "instances.rs"
+
+[[test]]
 name = "sequence_resume"
 path = "sequence_resume.rs"
 

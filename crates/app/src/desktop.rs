@@ -284,7 +284,11 @@ pub async fn monitor(
             let state = imaging.borrow();
             state.busy || state.save_queue_len != 0
         };
-        if guide_busy || imaging_busy || !core.jobs().close_if_idle() {
+        if guide_busy
+            || imaging_busy
+            || core.instances().others_busy()
+            || !core.jobs().close_if_idle()
+        {
             drop(exclusive);
             if let Some(background) = background.take() {
                 drop(tokio::task::spawn_blocking(background));

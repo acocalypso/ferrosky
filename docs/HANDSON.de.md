@@ -9,7 +9,7 @@ Geräten ausprobieren und später am Teleskop genauso machen. Die Bilder sind mi
 [Standort](#4-standort-und-teleskop) · [Geräte](#5-geräte-verbinden) · [Plate Solving](#6-plate-solving) ·
 [Polachse](#7-polachse-ausrichten) · [Fokus](#8-fokussieren) · [Ziel](#9-ein-ziel-wählen) · [Guiding](#10-guiding) ·
 [Aufnehmen](#11-aufnehmen) · [Sequenz](#12-eine-sequenz-laufen-lassen) · [Nachtplan](#13-nachtplan) · [Flats](#14-flats) ·
-[Handy und Browser](#15-handy-tablet-und-browser) · [Ende](#16-die-nacht-beenden) · [Probleme](#17-wenn-etwas-nicht-klappt)
+[Handy und Browser](#15-handy-tablet-und-browser) · [Ende](#16-die-nacht-beenden) · [Mehrere Kameras](#17-mehrere-kameras-an-einer-montierung) · [Probleme](#19-wenn-etwas-nicht-klappt)
 
 ## Zwei Dinge vorab
 
@@ -238,7 +238,25 @@ Internet ([Details](WEB.md), englisch).
 **Sitzung beenden** auf den Seiten Heute Nacht und Ausrüstung bietet an, die Kamera aufzuwärmen, die Montierung zu parken und alles zu
 trennen. Wärme eine gekühlte Kamera langsam auf, bevor du ihr den Strom nimmst.
 
-## 17. Ferrosky aktuell halten
+## 17. Mehrere Kameras an einer Montierung
+
+Jede Kamera bekommt eine eigene Instanz von Ferrosky, mit eigenem Filterrad, Fokussierer und eigener Sequenz. Eine Gruppe
+stimmt die Instanzen ab, damit kein Dither in eine laufende Belichtung fällt.
+
+1. Öffne **Einstellungen > Instanzen und Gruppe**, im Browser und in der Handy-App **System > Instanzen und Gruppe**.
+2. Gib einen Namen ein, zum Beispiel `kamera-2`, und wähle **Anlegen und starten**. Wiederhole das für jede weitere Kamera.
+3. Wähle unter **Gruppe** den Leader. Das ist die Instanz, die Montierung und Guiding hat. Schalte die anderen ein.
+4. Stelle die längste Wartezeit mindestens so lang ein wie deine längste Belichtung und wähle **Gruppe einrichten**. Die Instanzen
+   starten neu. Die Montierung der anderen Instanzen ist danach die des Leaders.
+5. Mit **Öffnen** wechselst du zu einer Instanz. Verbinde dort ihre Kamera, ihr Filterrad und ihren Fokussierer.
+
+![Instanzen und Gruppe](images/handson/web-instances-de.webp)
+
+Läuft eine Kamera an einem anderen Rechner, richte die Gruppe zuerst beim Leader ein. Erstelle dort unter **Anderen Rechner
+einladen** einen Code und füge ihn am anderen Rechner auf derselben Seite ein. Beide Rechner müssen im selben Netzwerk sein und
+Verbindungen aus dem Netzwerk annehmen (Abschnitt 15).
+
+## 18. Ferrosky aktuell halten
 
 Einmal am Tag sucht Ferrosky nach einer neuen Version und meldet sie auf der Startseite. Installiert wird erst, wenn du es
 bestätigst.
@@ -253,7 +271,7 @@ bestätigst.
 Bilder, Profile und Einstellungen bleiben erhalten. Wie welche Installation aktualisiert wird, steht unter
 [Updates](UPDATES.md) (englisch).
 
-## 18. Wenn etwas nicht klappt
+## 19. Wenn etwas nicht klappt
 
 | Problem | Versuche das |
 |---|---|

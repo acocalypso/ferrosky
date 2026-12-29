@@ -9,7 +9,7 @@ simulated devices, and later the same way at the telescope. The pictures were ta
 [Site](#4-site-and-telescope) · [Devices](#5-connect-your-devices) · [Plate solving](#6-plate-solving) ·
 [Polar alignment](#7-polar-alignment) · [Focus](#8-focus) · [Target](#9-choose-a-target) · [Guiding](#10-guiding) ·
 [Take pictures](#11-take-pictures) · [Sequence](#12-let-a-sequence-run) · [Night plan](#13-night-plan) · [Flats](#14-flats) ·
-[Phone and browser](#15-phone-tablet-and-browser) · [End](#16-end-the-night) · [Trouble](#17-when-something-does-not-work)
+[Phone and browser](#15-phone-tablet-and-browser) · [End](#16-end-the-night) · [Several cameras](#17-several-cameras-on-one-mount) · [Trouble](#19-when-something-does-not-work)
 
 ## Two things to know first
 
@@ -231,7 +231,25 @@ internet ([details](WEB.md)).
 **End session** on the Tonight and Rig pages offers to warm the camera, park the mount and disconnect everything. Warm a cooled
 camera slowly before you switch off its power.
 
-## 17. Keep Ferrosky up to date
+## 17. Several cameras on one mount
+
+Each camera gets an instance of Ferrosky of its own, with its own filter wheel, focuser and sequence. A group coordinates the
+instances, so that no dither falls into a running exposure.
+
+1. Open **Settings > Instances and group**, in the browser and the phone app **System > Instances and group**.
+2. Enter a name, for example `camera-2`, and choose **Create and start**. Repeat this for each further camera.
+3. Under **Group**, choose the leader. That is the instance that has the mount and the guiding. Switch the others on.
+4. Set the longest wait to at least your longest exposure and choose **Set up group**. The instances restart. After that the mount of
+   the other instances is that of the leader.
+5. **Open** takes you to an instance. Connect its camera, filter wheel and focuser there.
+
+![Instances and group](images/handson/web-instances-en.webp)
+
+If a camera runs on another computer, set up the group on the leader first. Create a code there under **Invite another computer** and
+paste it on the same page of the other computer. Both computers must be in the same network and accept connections from it
+(section 15).
+
+## 18. Keep Ferrosky up to date
 
 Once a day Ferrosky looks for a new version and says so on the start page. It installs nothing before you confirm it.
 
@@ -243,7 +261,7 @@ Once a day Ferrosky looks for a new version and says so on the start page. It in
 
 Pictures, profiles and settings stay. Which installation updates in which way is in [Updates](UPDATES.md).
 
-## 18. When something does not work
+## 19. When something does not work
 
 | Problem | Try this |
 |---|---|

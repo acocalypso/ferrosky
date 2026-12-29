@@ -9,7 +9,9 @@
 
 use anyhow::{Context, bail};
 use argon2::Argon2;
-use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
+use argon2::password_hash::{
+    Error as HashError, PasswordHasher, PasswordVerifier, phc::PasswordHash,
+};
 use ferrosky_proto::Scope;
 use ferrosky_proto::auth::{TokenInfo, TokenVerifier};
 use jiff::{SignedDuration, Timestamp};
@@ -102,10 +104,33 @@ fn generate() -> String {
 fn hash_token(token: &str) -> anyhow::Result<String> {
     let mut salt = [0u8; 16];
     rand::rng().fill(&mut salt);
-    Argon2::default()
-        .hash_password_with_salt(token.as_bytes(), &salt)
+    with_memory(|| Argon2::default().hash_password_with_salt(token.as_bytes(), &salt))
         .map(|h| h.to_string())
         .map_err(|e| anyhow::anyhow!("argon2: {e}"))
+}
+
+/// Run a hash again while the computer is short of memory. One evaluation needs 19 MiB, and
+/// argon2 reports a failed allocation as an error like that of a wrong password.
+fn with_memory<T>(mut hash: impl FnMut() -> Result<T, HashError>) -> Result<T, HashError> {
+    for pause_ms in [50, 100, 200, 400, 800] {
+        match hash() {
+            Err(HashError::OutOfMemory) => std::thread::sleep(Duration::from_millis(pause_ms)),
+            done => return done,
+        }
+    }
+    hash()
+}
+
+/// Whether `secret` belongs to the stored hash.
+fn matches(secret: &str, stored: &PasswordHash) -> bool {
+    match with_memory(|| Argon2::default().verify_password(secret.as_bytes(), stored)) {
+        Ok(()) => true,
+        Err(HashError::PasswordInvalid) => false,
+        Err(error) => {
+            tracing::error!(%error, "a token or password could not be checked and is refused");
+            false
+        }
+    }
 }
 
 fn digest(token: &str) -> [u8; 32] {
@@ -203,6 +228,24 @@ impl TokenStore {
         Ok(token)
     }
 
+    /// Create a token in place of the one with the same name.
+    pub(crate) fn replace(&self, name: &str, scope: Scope) -> anyhow::Result<String> {
+        self.revoke(name)?;
+        self.create(name, scope, None)
+    }
+
+    /// Take the keys of all group members away that are not in `keep`.
+    pub(crate) fn revoke_peers(&self, keep: &[String]) -> anyhow::Result<()> {
+        for token in self.list() {
+            if let Some(peer) = token.name.strip_prefix("peer-")
+                && !keep.iter().any(|name| name == peer)
+            {
+                self.revoke(&token.name)?;
+            }
+        }
+        Ok(())
+    }
+
     /// All tokens (metadata only).
     #[must_use]
     pub fn list(&self) -> Vec<TokenMeta> {
@@ -258,12 +301,11 @@ impl TokenVerifier for TokenStore {
                 .cloned()
                 .collect()
         };
-        let argon = Argon2::default();
         for r in candidates {
             let Ok(parsed) = PasswordHash::new(&r.hash) else {
                 continue;
             };
-            if argon.verify_password(token.as_bytes(), &parsed).is_ok() {
+            if matches(token, &parsed) {
                 let info = TokenInfo {
                     name: r.name.clone(),
                     scope: r.scope,
@@ -311,6 +353,26 @@ mod tests {
         assert!(again.is_none());
         assert_eq!(s2.list().len(), 1);
         assert!(s2.verify(&admin).is_some());
+    }
+
+    #[test]
+    fn missing_memory_is_not_a_wrong_token() {
+        let mut left = 3;
+        let done = with_memory(|| {
+            left -= 1;
+            if left > 0 {
+                Err(HashError::OutOfMemory)
+            } else {
+                Ok("done")
+            }
+        });
+        assert!(matches!(done, Ok("done")));
+        let mut calls = 0;
+        let wrong: Result<(), _> = with_memory(|| {
+            calls += 1;
+            Err(HashError::PasswordInvalid)
+        });
+        assert!(wrong.is_err() && calls == 1);
     }
 
     #[test]

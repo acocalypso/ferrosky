@@ -37,6 +37,7 @@ pub(crate) enum SettingsTab {
     Notifications,
     /// Phone and web.
     Web,
+    Instances,
     /// Access for AI clients.
     Mcp,
     /// Panels of plugins; listed only while there are some.
@@ -163,6 +164,7 @@ enum Update {
     Notifications(Box<crate::platform::notifications::Update>),
     SiteSync(Box<crate::platform::site_sync::Update>),
     Web(Box<crate::platform::web::Update>),
+    Instances(Box<crate::platform::instances::Update>),
     Updates(Option<crate::platform::update::Update>),
     Mcp(crate::platform::mcp::Update),
     /// The panels of all running plugins.
@@ -265,6 +267,9 @@ pub(super) struct App {
     notifications: crate::platform::notifications::Panel,
     site_sync: crate::platform::site_sync::Panel,
     web: crate::platform::web::Panel,
+    instances: crate::platform::instances::Panel,
+    /// When another instance was opened from this window.
+    opened_at: Instant,
     planetarium: crate::platform::planetarium::Panel,
     livestack: crate::platform::livestack::Panel,
     capture_tab: CaptureTab,
@@ -574,8 +579,19 @@ impl App {
         }
     }
 
-    /// Text of the connection chip in the header.
+    /// Text of the connection chip in the header: the computer, and the instance when it is not
+    /// the usual one.
     fn link_label(&self) -> String {
+        let computer = self.link_computer();
+        match self.own_instance.as_deref() {
+            Some(name) if name != ferrosky_app::instance::DEFAULT_INSTANCE => {
+                format!("{name}, {computer}")
+            }
+            _ => computer,
+        }
+    }
+
+    fn link_computer(&self) -> String {
         match self.link {
             Link::Remote if !launch::loopback(&self.address) => launch::host_label(&self.address),
             Link::None if self.client.is_some() && !launch::loopback(&self.address) => {
@@ -628,6 +644,8 @@ impl App {
             notifications: crate::platform::notifications::Panel::default(),
             site_sync: crate::platform::site_sync::Panel::default(),
             web: crate::platform::web::Panel::default(),
+            instances: crate::platform::instances::Panel::default(),
+            opened_at: Instant::now(),
             planetarium: crate::platform::planetarium::Panel::default(),
             livestack: crate::platform::livestack::Panel::default(),
             capture_tab: CaptureTab::default(),
@@ -726,6 +744,7 @@ impl App {
     /// A desktop daemon that restarted has a new port and token. While this GUI still holds
     /// its lease, run the local rendezvous again instead of staying offline.
     fn recover_local(&mut self, ctx: &egui::Context) {
+        self.leave_silent_instance(ctx);
         let leased = self.local.as_ref().is_some_and(|local| {
             local.lease.is_some() && same_address(&local.address, &self.address)
         });
@@ -759,6 +778,7 @@ impl App {
         self.notifications.clear();
         self.site_sync.clear();
         self.web.clear();
+        self.instances.clear();
         self.updates.disconnected();
         self.mcp.clear();
         self.plugin_panels.clear();
@@ -788,18 +808,19 @@ impl App {
             job.abort();
         }
         if self
-            .local
-            .as_ref()
-            .is_some_and(|local| !same_address(&local.address, &self.address))
-        {
-            self.local = None;
-        }
-        if self
             .credential
             .as_ref()
             .is_some_and(|saved| !same_address(&saved.address, &self.address))
         {
             self.credential = None;
+        }
+        if !self.at_sibling()
+            && self
+                .local
+                .as_ref()
+                .is_some_and(|local| !same_address(&local.address, &self.address))
+        {
+            self.local = None;
         }
         if let Some(watcher) = self.watcher.take() {
             watcher.abort();
@@ -975,6 +996,12 @@ impl App {
             Update::Web(update) => {
                 if let Some(url) = self.web.apply(*update) {
                     ctx.open_url(egui::OpenUrl::new_tab(url));
+                }
+            }
+            Update::Instances(update) => {
+                let language = self.interface.language;
+                if let Some(door) = self.instances.apply(*update, language) {
+                    self.open_instance(ctx, door);
                 }
             }
             Update::Updates(update) => {
@@ -2965,6 +2992,91 @@ claim_runtime_dir={claims}
             frames(&mut app, &ctx, Duration::from_millis(100));
         }
         assert!(app.local_job.is_none());
+    }
+
+    /// A second instance opens in the same window while the desktop daemon stays leased, and the
+    /// window returns to it when the second instance is gone.
+    #[test]
+    fn another_instance_opens_and_the_lease_stays() {
+        use ferrosky_proto::instances::{CreateInstanceRequest, LocalInstanceState};
+        let (mut app, ctx, temp) = idle_app();
+        let root = temp.path().to_owned();
+        let rig = root.join(DEFAULT_INSTANCE);
+        std::fs::create_dir(&rig).unwrap();
+        let claims = serde_json::json!(root.join("claims"));
+        std::fs::write(
+            rig.join("ferroskyd.toml"),
+            format!(
+                "[ascom]\nenabled=false\n[alpaca]\ndiscover=false\n\
+                 [paths]\nclaim_runtime_dir={claims}\n"
+            ),
+        )
+        .unwrap();
+        let local = app
+            .runtime
+            .block_on(async {
+                let binary = daemon::binary().await.unwrap().to_owned();
+                crate::desktop::connect_with(Some(root.clone()), true, Some(binary)).await
+            })
+            .unwrap();
+        app.link = Link::Local;
+        app.address.clone_from(&local.address);
+        app.local = Some(local);
+        app.reconnect(&ctx);
+        let main = app.address.clone();
+        let client = app.client.clone().unwrap();
+        let request = CreateInstanceRequest {
+            name: "kamera-2".to_owned(),
+        };
+        app.runtime
+            .block_on(client.create_instance(&request))
+            .unwrap();
+        let runs = |app: &App| {
+            let list = app.runtime.block_on(client.instances()).unwrap();
+            list.instances
+                .iter()
+                .any(|i| i.name == "kamera-2" && i.state == LocalInstanceState::Running)
+        };
+        pump(&mut app, &ctx, "second instance", runs);
+
+        let open = |app: &App, name: &str, main| {
+            let client = app.client.clone().unwrap();
+            let name = name.to_owned();
+            app.dispatch(&ctx, async move {
+                let action = crate::platform::instances::Action::Open { name, main };
+                Update::Instances(Box::new(action.execute(client, "test".to_owned()).await))
+            });
+        };
+        open(&app, "kamera-2", false);
+        pump(&mut app, &ctx, "at the second instance", |a| {
+            a.own_instance.as_deref() == Some("kamera-2") && a.snapshot.is_some()
+        });
+        assert!(app.at_sibling() && app.address != main);
+        assert!(app.link_label().starts_with("kamera-2, "));
+
+        // Its way back leads through the lease, whatever credential the window has.
+        open(&app, DEFAULT_INSTANCE, true);
+        pump(&mut app, &ctx, "back at the main instance", |a| {
+            a.address == main && a.snapshot.is_some()
+        });
+        assert!(!app.at_sibling() && app.credential.is_none());
+
+        open(&app, "kamera-2", false);
+        pump(&mut app, &ctx, "there again", |a| {
+            a.at_sibling() && a.snapshot.is_some()
+        });
+        app.runtime
+            .block_on(client.stop_instance("kamera-2", true))
+            .unwrap();
+        pump(&mut app, &ctx, "silence", |a| a.connection_error.is_some());
+        app.opened_at = Instant::now().checked_sub(Duration::from_secs(30)).unwrap();
+        app.snapshot_at = None;
+        app.leave_silent_instance(&ctx);
+        pump(&mut app, &ctx, "returned", |a| {
+            a.address == main && a.snapshot.is_some()
+        });
+        app.runtime.block_on(client.system_shutdown()).unwrap();
+        frames(&mut app, &ctx, Duration::from_millis(500));
     }
 
     #[allow(clippy::needless_pass_by_value)] // consumes the test fixtures at the end of a test

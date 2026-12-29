@@ -4131,6 +4131,20 @@ expression: doc
         ],
         "type": "string"
       },
+      "CreateInstanceRequest": {
+        "additionalProperties": false,
+        "description": "`POST /system/instances`: create an instance and start it.",
+        "properties": {
+          "name": {
+            "description": "Name of the instance: 1 to 32 lower-case letters, digits and `-`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "DarkLibraryDto": {
         "description": "Body of `GET /guider/dark-library`.",
         "properties": {
@@ -8943,6 +8957,194 @@ expression: doc
           }
         },
         "type": "object"
+      },
+      "GroupInvitationDto": {
+        "description": "An invitation into a group.",
+        "properties": {
+          "code": {
+            "description": "The code for the other computer. It contains a key: treat it like a password.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the instance in the group.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ],
+        "type": "object"
+      },
+      "GroupInviteRequest": {
+        "additionalProperties": false,
+        "description": "`POST /system/group/invitations`: let an instance on another computer join (leader only).",
+        "properties": {
+          "name": {
+            "description": "Name the instance gets in the group. A second invitation replaces the first one.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "GroupJoinRequest": {
+        "additionalProperties": false,
+        "description": "`POST /system/group/join`: join the group of another computer. This instance restarts.",
+        "properties": {
+          "code": {
+            "description": "The code from the leader.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "GroupMemberDto": {
+        "description": "An instance that belongs to a group.",
+        "properties": {
+          "name": {
+            "description": "Its name in the group.",
+            "type": "string"
+          },
+          "remote": {
+            "description": "It runs on another computer.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "remote"
+        ],
+        "type": "object"
+      },
+      "GroupRequest": {
+        "additionalProperties": false,
+        "description": "`PUT /system/group`: form a group of instances on this computer, or change it. Instances that\nbelonged to it and are not named any more leave it. The instances restart.",
+        "properties": {
+          "followers": {
+            "description": "The other instances on this computer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "leader": {
+            "description": "The instance on this computer that owns the mount and the guider.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the group: 1 to 32 lower-case letters, digits and `-`.",
+            "type": "string"
+          },
+          "remote": {
+            "description": "Names of the members on other computers that stay in the group.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/GroupRulesDto",
+            "description": "The rules."
+          }
+        },
+        "required": [
+          "name",
+          "leader",
+          "followers",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "GroupRulesDto": {
+        "additionalProperties": false,
+        "description": "The rules of a group a user chooses.",
+        "properties": {
+          "followGroupSequence": {
+            "description": "The sequences of the followers start and stop with that of the leader.",
+            "type": "boolean"
+          },
+          "followTarget": {
+            "description": "Followers take over the target of the leader.",
+            "type": "boolean"
+          },
+          "maxWaitS": {
+            "description": "Longest wait for the exposure of another instance before a dither, in seconds (0 to 3600).",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "onLeaderLost": {
+            "$ref": "#/components/schemas/OnLeaderLostDto",
+            "description": "What followers do when the leader does not answer."
+          }
+        },
+        "required": [
+          "maxWaitS",
+          "onLeaderLost",
+          "followTarget",
+          "followGroupSequence"
+        ],
+        "type": "object"
+      },
+      "GroupSetupDto": {
+        "description": "`GET /system/group`: the group this instance is set up for. `GET /coordination` tells how the\ngroup is doing.",
+        "properties": {
+          "followers": {
+            "description": "The followers the leader expects (leader only).",
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberDto"
+            },
+            "type": "array"
+          },
+          "leaderUrl": {
+            "description": "Address of the leader (followers only).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Name of the group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/InstanceRole",
+            "description": "Role of this instance."
+          },
+          "rules": {
+            "$ref": "#/components/schemas/GroupRulesDto",
+            "description": "The rules."
+          },
+          "source": {
+            "$ref": "#/components/schemas/GroupSource",
+            "description": "Where the group is configured."
+          }
+        },
+        "required": [
+          "source",
+          "role",
+          "followers",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "GroupSource": {
+        "description": "Where the group of an instance is configured.",
+        "enum": [
+          "none",
+          "file",
+          "api"
+        ],
+        "type": "string"
       },
       "GuideAlgorithmStateDto": {
         "description": "State of a learning guide algorithm on one axis.",
@@ -13779,6 +13981,46 @@ expression: doc
         ],
         "type": "object"
       },
+      "InstanceAccessDto": {
+        "description": "The way into another instance on the same computer.",
+        "properties": {
+          "client": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PairedClientDto",
+                "description": "Credential for it. Missing for an instance the main one did not start: sign in there."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "port": {
+            "description": "Port of its API. The computer is the one that answered.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "port"
+        ],
+        "type": "object"
+      },
+      "InstanceAccessRequest": {
+        "additionalProperties": false,
+        "description": "`POST /system/instances/{name}/access`: ask for the way into another instance.",
+        "properties": {
+          "clientName": {
+            "description": "Name of the asking device, shown in the list of signed-in devices.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientName"
+        ],
+        "type": "object"
+      },
       "InstanceInfo": {
         "description": "Identity of this daemon instance.",
         "properties": {
@@ -13818,6 +14060,27 @@ expression: doc
           "follower"
         ],
         "type": "string"
+      },
+      "InstancesDto": {
+        "description": "`GET /system/instances`: the instances on this computer, the main one first.",
+        "properties": {
+          "instances": {
+            "description": "The instances.",
+            "items": {
+              "$ref": "#/components/schemas/LocalInstanceDto"
+            },
+            "type": "array"
+          },
+          "supported": {
+            "description": "This daemon can start further instances.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supported",
+          "instances"
+        ],
+        "type": "object"
       },
       "ItemCategory": {
         "description": "Slot in a sequence tree where the registry item can be used.",
@@ -14882,6 +15145,81 @@ expression: doc
             "$ref": "#/components/schemas/StoredSequence"
           }
         ]
+      },
+      "LocalInstanceDto": {
+        "description": "One instance on this computer.",
+        "properties": {
+          "busy": {
+            "description": "It exposes, guides or runs a task.",
+            "type": "boolean"
+          },
+          "current": {
+            "description": "The instance that answers this request.",
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Why it does not run, in the words of the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group": {
+            "description": "Name of its group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "main": {
+            "description": "The instance that starts and stops the others. It cannot be stopped or removed here.",
+            "type": "boolean"
+          },
+          "managed": {
+            "description": "The main instance starts and stops it. An instance started in another way, for example by\na service of its own, is only listed.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Name of the instance.",
+            "type": "string"
+          },
+          "port": {
+            "description": "Port of its API.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/InstanceRole",
+            "description": "Role in its group."
+          },
+          "state": {
+            "$ref": "#/components/schemas/LocalInstanceState",
+            "description": "What it is doing."
+          }
+        },
+        "required": [
+          "name",
+          "port",
+          "state",
+          "main",
+          "current",
+          "managed",
+          "busy",
+          "role"
+        ],
+        "type": "object"
+      },
+      "LocalInstanceState": {
+        "description": "What an instance of this computer is doing.",
+        "enum": [
+          "stopped",
+          "starting",
+          "running",
+          "stopping",
+          "failed"
+        ],
+        "type": "string"
       },
       "LockPositionRequest": {
         "additionalProperties": false,
@@ -58745,6 +59083,327 @@ expression: doc
         "x-ferrosky-scope": "admin"
       }
     },
+    "/system/group": {
+      "delete": {
+        "operationId": "dissolveGroup",
+        "parameters": [
+          {
+            "description": "Also restart instances that are working",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The instances restart"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An instance is working (instance-busy)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Dissolve the group of this instance. Its members on this computer restart after this answer.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      },
+      "get": {
+        "operationId": "getGroupSetup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupSetupDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The group this instance is set up for. `GET /coordination` tells how the group is doing.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "read"
+      },
+      "put": {
+        "operationId": "formGroup",
+        "parameters": [
+          {
+            "description": "Also restart instances that are working",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The instances restart"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown instance (instance-unknown)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An instance is working (instance-busy)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid values (group-invalid)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Form a group of instances on this computer, or change it. The keys are exchanged and the\ninstances restart after this answer. Members on other computers join with an invitation.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/group/invitations": {
+      "post": {
+        "operationId": "inviteGroupMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupInvitationDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not the leader (coordination-not-leader) or closed to the network (group-not-in-network)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid name (group-invalid)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Let an instance on another computer join the group this instance leads. The code contains a\nkey and stays valid until the member is taken out of the group or invited again.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/group/join": {
+      "post": {
+        "operationId": "joinGroup",
+        "parameters": [
+          {
+            "description": "Also restart instances that are working",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupJoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The instance restarts"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "It belongs to a group (group-exists) or is working (instance-busy)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Damaged code (group-code-invalid)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The leader does not answer (group-leader-unreachable)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Join the group of another computer with the code of its leader. This instance restarts after\nthis answer.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
     "/system/health": {
       "get": {
         "operationId": "health",
@@ -58902,6 +59561,396 @@ expression: doc
         "summary": "Server name, version, API version and features.",
         "tags": [],
         "x-ferrosky-scope": "read"
+      }
+    },
+    "/system/instances": {
+      "get": {
+        "operationId": "listInstances",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstancesDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The main instance does not answer (instance-unreachable)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "The instances on this computer, the main one first.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "read"
+      },
+      "post": {
+        "operationId": "createInstance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "It starts"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The name is taken (instance-exists)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid name (instance-name-invalid)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Create an instance and start it. It takes over the settings of the main instance except the\nequipment. An instance of this name that existed before keeps its own settings.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/instances/{name}": {
+      "delete": {
+        "operationId": "removeInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also stop an instance that is working",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "It is taken off the list"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown instance (instance-unknown)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "It is working (instance-busy), belongs to a group (instance-in-group) or is the main instance (instance-main)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Stop an instance and take it off the list. Its settings and images stay on the disk.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/instances/{name}/access": {
+      "post": {
+        "operationId": "accessInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceAccessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAccessDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown instance (instance-unknown)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "It does not run (instance-not-running)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid client name (client-name-invalid)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Port of another instance and a credential for it, so that a client can switch to it.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/instances/{name}/start": {
+      "post": {
+        "operationId": "startInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "It starts"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown instance (instance-unknown)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Start an instance, now and with every start of the main instance.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
+      }
+    },
+    "/system/instances/{name}/stop": {
+      "post": {
+        "operationId": "stopInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also stop an instance that is working",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "It stops"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown instance (instance-unknown)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "It is working (instance-busy) or is the main instance (instance-main)"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "summary": "Stop an instance until it is started again.",
+        "tags": [
+          "system"
+        ],
+        "x-ferrosky-scope": "admin"
       }
     },
     "/system/logs": {

@@ -17,7 +17,7 @@ const LIST_FROM: f32 = 640.0;
 
 impl SettingsTab {
     /// Every page in list order.
-    pub(crate) const ALL: [Self; 15] = [
+    pub(crate) const ALL: [Self; 16] = [
         Self::SiteTime,
         Self::Telescope,
         Self::Images,
@@ -28,6 +28,7 @@ impl SettingsTab {
         Self::Surveys,
         Self::Notifications,
         Self::Web,
+        Self::Instances,
         Self::Mcp,
         Self::Plugins,
         Self::Updates,
@@ -48,6 +49,7 @@ impl SettingsTab {
             Self::Surveys => "settings-page-surveys",
             Self::Notifications => "platform-tab-notifications",
             Self::Web => "settings-page-web",
+            Self::Instances => "settings-page-instances",
             Self::Mcp => "settings-page-mcp",
             Self::Plugins => "settings-page-plugins",
             Self::Updates => "settings-page-updates",
@@ -171,6 +173,7 @@ impl App {
         match self.settings_tab {
             SettingsTab::Notifications => return self.notifications_settings(ctx, ui),
             SettingsTab::Web => return self.web_settings(ctx, ui),
+            SettingsTab::Instances => return self.instances_settings(ctx, ui),
             SettingsTab::Surveys => {
                 let connected = self.settings_context().connected;
                 if let Some(action) = self.surveys.show(ui, language, self.theme, connected)

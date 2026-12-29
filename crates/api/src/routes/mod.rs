@@ -23,7 +23,8 @@ mod guider_advanced;
 pub mod images;
 pub mod imaging;
 pub mod indi;
-pub mod jobs;
+pub mod instances;
+mod jobs;
 mod landscapes;
 mod livestack;
 mod mcp_server;
@@ -91,6 +92,7 @@ pub(crate) fn table() -> RouteTable<CoreHandle> {
         .merge(platform::routes())
         .merge(mcp_server::routes())
         .merge(web_interface::routes())
+        .merge(instances::routes())
         .merge(update::routes())
         .merge(aux_devices::routes())
         .merge(guider::routes())
@@ -145,6 +147,7 @@ pub(crate) fn documents() -> impl IntoIterator<Item = utoipa::openapi::OpenApi> 
         platform::Doc::openapi(),
         mcp_server::Doc::openapi(),
         web_interface::Doc::openapi(),
+        instances::Doc::openapi(),
         update::Doc::openapi(),
         aux_devices::Doc::openapi(),
         guider::Doc::openapi(),
