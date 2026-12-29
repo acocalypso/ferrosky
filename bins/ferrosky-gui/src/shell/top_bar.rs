@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! The top bar: product name, the profile and where this window is connected, chips for what runs
+//! The top bar: product name and version, a newer version when there is one, the profile and where this window is connected, chips for what runs
 //! now, single stops while their action runs, the red light switch and STOP.
 
 use super::chips::{self, Chips};
 use super::{Action, Safety, Stop, margin, stop};
+use crate::app::SettingsTab;
 use crate::i18n::tr;
-use crate::theme::components::{Button, Chip, Status};
+use crate::theme::components::{Button, Chip, Glyph, Status};
 use crate::theme::{self, Theme};
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText, TextStyle};
+
+/// The version of this program.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const PANEL: &str = "ferrosky.top-bar";
 
@@ -42,6 +46,10 @@ pub(crate) struct TopBar<'a> {
     pub(crate) safety: &'a Safety,
     /// A stop confirmation is open.
     pub(crate) confirming: bool,
+    /// Version of the connected Ferrosky, when it is another than that of this program.
+    pub(crate) other_version: Option<&'a str>,
+    /// A newer version that can be installed.
+    pub(crate) update: Option<String>,
     /// Load of the computer, when the user wants to see it.
     pub(crate) load: Option<crate::host_load::Line>,
 }
@@ -96,6 +104,26 @@ fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
             .text_style(TextStyle::Name(theme::fonts::style::SECTION.into()))
             .strong(),
     );
+    let muted = theme::tokens(ui.ctx()).color.ink_muted;
+    let version = ui.label(RichText::new(VERSION).color(muted));
+    if let Some(other) = bar.other_version {
+        version.on_hover_text(tr!(
+            language,
+            "shell-versions",
+            own = VERSION,
+            other = other
+        ));
+    }
+    if let Some(new) = &bar.update {
+        let name = tr!(language, "platform-update-news", version = new.as_str());
+        let button = Button::secondary(new.as_str())
+            .glyph(Glyph::Download)
+            .accessible_name(name.as_str());
+        let hint = format!("{name}\n{}", language.t("shell-click-updates"));
+        if ui.add(button).on_hover_text(hint).clicked() {
+            action = Some(Action::Settings(SettingsTab::Updates));
+        }
+    }
     let room = ui.ctx().content_rect().width() / 4.0;
     let place = match bar.profile {
         Some(profile) => format!("{profile}, {}", bar.place),

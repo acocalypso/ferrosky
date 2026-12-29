@@ -73,6 +73,8 @@ pub(crate) enum Glyph {
     ArrowLeft,
     /// Filled triangle pointing right.
     ArrowRight,
+    /// Arrow into a tray: something new to download.
+    Download,
 }
 
 impl Glyph {
@@ -274,6 +276,18 @@ pub(crate) fn paint_glyph(painter: &egui::Painter, rect: Rect, glyph: Glyph, col
                 ],
                 stroke,
             ));
+        }
+        Glyph::Download => {
+            painter.line_segment([c + vec2(0.0, -r), c + vec2(0.0, r * 0.4)], stroke);
+            painter.add(Shape::line(
+                vec![
+                    c + vec2(-r * 0.5, -r * 0.1),
+                    c + vec2(0.0, r * 0.4),
+                    c + vec2(r * 0.5, -r * 0.1),
+                ],
+                stroke,
+            ));
+            painter.line_segment([c + vec2(-r * 0.9, r), c + vec2(r * 0.9, r)], stroke);
         }
         Glyph::ArrowUp | Glyph::ArrowDown | Glyph::ArrowLeft | Glyph::ArrowRight => {
             let (tip, a, b) = match glyph {
@@ -1465,6 +1479,9 @@ impl Default for Card<'_> {
 // ---------------------------------------------------------------------------------------------
 // Banner
 
+/// Least width for a long text beside the buttons.
+const BANNER_TEXT: f32 = 220.0;
+
 /// Result of showing a banner.
 pub(crate) struct BannerResponse {
     /// The banner area.
@@ -1506,6 +1523,23 @@ impl<'a> Banner<'a> {
         self
     }
 
+    /// Beside the buttons too little room is left for the text: they go below it.
+    fn crowded(&self, ui: &Ui, t: &Tokens) -> bool {
+        let wide = |text: &str, style: TextStyle| {
+            text_galley(ui, text, style, TextWrapMode::Extend, f32::INFINITY)
+                .size()
+                .x
+        };
+        let gap = ui.spacing().item_spacing.x;
+        let buttons: f32 = [self.action, self.dismiss]
+            .into_iter()
+            .flatten()
+            .map(|label| wide(label, TextStyle::Button) + 2.0 * ui.spacing().button_padding.x + gap)
+            .sum();
+        let text = wide(self.text, TextStyle::Body).min(BANNER_TEXT);
+        buttons > 0.0 && ui.available_width() < t.size.banner_glyph + gap + text + buttons
+    }
+
     /// Draw the banner.
     pub(crate) fn show(self, ui: &mut Ui) -> BannerResponse {
         let t = t(ui);
@@ -1529,6 +1563,22 @@ impl<'a> Banner<'a> {
             .corner_radius(CornerRadius::same(t.shape.radius_control))
             .inner_margin(egui::Margin::same(padding))
             .show(ui, |ui| {
+                let text = egui::Label::new(RichText::new(self.text).color(c.ink)).wrap();
+                if self.crowded(ui, &t) {
+                    ui.horizontal(|ui| {
+                        glyph(ui, self.severity.glyph(), t.size.banner_glyph, color);
+                        ui.add(text);
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        if let Some(label) = self.action {
+                            action = ui.add(Button::secondary(label)).clicked();
+                        }
+                        if let Some(label) = self.dismiss {
+                            dismissed = ui.add(Button::quiet(label)).clicked();
+                        }
+                    });
+                    return;
+                }
                 ui.horizontal(|ui| {
                     glyph(ui, self.severity.glyph(), t.size.banner_glyph, color);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1539,7 +1589,7 @@ impl<'a> Banner<'a> {
                             action = ui.add(Button::secondary(label)).clicked();
                         }
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.add(egui::Label::new(RichText::new(self.text).color(c.ink)).wrap());
+                            ui.add(text);
                         });
                     });
                 });
@@ -2721,6 +2771,7 @@ impl<'a> DeviceRow<'a> {
             );
             let x = icon.right() + pad;
             let mut right = state.left();
+            let mut value = None;
             if let Some(status) = self.status {
                 let state_color = if enabled {
                     status.color(c)
@@ -2730,16 +2781,15 @@ impl<'a> DeviceRow<'a> {
                 if self.value.is_empty() {
                     paint_glyph(painter, state, status.glyph(), state_color);
                 } else {
-                    let value = text_galley(
+                    let galley = text_galley(
                         ui,
                         self.value,
                         TextStyle::Small,
                         TextWrapMode::Truncate,
                         (rect.right() - pad - x) / 2.0,
                     );
-                    right = rect.right() - pad - value.size().x;
-                    let at = Pos2::new(right, rect.center().y - value.size().y / 2.0);
-                    painter.galley(at, value, state_color);
+                    right = rect.right() - pad - galley.size().x;
+                    value = Some((galley, state_color));
                 }
             }
             let width = (right - pad - x).max(0.0);
@@ -2748,7 +2798,12 @@ impl<'a> DeviceRow<'a> {
                 self.name,
                 TextStyle::Body,
                 TextWrapMode::Truncate,
-                width,
+                if value.is_some() {
+                    // The value stands in the second line.
+                    rect.right() - pad - x
+                } else {
+                    width
+                },
             );
             let second = text_galley(
                 ui,
@@ -2762,6 +2817,9 @@ impl<'a> DeviceRow<'a> {
             let second_y = top + first.size().y + gap;
             painter.galley(Pos2::new(x, top), first, ink);
             painter.galley(Pos2::new(x, second_y), second, muted);
+            if let Some((value, color)) = value {
+                painter.galley(Pos2::new(right, second_y), value, color);
+            }
         }
         focus_ring(ui, &response);
         response

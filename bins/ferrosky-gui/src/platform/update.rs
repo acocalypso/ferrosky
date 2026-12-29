@@ -267,6 +267,20 @@ impl Panel {
         state.available.as_ref().map(|next| next.version.as_str())
     }
 
+    /// The version for the top bar: one the connected Ferrosky can get, or one this program lacks.
+    pub(crate) fn newer(&self) -> Option<String> {
+        self.news()
+            .map(str::to_owned)
+            .or_else(|| self.next_here().map(|version| version.to_string()))
+    }
+
+    /// The version of the connected Ferrosky, when this program has another one.
+    pub(crate) fn other_version(&self) -> Option<&str> {
+        let state = self.state.as_ref()?.as_ref().ok()?;
+        Some(state.installed_version.as_str())
+            .filter(|version| *version != self.here.installed.to_string())
+    }
+
     /// The state is due to be read. Marks it as being read.
     pub(crate) fn due(&mut self) -> bool {
         let due = !self.loading

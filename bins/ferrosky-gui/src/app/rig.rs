@@ -42,6 +42,11 @@ fn readable(name: &str) -> String {
             .next()
             .unwrap_or(program)
             .to_owned(),
+        // The address of the server says more than the number of the device on it.
+        Some(("alpaca", server)) => server
+            .split_once("://")
+            .and_then(|(_, address)| address.split('/').next())
+            .map_or_else(|| "Alpaca".to_owned(), |host| format!("Alpaca, {host}")),
         _ => name.to_owned(),
     }
 }

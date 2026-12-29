@@ -10,6 +10,19 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.49] - 2026-12-29
+
+### Added
+
+- The top bar of the desktop app, the browser and the phone app shows the version, and a button with a download sign when a newer one is
+  available. The button opens the updates.
+
+### Fixed
+
+- A notice with buttons stays readable in a narrow column: the buttons go below the text. In a small window the text about different sites
+  of mount and profile had one letter per line.
+- The list of devices shows the whole kind ("Guide camera") and names a disconnected Alpaca device by its server.
+
 ## [0.2.48] - 2026-12-29
 
 ### Fixed
@@ -729,7 +742,8 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.48...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.49...HEAD
+[0.2.49]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.49
 [0.2.48]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.48
 [0.2.46]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.46
 [0.2.45]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.45

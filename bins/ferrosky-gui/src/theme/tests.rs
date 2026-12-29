@@ -929,7 +929,7 @@ fn size_tokens_match_the_redesign_plan() {
             field.plot_height,
             field.live_min_width
         ],
-        [280.0, 216.0, 72.0, 112.0, 320.0, 440.0]
+        [280.0, 232.0, 72.0, 112.0, 320.0, 440.0]
     );
 }
 
@@ -1000,6 +1000,33 @@ fn device_menu_grows_after_a_short_scan() {
                 assert_eq!(h.state().selected, 6);
             }
             egui::Popup::close_id(&h.ctx, id);
+        }
+    }
+}
+
+/// The buttons of a banner leave the text at least a readable column, or go below it.
+#[test]
+fn a_narrow_banner_keeps_its_text_readable() {
+    let text = "The mount and the profile have different sites, 2 km apart";
+    for theme in THEMES {
+        for (width, below) in [(300.0, true), (360.0, true), (900.0, false)] {
+            let mut h = Harness::builder()
+                .with_size(egui::vec2(width, 400.0))
+                .build_ui(move |ui| {
+                    theme.apply(ui.ctx());
+                    Banner::new(Severity::Warning, text)
+                        .action("Send to the mount")
+                        .dismiss("Take from the mount")
+                        .show(ui);
+                });
+            h.run_steps(4);
+            let label = h.get_by_label(text).rect();
+            let button = h.get_by_label("Send to the mount").rect();
+            assert!(label.width() >= 180.0, "{theme:?} {width}: {label:?}");
+            assert_eq!(button.top() >= label.bottom(), below, "{theme:?} {width}");
+            for name in ["Send to the mount", "Take from the mount"] {
+                assert!(h.get_by_label(name).rect().right() <= width, "{name}");
+            }
         }
     }
 }

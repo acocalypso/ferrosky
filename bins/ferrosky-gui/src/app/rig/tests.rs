@@ -37,6 +37,22 @@ fn run_fixture(body: impl FnOnce(&mut App, &egui::Context, Uuid)) {
     }
 }
 
+#[test]
+fn a_disconnected_device_is_named_by_its_server() {
+    for (id, name) in [
+        ("sim:camera", "Simulator"),
+        ("ascom:ASCOM.OnStep.Telescope", "OnStep"),
+        (
+            "alpaca:http://192.168.1.20:11111/camera/0",
+            "Alpaca, 192.168.1.20:11111",
+        ),
+        ("alpaca:5f3c", "Alpaca"),
+        ("indi:EQMod Mount", "indi:EQMod Mount"),
+    ] {
+        assert_eq!(super::readable(id), name);
+    }
+}
+
 /// Reads the simulator mount while a harness holds the app.
 struct Probe {
     client: ferrosky_client::Client,

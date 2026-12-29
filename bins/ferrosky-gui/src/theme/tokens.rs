@@ -580,7 +580,7 @@ fn sizes(density: Density) -> Sizes {
             banner_padding: 12.0,
             banner_glyph: 24.0,
             device_list_width: 280.0,
-            device_list_width_compact: 216.0,
+            device_list_width_compact: 232.0,
             dpad_cell: 72.0,
             thumb: 112.0,
             plot_height: 320.0,

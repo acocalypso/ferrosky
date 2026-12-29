@@ -47,6 +47,8 @@
     const [driver = "", ...rest] = id.split(":");
     if (driver === "sim") return t("equipment.driver.sim");
     const readable = rest.join(":");
+    // The address of the server says more than the number of the device on it.
+    if (driver === "alpaca") return ["Alpaca", /:\/\/([^/]+)/.exec(readable)?.[1]].filter(Boolean).join(", ");
     return readable ? `${readable} (${driver.toUpperCase()})` : id;
   }
   const label = $derived(t(`equipment.kind.${kind}`));

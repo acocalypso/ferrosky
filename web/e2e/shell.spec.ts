@@ -350,3 +350,44 @@ test.describe("a daemon with a wrong clock", () => {
     expect(Math.abs(Date.parse(time.utc) - Date.now())).toBeLessThan(5000);
   });
 });
+
+test.describe("version in the bar", () => {
+  let daemon: Daemon;
+  test.beforeAll(async () => (daemon = await startDaemon()));
+  test.afterAll(async () => daemon?.stop());
+
+  for (const [width, height] of [
+    [360, 740],
+    [740, 360],
+    [810, 550],
+    [1900, 1000],
+  ] as const) {
+    test(`is there at ${width}x${height}, and a newer one leads to the updates`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const { version } = await daemon.api<{ version: string }>("GET", "/system/info");
+      const bar = page.locator("header.bar");
+      await page.goto(daemon.url);
+      await expect(bar.getByText(version)).toBeVisible();
+      await expect(bar.getByRole("link", { name: /is available/ })).toHaveCount(0);
+
+      const state = await daemon.api<object>("GET", "/system/update");
+      const available = { version: "99.12.10", published: "2026-12-29T10:00:00Z", changes: [] };
+      await page.route("**/api/v1/system/update", (route) => route.fulfill({ json: { ...state, available } }));
+      for (const theme of ["day", "dark", "night"]) {
+        await withTheme(page, theme);
+        await page.reload();
+        const link = bar.getByRole("link", { name: "Ferrosky 99.12.10 is available." });
+        await expect(link).toBeVisible();
+        await expect(bar.getByText(version)).toBeVisible();
+        await expect(bar.getByRole("button", { name: "STOP" })).toBeVisible();
+        expect(await overflow(page)).toEqual([]);
+        const box = await link.boundingBox();
+        expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+        await shot(page, `version-${theme}`);
+      }
+      expect(await seriousViolations(page)).toEqual([]);
+      await bar.getByRole("link", { name: /is available/ }).click();
+      await expect(page).toHaveURL(/#\/system\/update$/);
+    });
+  }
+});

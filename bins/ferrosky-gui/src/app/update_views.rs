@@ -69,6 +69,13 @@ impl App {
         }));
     }
 
+    /// Read what is known about new versions, for the top bar and Tonight.
+    pub(super) fn follow_updates(&mut self, ctx: &egui::Context) {
+        if self.client.is_some() && self.updates.due() {
+            self.run_update(ctx, Action::Load);
+        }
+    }
+
     /// Take the finished steps.
     pub(super) fn update_steps(&mut self, ctx: &egui::Context) {
         while let Ok(step) = self.update_steps.1.try_recv() {
@@ -119,9 +126,6 @@ impl App {
         ctx: &egui::Context,
         ui: &mut egui::Ui,
     ) -> Option<ShellAction> {
-        if self.updates.due() {
-            self.run_update(ctx, Action::Load);
-        }
         let language = self.interface.language;
         let version = self.updates.news()?;
         if self.interface.update_seen.as_deref() == Some(version) {

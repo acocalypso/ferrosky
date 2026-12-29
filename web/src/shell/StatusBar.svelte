@@ -2,6 +2,8 @@
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
   import { api, unwrap } from "$core/api";
+  import { quietLook } from "$core/appUpdate";
+  import { IN_APP } from "$core/daemon";
   import { formatNumber } from "$core/format";
   import { guiderState } from "$core/guider.svelte";
   import { t } from "$core/i18n.svelte";
@@ -29,6 +31,30 @@
   const online = $derived(session.phase === "online");
   const name = $derived(session.info?.instance.name ?? "");
   const host = $derived(session.info?.hostname ?? "");
+
+  const version = $derived(session.info?.version ?? "");
+
+  // A newer version of Ferrosky, or of the phone app, which has versions of its own.
+  const update = resource((signal) => unwrap(api.GET("/system/update", { signal })), {
+    topics: ["update.changed"],
+  });
+  let appUpdate = $state<string | null>(null);
+  $effect(() => {
+    if (!IN_APP) return;
+    const controller = new AbortController();
+    quietLook(controller.signal).then(
+      (found) => (appUpdate = found),
+      // No internet at the telescope is nothing special.
+      () => {},
+    );
+    return () => controller.abort();
+  });
+  const news = $derived.by(() => {
+    const next = update.data?.available?.version;
+    if (next) return { version: next, label: t("shell.home.update.text", { version: next }) };
+    if (appUpdate) return { version: appUpdate, label: t("shell.home.update.app", { version: appUpdate }) };
+    return null;
+  });
 
   interface Chip {
     href: string;
@@ -94,6 +120,13 @@
       <span class="sr-only">{t(online ? "shell.connected" : "shell.notConnected")}</span>
       {name}{#if host}<span class="host">{` · ${host}`}</span>{/if}
     </span>
+    {#if version}<span class="version"><span class="sr-only">Ferrosky </span>{version}</span>{/if}
+    {#if news}
+      <a class="news" href="#/system/update" aria-label={news.label} title={news.label}>
+        <Icon name="download" size={18} />
+        <span>{news.version}</span>
+      </a>
+    {/if}
   </div>
   {#if chips.length > 0}
   <ul class="chips" aria-label={t("shell.status")}>
@@ -149,7 +182,23 @@
     text-overflow: ellipsis;
   }
 
-  .bar:not(.offline) .who :global(svg) {
+  .version {
+    flex: none;
+    color: var(--color-ink-muted);
+    font-weight: var(--weight-body);
+    font-size: var(--text-caption);
+  }
+
+  a.news {
+    flex: none;
+    min-width: var(--hit-min);
+    padding: 0 var(--space-2);
+    border-color: currentColor;
+    color: var(--color-accent);
+    font-weight: var(--weight-strong);
+  }
+
+  .bar:not(.offline) .who > :global(svg) {
     color: var(--color-success);
   }
 
@@ -257,6 +306,17 @@
 
     a:not(.strong) :global(svg) {
       color: var(--color-ink-muted);
+    }
+  }
+
+  /* A phone has room for the sign only; the page behind it names the version. */
+  @media (max-width: 600px), (max-height: 500px) {
+    a.news {
+      padding: 0;
+    }
+
+    a.news span {
+      display: none;
     }
   }
 

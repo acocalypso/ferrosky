@@ -176,6 +176,8 @@ impl App {
             chips,
             safety,
             confirming: self.shell.confirm.is_some(),
+            other_version: self.updates.other_version(),
+            update: self.updates.newer(),
             load: self
                 .interface
                 .show_load

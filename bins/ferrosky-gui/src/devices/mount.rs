@@ -654,6 +654,7 @@ fn position(ui: &mut egui::Ui, status: &MountStatusDto, language: Language) {
         return;
     }
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = crate::theme::tokens(ui.ctx()).space.section;
         // Hours, minutes, seconds and degrees, minutes, seconds like Targets and the sequence;
         // the decimal degrees stay in the hover text.
         let ra = crate::sequence::format_ra(coordinates.ra_deg);

@@ -1339,6 +1339,7 @@ impl App {
                 self.apply(ctx, message.update);
             }
         }
+        self.follow_updates(ctx);
         let Some(client) = self.client.clone() else {
             return;
         };

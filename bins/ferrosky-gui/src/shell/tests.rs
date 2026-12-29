@@ -193,6 +193,8 @@ fn bar(
             chips,
             safety,
             confirming: false,
+            other_version: Some("0.1.0"),
+            update: Some("99.12.10".to_owned()),
             load: Some(load()),
         },
     )
@@ -251,6 +253,37 @@ fn check_stop(size: [f32; 2], language: Language, safety: Safety) {
     harness.get_by_label(stop::stop_all_label(language)).click();
     harness.run();
     assert_eq!(*harness.state(), Some(Action::StopAll));
+}
+
+#[test]
+fn the_bar_names_the_version_and_a_newer_one_opens_the_updates() {
+    for size in [[810., 550.], [1900., 1000.]] {
+        let mut styled = false;
+        let mut harness = Harness::builder().with_size(size).build_ctx_state(
+            move |ctx, last_action| {
+                if !std::mem::replace(&mut styled, true) {
+                    Theme::Night.apply(ctx);
+                    ctx.request_repaint();
+                    return;
+                }
+                let (chips, safety) = (chips::Chips::default(), Safety::default());
+                if let Some(action) = bar(ctx, &chips, &safety, Language::German) {
+                    *last_action = Some(action);
+                }
+            },
+            None,
+        );
+        harness.run();
+        let _ = harness.get_by_label(env!("CARGO_PKG_VERSION"));
+        harness
+            .get_by_label("Ferrosky 99.12.10 ist verfügbar.")
+            .click();
+        harness.run();
+        assert_eq!(
+            *harness.state(),
+            Some(Action::Settings(crate::app::SettingsTab::Updates))
+        );
+    }
 }
 
 #[test]
