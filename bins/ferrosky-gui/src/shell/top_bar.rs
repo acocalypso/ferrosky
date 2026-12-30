@@ -12,6 +12,7 @@ use crate::theme::components::{Button, Chip, Glyph, Status};
 use crate::theme::{self, Theme};
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText, TextStyle};
+use ferrosky_proto::instances::LocalInstanceDto;
 
 /// The version of this program.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -26,6 +27,8 @@ const SINGLE: [Stop; 2] = [Stop::Mount, Stop::Exposure];
 pub(crate) struct TopBar<'a> {
     /// Where this window is connected ("this computer", a host name).
     pub(crate) place: &'a str,
+    /// The running instances on that computer, when there are several.
+    pub(crate) instances: Vec<&'a LocalInstanceDto>,
     /// Connection state in words, shown unless `status` is [`Status::Done`].
     pub(crate) state: &'a str,
     /// State of the connection.
@@ -152,6 +155,7 @@ fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
     if connection.on_hover_text(tooltip).clicked() {
         action = Some(Action::Connection);
     }
+    action = switch(ui, bar).or(action);
     if bar.retry
         && ui
             .add(Button::secondary(language.t("shell-retry")))
@@ -159,6 +163,35 @@ fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
     {
         action = Some(Action::Retry);
     }
+    action
+}
+
+/// The instance this window shows, as a menu of the others.
+fn switch(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
+    let language = bar.language;
+    let current = bar.instances.iter().find(|instance| instance.current)?;
+    let room = ui.ctx().content_rect().width() / 6.0;
+    let button = ui
+        .add(
+            Button::secondary(current.name.as_str())
+                .glyph(Glyph::Chevron)
+                .accessible_name(tr!(
+                    language,
+                    "shell-instance",
+                    name = current.name.as_str()
+                ))
+                .max_width(room),
+        )
+        .on_hover_text(language.t("shell-click-switch-instance"));
+    let mut action = None;
+    egui::Popup::menu(&button).show(|ui| {
+        for instance in &bar.instances {
+            let name = instance.name.as_str();
+            if ui.selectable_label(instance.current, name).clicked() && !instance.current {
+                action = Some(Action::Instance(instance.port));
+            }
+        }
+    });
     action
 }
 

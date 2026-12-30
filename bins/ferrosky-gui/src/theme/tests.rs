@@ -1056,3 +1056,28 @@ fn a_narrow_banner_keeps_its_text_readable() {
         }
     }
 }
+
+/// Windows in light mode reports it with the first frame. The text sizes must survive that, or
+/// the app ends before its window appears.
+#[test]
+fn the_text_styles_do_not_depend_on_the_mode_of_the_system() {
+    for theme in THEMES {
+        for system in [egui::Theme::Light, egui::Theme::Dark] {
+            let ctx = egui::Context::default();
+            apply_tokens(&ctx, &resolve(theme, 1.0, Density::Auto), true);
+            for _ in 0..2 {
+                let input = egui::RawInput {
+                    system_theme: Some(system),
+                    ..egui::RawInput::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    ui.label(
+                        egui::RichText::new("Ferrosky")
+                            .text_style(egui::TextStyle::Name(fonts::style::SECTION.into())),
+                    );
+                });
+                output.textures_delta.clear();
+            }
+        }
+    }
+}

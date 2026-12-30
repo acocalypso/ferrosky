@@ -285,6 +285,8 @@ pub(crate) enum Action {
     Settings(crate::app::SettingsTab),
     /// Open the connection screen.
     Connection,
+    /// Go to the instance with this port on the same computer.
+    Instance(u16),
     /// Retry the connection.
     Retry,
     /// Open the first-run setup again.

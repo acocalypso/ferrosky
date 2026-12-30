@@ -35,7 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         return Ok(());
     }
-    let state = egui_kittest::wgpu::create_render_state(ferrosky_atlas::gpu_setup());
+    let state = egui_kittest::wgpu::create_render_state(ferrosky_atlas::gpu_setup(false));
     println!("{:?}, {} tiles", state.adapter.get_info(), tiles.len());
     let output = state
         .device

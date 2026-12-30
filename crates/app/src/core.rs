@@ -438,7 +438,16 @@ impl Core {
         let activity = crate::activity::Activity::open(&paths.logs, &paths.data);
         let activity_events = bus.subscribe();
 
-        let profiles = Arc::new(ProfileStore::open(&paths.profiles, clock.clone())?);
+        // Several instances show their profile side by side, so each starts with its own name.
+        let first = match instance.name.as_str() {
+            "default" => "Default",
+            name => name,
+        };
+        let profiles = Arc::new(ProfileStore::open_named(
+            &paths.profiles,
+            clock.clone(),
+            first,
+        )?);
         let sim_enabled = sim || config.sim.is_some();
         if sim {
             seed_sim_selection(&profiles);

@@ -16,8 +16,8 @@ use ferrosky_core::coords::{Epoch, Equatorial, Horizontal, PierSide, Site};
 use ferrosky_core::error::{DeviceError, DeviceResult, ErrorKind};
 use ferrosky_core::units::Angle;
 use ferrosky_equipment::{
-    AlignmentMode, DeviceProperty, EquatorialSystem, GuideDirection, MountCaps, MountDriver,
-    MountStatus, TrackingMode, TrackingOffset,
+    AlignmentMode, AxisRate, DeviceProperty, EquatorialSystem, GuideDirection, MountAxis,
+    MountCaps, MountDriver, MountStatus, TrackingMode, TrackingOffset,
 };
 use jiff::Timestamp;
 use serde_json::{Map, Value};
@@ -60,6 +60,16 @@ const NO_CUSTOM_RATE: [&str; 3] = [
 ];
 const GUIDE_NS: &str = "TELESCOPE_TIMED_GUIDE_NS";
 const GUIDE_WE: &str = "TELESCOPE_TIMED_GUIDE_WE";
+const MOTION_NS: &str = "TELESCOPE_MOTION_NS";
+const MOTION_WE: &str = "TELESCOPE_MOTION_WE";
+const SLEW_RATE: &str = "TELESCOPE_SLEW_RATE";
+const MOTION_RATE: &str = "TELESCOPE_MOTION_RATE";
+/// Sidereal rate in degrees per second, the unit of labels such as `8x`.
+const SIDEREAL_DEG_S: f64 = SIDEREAL_AXIS_RATE / 3600.0;
+/// Assumed speed of a step that is only called the fastest one, in degrees per second.
+const FASTEST_DEG_S: f64 = 3.0;
+/// How long a mount may still report motion after a hand move has ended.
+const HAND_MOVE_END: Duration = Duration::from_secs(5);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 const MOTION_START_LIMIT: Duration = Duration::from_secs(10);
 const MOTION_LIMIT: Duration = Duration::from_secs(300);
@@ -111,6 +121,8 @@ pub enum MountCommand {
     TrackingOffset(f64, f64),
     /// Start one timed guide correction.
     Guide(GuideDirection, Duration),
+    /// Turn one axis at a signed rate in degrees per second until told otherwise; 0 stops it.
+    MoveAxis(MountAxis, f64),
 }
 
 /// One validated target vector and its requested member values.
@@ -134,6 +146,9 @@ pub enum MountError {
     /// A guide duration is below one millisecond or exceeds the driver's limit.
     #[error("invalid mount guide duration")]
     InvalidGuideDuration,
+    /// An axis rate is not a finite number.
+    #[error("invalid axis rate")]
+    InvalidRate,
 }
 
 /// Telescope properties for one device in the shared live store.
@@ -228,9 +243,9 @@ impl<'a> MountView<'a> {
             can_set_pier_side: false,
             can_set_tracking: tracking,
             can_set_tracking_offset: tracking && self.custom_rate_writable(),
-            can_move_primary_axis: false,
-            can_move_secondary_axis: false,
-            axis_rates: Vec::new(),
+            can_move_primary_axis: self.motion_writable(MountAxis::Primary),
+            can_move_secondary_axis: self.motion_writable(MountAxis::Secondary),
+            axis_rates: self.axis_rates(),
             tracking_modes,
             alignment_mode: if self.is_on("TELESCOPE_MOUNT_TYPE", "ALTAZ") {
                 AlignmentMode::AltAz
@@ -394,6 +409,7 @@ impl<'a> MountView<'a> {
             MountCommand::Track(mode) => return self.track(mode),
             MountCommand::TrackingOffset(ra, dec) => return self.offset(ra, dec),
             MountCommand::Guide(direction, duration) => self.guide(direction, duration)?,
+            MountCommand::MoveAxis(axis, rate) => return self.move_axis(axis, rate),
         };
         Ok(vec![write])
     }
@@ -572,6 +588,149 @@ impl<'a> MountView<'a> {
         ))
     }
 
+    fn motion_writable(&self, axis: MountAxis) -> bool {
+        let (name, positive, negative) = motion_switches(axis);
+        self.writable(name, VectorKind::Switch, &[positive, negative])
+            .is_some()
+    }
+
+    /// The selectable speeds with their rate in degrees per second.
+    fn speeds(&self) -> Vec<(&str, f64)> {
+        let Some(vector) = self.writable(SLEW_RATE, VectorKind::Switch, &[]) else {
+            return Vec::new();
+        };
+        let mut speeds: Vec<_> = vector
+            .members
+            .iter()
+            .filter_map(|member| {
+                let label = member.label.as_deref().unwrap_or(&member.name);
+                Some((member.name.as_str(), labelled_rate(label)?))
+            })
+            .collect();
+        // Some drivers name the last steps `Half-Max` and `Max` without saying how fast they are.
+        let known = speeds.iter().map(|&(_, rate)| rate).fold(0.0, f64::max);
+        let fastest = FASTEST_DEG_S.max(known);
+        for member in &vector.members {
+            let label = member.label.as_deref().unwrap_or(&member.name);
+            if labelled_rate(label).is_some() {
+                continue;
+            }
+            match label.trim().to_ascii_lowercase().as_str() {
+                "half-max" | "half max" => speeds.push((&member.name, fastest / 2.0)),
+                "max" | "maximum" | "slew_max" => speeds.push((&member.name, fastest)),
+                _ => {}
+            }
+        }
+        speeds
+    }
+
+    fn motion_rate_range(&self) -> Option<AxisRate> {
+        let vector = self.writable(MOTION_RATE, VectorKind::Number, &["MOTION_RATE"])?;
+        let member = vector.members.iter().find(|m| m.name == "MOTION_RATE")?;
+        let limits = member.number.as_ref()?;
+        let max = limits.max.filter(|max| max.is_finite() && *max > 0.0)?;
+        Some(AxisRate {
+            min_deg_s: limits.min.unwrap_or(0.0).clamp(0.0, max),
+            max_deg_s: max,
+        })
+    }
+
+    fn axis_rates(&self) -> Vec<AxisRate> {
+        if !self.motion_writable(MountAxis::Primary) && !self.motion_writable(MountAxis::Secondary)
+        {
+            return Vec::new();
+        }
+        if let Some(range) = self.motion_rate_range() {
+            return vec![range];
+        }
+        let mut rates: Vec<_> = self.speeds().into_iter().map(|(_, rate)| rate).collect();
+        if rates.is_empty() {
+            // The driver moves at one speed of its own, which it does not tell.
+            rates.push(FASTEST_DEG_S);
+        }
+        rates.sort_by(f64::total_cmp);
+        rates.dedup();
+        rates
+            .into_iter()
+            .map(|rate| AxisRate {
+                min_deg_s: rate,
+                max_deg_s: rate,
+            })
+            .collect()
+    }
+
+    /// Writes that make the axis turn as asked; none when it already does.
+    fn move_axis(&self, axis: MountAxis, rate: f64) -> Result<Vec<MountWrite>, MountError> {
+        if !rate.is_finite() {
+            return Err(MountError::InvalidRate);
+        }
+        let (name, positive, negative) = motion_switches(axis);
+        if !self.motion_writable(axis) {
+            return Err(MountError::Unsupported(name));
+        }
+        let moving = self.is_on(name, positive) || self.is_on(name, negative);
+        let halt = || {
+            self.write(
+                name,
+                [positive, negative].map(|member| (member, MemberValue::Switch(false))),
+            )
+        };
+        if rate == 0.0 {
+            return Ok(if moving { vec![halt()] } else { Vec::new() });
+        }
+        self.check_not_parked()?;
+        let direction = if rate > 0.0 { positive } else { negative };
+        let speed = self.speed_write(rate.abs())?;
+        if speed.is_none() && self.is_on(name, direction) {
+            return Ok(Vec::new());
+        }
+        let mut writes = Vec::new();
+        // Drivers take a new speed or direction over reliably only from a standing axis.
+        if moving {
+            writes.push(halt());
+        }
+        writes.extend(speed);
+        writes.push(self.switch(name, direction)?);
+        Ok(writes)
+    }
+
+    /// The write that selects the speed closest to `rate`, unless it is selected already.
+    fn speed_write(&self, rate: f64) -> Result<Option<MountWrite>, MountError> {
+        if let Some(range) = self.motion_rate_range() {
+            let rate = rate.clamp(range.min_deg_s, range.max_deg_s);
+            let current = self.number(MOTION_RATE, "MOTION_RATE");
+            if current.is_some_and(|current| (current - rate).abs() <= rate * 0.01) {
+                return Ok(None);
+            }
+            return self.numbers(MOTION_RATE, [("MOTION_RATE", rate)]).map(Some);
+        }
+        let nearest = self
+            .speeds()
+            .into_iter()
+            .min_by(|(_, left), (_, right)| (left - rate).abs().total_cmp(&(right - rate).abs()));
+        match nearest {
+            Some((name, _)) if !self.is_on(SLEW_RATE, name) => {
+                self.switch(SLEW_RATE, name).map(Some)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Whether the direction switches show a hand move.
+    fn hand_move(&self) -> bool {
+        [MountAxis::Primary, MountAxis::Secondary]
+            .into_iter()
+            .any(|axis| {
+                let (name, positive, negative) = motion_switches(axis);
+                self.is_on(name, positive) || self.is_on(name, negative)
+            })
+    }
+
+    /// Whether the mount itself is on its way to a target or to its park position.
+    fn driving(&self) -> bool {
+        self.busy(PARK) || EQUATORIAL.iter().any(|&(name, _, _)| self.busy(name))
+    }
+
     fn check_not_parked(&self) -> Result<(), MountError> {
         if self.is_parked(self.slewing(false)) {
             return Err(MountError::Parked);
@@ -609,14 +768,7 @@ impl<'a> MountView<'a> {
     fn slewing(&self, coordinate_motion: bool) -> bool {
         coordinate_motion
             || EQUATORIAL.iter().any(|&(name, _, _)| self.busy(name))
-            || [
-                ("TELESCOPE_MOTION_WE", "MOTION_WEST"),
-                ("TELESCOPE_MOTION_WE", "MOTION_EAST"),
-                ("TELESCOPE_MOTION_NS", "MOTION_NORTH"),
-                ("TELESCOPE_MOTION_NS", "MOTION_SOUTH"),
-            ]
-            .iter()
-            .any(|&(name, member)| self.is_on(name, member))
+            || self.hand_move()
         // Horizontal Busy can indicate ordinary tracking on an alt-az mount.
     }
 
@@ -734,6 +886,56 @@ impl<'a> MountView<'a> {
     }
 }
 
+/// The direction vector of an axis with its positive and negative member.
+const fn motion_switches(axis: MountAxis) -> (&'static str, &'static str, &'static str) {
+    match axis {
+        MountAxis::Primary => (MOTION_WE, "MOTION_EAST", "MOTION_WEST"),
+        MountAxis::Secondary => (MOTION_NS, "MOTION_NORTH", "MOTION_SOUTH"),
+    }
+}
+
+/// Rate of a speed step in degrees per second: `8x` counts in sidereal rates, and the four
+/// standard names of INDI stand for their usual speeds.
+fn labelled_rate(label: &str) -> Option<f64> {
+    let label = label.trim().to_ascii_lowercase();
+    let multiple = match label.as_str() {
+        "guide" | "slew_guide" => 1.0,
+        "centering" | "slew_centering" => 8.0,
+        "find" | "slew_find" => 64.0,
+        _ => label.strip_suffix('x')?.trim().parse().ok()?,
+    };
+    (multiple > 0.0 && f64::is_finite(multiple)).then_some(multiple * SIDEREAL_DEG_S)
+}
+
+/// The clock of the mount. INDI reports the time that was last set and does not let it run, so
+/// it counts from the moment it arrived.
+#[derive(Debug, Default)]
+struct MountClock {
+    reported: Option<Timestamp>,
+    since: Option<Instant>,
+}
+
+impl MountClock {
+    /// A time that the driver already had before this connection may be of any age.
+    const fn starting_from(reported: Option<Timestamp>) -> Self {
+        Self {
+            reported,
+            since: None,
+        }
+    }
+
+    fn read(&mut self, reported: Option<Timestamp>, now: Instant) -> Option<Timestamp> {
+        if reported != self.reported {
+            self.reported = reported;
+            self.since = Some(now);
+        }
+        let elapsed = now.saturating_duration_since(self.since?);
+        reported?
+            .checked_add(jiff::SignedDuration::try_from(elapsed).ok()?)
+            .ok()
+    }
+}
+
 fn latitude(value: f64) -> bool {
     (-90.0..=90.0).contains(&value)
 }
@@ -765,7 +967,7 @@ impl CoordinateMotion {
         self.previous = Some((position, received));
     }
 
-    /// Suppresses the coordinate jump caused by a model sync.
+    /// Suppresses the coordinate jump of a model sync or of the first reports after connecting.
     pub fn suppress_after_sync(&mut self, now: Instant) {
         self.suppress_until = now.checked_add(Duration::from_secs(3));
         self.previous = None;
@@ -790,6 +992,9 @@ pub struct IndiMount {
     pending: Option<PendingMotion>,
     guide_deadlines: [Option<Instant>; 2],
     at_home: bool,
+    /// When the last hand move was commanded.
+    moved_at: Option<Instant>,
+    mount_clock: MountClock,
     used: Option<DeviceUse>,
 }
 
@@ -812,6 +1017,8 @@ impl IndiMount {
             pending: None,
             guide_deadlines: [None; 2],
             at_home: false,
+            moved_at: None,
+            mount_clock: MountClock::default(),
             used: None,
         }
     }
@@ -926,6 +1133,7 @@ impl MountDriver for IndiMount {
     async fn connect(&mut self) -> DeviceResult<()> {
         let mut snapshot = self.wait_for_definition().await?;
         let generation = snapshot.generation;
+        let clock_before = MountView::new(&snapshot.properties, &self.device).utc();
         self.used = Some(self.client.use_device(&self.device));
         let connecting =
             !MountView::new(&snapshot.properties, &self.device).is_on("CONNECTION", "CONNECT");
@@ -967,6 +1175,9 @@ impl MountDriver for IndiMount {
         }
         self.connected = Some(generation);
         self.motion = CoordinateMotion::default();
+        self.motion.suppress_after_sync(Instant::now());
+        self.mount_clock = MountClock::starting_from(clock_before);
+        self.moved_at = None;
         self.pending = None;
         self.guide_deadlines = [None; 2];
         self.at_home = false;
@@ -1020,6 +1231,7 @@ impl MountDriver for IndiMount {
         let mut status = mount
             .status(utc, self.motion.is_moving(now))
             .map_err(mount_error)?;
+        status.utc = self.mount_clock.read(mount.utc(), now);
         status.pulse_guiding = false;
         for (property, deadline) in [GUIDE_NS, GUIDE_WE]
             .into_iter()
@@ -1171,6 +1383,25 @@ impl MountDriver for IndiMount {
         }
     }
 
+    async fn move_axis(&mut self, axis: MountAxis, rate_deg_s: f64) -> DeviceResult<()> {
+        let snapshot = self.snapshot_connected().await?;
+        let mount = MountView::new(&snapshot.properties, &self.device);
+        if rate_deg_s != 0.0 {
+            let ending = self.moved_at.is_some_and(|at| at.elapsed() < HAND_MOVE_END);
+            if self.pending.is_some() || (mount.driving() && !mount.hand_move() && !ending) {
+                return Err(DeviceError::busy("the mount is already moving"));
+            }
+        }
+        let writes = mount
+            .plan(MountCommand::MoveAxis(axis, rate_deg_s), self.clock.now())
+            .map_err(mount_error)?;
+        if rate_deg_s != 0.0 || !writes.is_empty() {
+            self.moved_at = Some(Instant::now());
+            self.at_home = false;
+        }
+        self.send(&snapshot, writes).await
+    }
+
     async fn properties(&mut self) -> DeviceResult<Vec<DeviceProperty>> {
         let snapshot = self.snapshot_connected().await?;
         Ok(properties(&snapshot.properties, &self.device))
@@ -1317,9 +1548,9 @@ fn mount_error(error: MountError) -> DeviceError {
     let kind = match &error {
         MountError::MissingCoordinates => ErrorKind::Driver,
         MountError::Unsupported(_) => ErrorKind::NotSupported,
-        MountError::InvalidCoordinates | MountError::InvalidGuideDuration => {
-            ErrorKind::InvalidArgument
-        }
+        MountError::InvalidCoordinates
+        | MountError::InvalidGuideDuration
+        | MountError::InvalidRate => ErrorKind::InvalidArgument,
         MountError::Parked => ErrorKind::Conflict,
     };
     DeviceError::new(kind, error.to_string()).with_source(error)
@@ -1414,6 +1645,139 @@ mod tests {
                 .capabilities()
                 .can_set_tracking_offset
         );
+    }
+
+    const NS: &str = r#"<defSwitchVector device="mount" name="TELESCOPE_MOTION_NS" perm="rw" rule="AtMostOne" state="Idle"><defSwitch name="MOTION_NORTH">Off</defSwitch><defSwitch name="MOTION_SOUTH">Off</defSwitch></defSwitchVector>"#;
+
+    fn motion_wires(east: &str, selected: &str) -> [String; 3] {
+        let speed = |name: &str, label: &str| {
+            let state = if name == selected { "On" } else { "Off" };
+            format!(r#"<defSwitch name="{name}" label="{label}">{state}</defSwitch>"#)
+        };
+        [
+            NS.to_owned(),
+            format!(
+                r#"<defSwitchVector device="mount" name="TELESCOPE_MOTION_WE" perm="rw" rule="AtMostOne" state="Idle"><defSwitch name="MOTION_WEST">Off</defSwitch><defSwitch name="MOTION_EAST">{east}</defSwitch></defSwitchVector>"#
+            ),
+            format!(
+                r#"<defSwitchVector device="mount" name="TELESCOPE_SLEW_RATE" perm="rw" rule="OneOfMany" state="Ok">{}{}{}{}</defSwitchVector>"#,
+                speed("1x", "1x"),
+                speed("8x", "600x"),
+                speed("SLEW_MAX", "800x"),
+                speed("SLEWCUSTOM", "Custom")
+            ),
+        ]
+    }
+
+    fn motion_store(east: &str, selected: &str) -> PropertyStore {
+        let wires = motion_wires(east, selected);
+        store(&wires.each_ref().map(String::as_str))
+    }
+
+    fn names(writes: &[MountWrite]) -> Vec<(&str, &str, bool)> {
+        writes
+            .iter()
+            .flat_map(|write| {
+                write.values.iter().map(|(member, value)| {
+                    (
+                        write.key.name.as_str(),
+                        member.as_str(),
+                        *value == MemberValue::Switch(true),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_axis_moves_at_the_nearest_labelled_speed_and_repeats_send_nothing() {
+        let now: Timestamp = "2026-11-19T20:00:00Z".parse().unwrap();
+        let properties = motion_store("Off", "1x");
+        let mount = MountView::new(&properties, "mount");
+        let caps = mount.capabilities();
+        assert!(caps.can_move_primary_axis && caps.can_move_secondary_axis);
+        // The label counts, not the name; the custom speed is unknown and left out.
+        let rates: Vec<_> = caps.axis_rates.iter().map(|rate| rate.max_deg_s).collect();
+        assert_eq!(rates.len(), 3);
+        assert!((rates[2] - 800.0 * SIDEREAL_DEG_S).abs() < 1e-9);
+
+        let plan = |mount: MountView<'_>, axis, rate| {
+            mount.plan(MountCommand::MoveAxis(axis, rate), now).unwrap()
+        };
+        let writes = plan(mount, MountAxis::Primary, 3.4);
+        assert_eq!(
+            names(&writes),
+            [
+                (SLEW_RATE, "SLEW_MAX", true),
+                (MOTION_WE, "MOTION_EAST", true)
+            ]
+        );
+        assert_eq!(
+            names(&plan(mount, MountAxis::Secondary, -SIDEREAL_DEG_S)),
+            [(MOTION_NS, "MOTION_SOUTH", true)]
+        );
+        assert_eq!(plan(mount, MountAxis::Primary, 0.0).len(), 0);
+
+        let properties = motion_store("On", "SLEW_MAX");
+        let mount = MountView::new(&properties, "mount");
+        assert!(mount.hand_move());
+        assert_eq!(plan(mount, MountAxis::Primary, 3.4).len(), 0);
+        let halt = [
+            (MOTION_WE, "MOTION_EAST", false),
+            (MOTION_WE, "MOTION_WEST", false),
+        ];
+        assert_eq!(names(&plan(mount, MountAxis::Primary, 0.0)), halt);
+        let turned = plan(mount, MountAxis::Primary, -3.4);
+        assert_eq!(names(&turned)[..2], halt);
+        assert_eq!(names(&turned)[2..], [(MOTION_WE, "MOTION_WEST", true)]);
+        for write in turned {
+            let definition = properties.get(&write.key.device, &write.key.name).unwrap();
+            assert!(PreparedWrite::new(definition, write.values).is_ok());
+        }
+    }
+
+    #[test]
+    fn steps_without_a_number_and_a_rate_in_degrees_are_understood() {
+        assert!((labelled_rate("Centering").unwrap() - 8.0 * SIDEREAL_DEG_S).abs() < 1e-12);
+        assert!((labelled_rate("0.25x").unwrap() - 0.25 * SIDEREAL_DEG_S).abs() < 1e-12);
+        assert_eq!(labelled_rate("Custom"), None);
+        let steps = r#"<defSwitchVector device="mount" name="TELESCOPE_SLEW_RATE" perm="rw" rule="OneOfMany" state="Ok"><defSwitch name="0" label="48x">On</defSwitch><defSwitch name="8" label="Half-Max">Off</defSwitch><defSwitch name="9" label="Max">Off</defSwitch></defSwitchVector>"#;
+        let properties = store(&[NS, steps]);
+        let rates = MountView::new(&properties, "mount")
+            .capabilities()
+            .axis_rates;
+        assert_eq!(rates.len(), 3);
+        assert!((rates[1].max_deg_s - FASTEST_DEG_S / 2.0).abs() < 1e-12);
+
+        let range = r#"<defNumberVector device="mount" name="TELESCOPE_MOTION_RATE" perm="rw" state="Ok"><defNumber name="MOTION_RATE" format="%g" min="0" max="5" step="0.1">1</defNumber></defNumberVector>"#;
+        let properties = store(&[NS, range]);
+        let mount = MountView::new(&properties, "mount");
+        assert!((mount.capabilities().axis_rates[0].max_deg_s - 5.0).abs() < 1e-12);
+        let writes = mount.move_axis(MountAxis::Secondary, 9.0).unwrap();
+        assert_eq!(writes[0].values[0].1, MemberValue::Number(5.0));
+        assert_eq!(
+            mount.move_axis(MountAxis::Primary, 1.0),
+            Err(MountError::Unsupported(MOTION_WE))
+        );
+    }
+
+    #[test]
+    fn the_time_of_the_driver_runs_on_from_the_moment_it_arrived() {
+        let start = Instant::now();
+        let later = start + Duration::from_secs(45);
+        let time: Timestamp = "2026-11-19T20:00:00Z".parse().unwrap();
+        // Set by us or read from the mount while connecting: it runs on.
+        let mut clock = MountClock::starting_from(None);
+        assert_eq!(clock.read(Some(time), start), Some(time));
+        assert_eq!(
+            clock.read(Some(time), later).unwrap().duration_since(time),
+            jiff::SignedDuration::from_secs(45)
+        );
+        // Left over from an earlier connection: nobody knows how old it is.
+        let mut clock = MountClock::starting_from(Some(time));
+        assert_eq!(clock.read(Some(time), start), None);
+        let set: Timestamp = "2026-11-19T20:10:00Z".parse().unwrap();
+        assert_eq!(clock.read(Some(set), later), Some(set));
     }
 
     #[test]

@@ -95,7 +95,7 @@ impl DeviceProvider for AsiProvider {
         Some(DeviceDescriptor::new(id, UNKNOWN_NAME, BACKEND, kind))
     }
 
-    fn open(&self, ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
+    fn open(&self, mut ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
         Box::pin(async move {
             if ctx.descriptor.backend != BACKEND || !is_camera(ctx.kind) {
                 return Err(DeviceError::not_supported("ASI equipment slot"));
@@ -109,6 +109,16 @@ impl DeviceProvider for AsiProvider {
                 }
                 _ => String::new(),
             };
+            // A device from the profile that no search has seen yet still goes by its real name.
+            if ctx.descriptor.name == UNKNOWN_NAME
+                && let Ok(found) = self.discover(ctx.kind).await
+                && let Some(found) = found
+                    .into_iter()
+                    .find(|found| found.id == ctx.descriptor.id)
+            {
+                ctx.descriptor.name = found.name;
+                ctx.descriptor.driver_info = found.driver_info;
+            }
             let camera = AsiCamera::new(self.path.clone(), key, model)?;
             let handle = spawn_camera(camera, ctx);
             Ok(AnyHandle::Camera(handle))

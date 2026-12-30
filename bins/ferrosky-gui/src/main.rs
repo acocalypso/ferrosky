@@ -46,6 +46,7 @@ mod settings_panel;
 mod setup;
 mod shell;
 mod solver_settings;
+mod startup;
 mod surveys;
 mod targets;
 #[cfg(test)]
@@ -56,7 +57,11 @@ mod viewer;
 
 use eframe::egui;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> std::process::ExitCode {
+    startup::guard(run)
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     // An invalid flag opens the connection screen with the message instead of failing
     // silently in a windowed process without a console.
     let flag = match launch::parse(std::env::args().skip(1)) {
@@ -78,7 +83,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
-            wgpu_setup: ferrosky_atlas::gpu_setup(),
+            wgpu_setup: ferrosky_atlas::gpu_setup(startup::software()),
             ..Default::default()
         },
         viewport: egui::ViewportBuilder::default()

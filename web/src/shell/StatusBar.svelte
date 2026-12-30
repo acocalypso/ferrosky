@@ -12,6 +12,7 @@
   import { Icon, IconButton, type IconName } from "$ui";
   import { jobName } from "./alerts";
   import { areaOfJob } from "./routes";
+  import InstanceSwitch from "./InstanceSwitch.svelte";
   import StopSlot from "./StopSlot.svelte";
   import { theme } from "./theme.svelte";
 
@@ -116,10 +117,8 @@
 <header class={["bar", !online && "offline"]}>
   <div class="who">
     <Icon name={online ? "connect" : "disconnect"} />
-    <span class="name">
-      <span class="sr-only">{t(online ? "shell.connected" : "shell.notConnected")}</span>
-      {name}{#if host}<span class="host">{` · ${host}`}</span>{/if}
-    </span>
+    <span class="sr-only">{t(online ? "shell.connected" : "shell.notConnected")}</span>
+    <InstanceSwitch {name} {host} />
     {#if version}<span class="version"><span class="sr-only">Ferrosky </span>{version}</span>{/if}
     {#if news}
       <a class="news" href="#/system/update" aria-label={news.label} title={news.label}>
@@ -176,12 +175,6 @@
     font-weight: var(--weight-strong);
   }
 
-  .name {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
   .version {
     flex: none;
     color: var(--color-ink-muted);
@@ -209,11 +202,6 @@
 
   a:hover {
     background: var(--color-hover);
-  }
-
-  .host {
-    color: var(--color-ink-muted);
-    font-weight: var(--weight-body);
   }
 
   .actions {
@@ -324,13 +312,6 @@
   @media (max-height: 500px) and (min-width: 600px) {
     .who {
       flex: none;
-    }
-
-    .name {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      clip-path: inset(50%);
     }
   }
 </style>

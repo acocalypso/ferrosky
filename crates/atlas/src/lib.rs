@@ -27,16 +27,30 @@ pub fn j2000(ra_deg: f64, dec_deg: f64) -> Point {
 mod tests;
 
 /// Cap the requested texture size to the adapter limit (7680 on the Pi 5).
+///
+/// `software` draws with the processor, for computers whose graphics driver does not work.
 #[cfg(feature = "gpu")]
 #[must_use]
-pub fn gpu_setup() -> egui_wgpu::WgpuSetup {
+pub fn gpu_setup(software: bool) -> egui_wgpu::WgpuSetup {
     let mut setup = egui_wgpu::WgpuSetupCreateNew::without_display_handle();
+    if software {
+        setup.native_adapter_selector = Some(std::sync::Arc::new(|adapters, _| {
+            adapters
+                .iter()
+                .find(|adapter| adapter.get_info().device_type == egui_wgpu::wgpu::DeviceType::Cpu)
+                .cloned()
+                .ok_or_else(|| "this system cannot draw without a graphics card".to_owned())
+        }));
+    }
     let descriptor = setup.device_descriptor;
     setup.device_descriptor = std::sync::Arc::new(move |adapter| {
         let mut desc = descriptor(adapter);
+        // Nothing here needs compute shaders or storage buffers, which OpenGL drivers of old
+        // graphics chips lack, so an adapter that offers less is accepted.
         desc.required_limits = egui_wgpu::wgpu::Limits::downlevel_defaults()
             .using_resolution(adapter.limits())
-            .using_alignment(adapter.limits());
+            .using_alignment(adapter.limits())
+            .or_worse_values_from(&adapter.limits());
         desc
     });
     egui_wgpu::WgpuSetup::CreateNew(setup)

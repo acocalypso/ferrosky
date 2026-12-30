@@ -205,6 +205,18 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     {
         println!("ferroskyd: initial admin token (shown once): {t}");
     }
+    // Whoever opens this file with a double click was most likely looking for the desktop app.
+    if cfg!(windows)
+        && !cli.desktop
+        && !cli.child
+        && !cli.service
+        && std::io::IsTerminal::is_terminal(&std::io::stdout())
+    {
+        println!(
+            "ferroskyd: this is the background service of Ferrosky, without a window of its own. \
+             To see and control your equipment, open \"Ferrosky\" from the Start menu."
+        );
+    }
     if cli.print_token && first_token.is_none() {
         let name = format!("cli-{}", jiff_secs());
         let t = tokens.create(&name, Scope::Admin, Some(Duration::from_hours(24)))?;

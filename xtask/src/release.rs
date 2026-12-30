@@ -58,6 +58,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     for (path, name) in &private {
         flags.push(format!("--remap-path-prefix={path}={name}"));
     }
+    let windows = target
+        .as_deref()
+        .map_or(cfg!(windows), |target| target.contains("windows"));
+    if windows {
+        // The C runtime of Visual Studio is not part of Windows, so the programs bring their own.
+        flags.push("-Ctarget-feature=+crt-static".into());
+    }
     build(&root, &flags, &PROGRAMS, target.as_deref())?;
 
     let builds = env::var_os("CARGO_TARGET_DIR")
@@ -72,13 +79,8 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     dir.push("release");
-    let windows = target
-        .as_deref()
-        .map_or(cfg!(windows), |target| target.contains("windows"));
     let mut programs = PROGRAMS.to_vec();
     if windows {
-        // The 32-bit C runtime is not part of Windows, so the helper brings its own.
-        flags.push("-Ctarget-feature=+crt-static".into());
         build(&root, &flags, &[HELPER], Some(HELPER_TARGET))
             .map_err(|err| format!("{err} (needs `rustup target add {HELPER_TARGET}`)"))?;
         let name = format!("{HELPER}.exe");

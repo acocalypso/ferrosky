@@ -229,6 +229,15 @@ impl ProfileStore {
     /// Open (or initialise) the store in `dir`. Creates a `Default` profile when empty and
     /// activates the profile with the newest `last_used_at`.
     pub fn open(dir: &Path, clock: Arc<dyn Clock>) -> Result<Self, ProfileError> {
+        Self::open_named(dir, clock, "Default")
+    }
+
+    /// Like [`Self::open`], with the name of the profile that an empty store starts with.
+    pub fn open_named(
+        dir: &Path,
+        clock: Arc<dyn Clock>,
+        first: &str,
+    ) -> Result<Self, ProfileError> {
         std::fs::create_dir_all(dir)?;
         let mut profiles = HashMap::new();
         for entry in std::fs::read_dir(dir)? {
@@ -267,7 +276,7 @@ impl ProfileStore {
             let now = clock.now();
             let p = Profile {
                 id: Uuid::now_v7(),
-                name: "Default".into(),
+                name: first.into(),
                 description: String::new(),
                 created_at: now,
                 last_used_at: now,

@@ -221,6 +221,25 @@ fn opening_an_instance_leads_there() {
 }
 
 #[test]
+fn the_top_bar_offers_the_running_instances() {
+    let mut panel = loaded("standalone");
+    let running: Vec<_> = panel.running().iter().map(|one| one.port).collect();
+    assert!(running.len() > 1);
+    let other = panel
+        .running()
+        .iter()
+        .find(|one| !one.current)
+        .map(|one| (one.port, one.name.clone(), one.main))
+        .unwrap();
+    assert_eq!(panel.open(1), None, "no such instance");
+    let (port, name, main) = other;
+    let open = Action::Open { name, main };
+    assert_eq!(panel.open(port), Some(open));
+    assert_eq!(panel.open(port), None, "one at a time");
+    assert_eq!(Panel::default().running().len(), 0);
+}
+
+#[test]
 fn a_blocked_button_says_why() {
     let mut panel = loaded("standalone");
     panel.name = "Kamera_3".to_owned();

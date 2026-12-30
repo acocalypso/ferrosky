@@ -163,3 +163,13 @@ app-exit-local = Ferrosky läuft bei aktiven Aufträgen oder Guiding im Hintergr
 app-exit-independent = Ferrosky auf dem verbundenen Computer und seine Aufträge laufen nach dem Schließen des Fensters weiter.
 app-exit-close = Fenster schließen
 app-exit-stay = Geöffnet lassen
+app-start-graphics =
+    Ferrosky kann sein Fenster nicht zeichnen. Bitte aktualisiere den Treiber der Grafikkarte. Bis dahin kannst du Ferrosky im Browser benutzen.
+
+    { $reason }
+
+    Ein Bericht liegt in { $folder }
+app-start-failed =
+    Ferrosky musste sich wegen eines Fehlers beenden. Bitte melde ihn auf GitHub und hänge die neueste Datei aus diesem Ordner an: { $folder }
+
+    { $reason }

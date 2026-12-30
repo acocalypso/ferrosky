@@ -1002,8 +1002,12 @@ impl App {
             }
             Update::Instances(update) => {
                 let language = self.interface.language;
+                let opened = matches!(*update, crate::platform::instances::Update::Opened(_));
                 if let Some(door) = self.instances.apply(*update, language) {
                     self.open_instance(ctx, door);
+                } else if opened && self.shell.nav.area != Area::Settings {
+                    // The page that would say it is not open.
+                    self.notice = self.instances.problem().map(str::to_owned);
                 }
             }
             Update::Updates(update) => {
@@ -2020,6 +2024,7 @@ impl App {
         });
         self.settings_poll(ctx);
         self.host_load_poll(ctx);
+        self.instances_poll(ctx);
         self.plugin_poll(ctx);
         if self.shell.nav.area != Area::Rig {
             self.rig_release_jog(ctx);

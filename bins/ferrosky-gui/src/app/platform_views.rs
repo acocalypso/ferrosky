@@ -87,12 +87,35 @@ impl App {
         let language = self.interface.language;
         let ready = self.platform_ready();
         for action in self.instances.show(ui, language, ready) {
-            if let Some(client) = self.client.clone() {
-                self.dispatch(ctx, async move {
-                    let device = crate::remote::this_computer();
-                    Update::Instances(Box::new(action.execute(client, device).await))
-                });
-            }
+            self.run_instances(ctx, action);
+        }
+    }
+
+    fn run_instances(&self, ctx: &egui::Context, action: crate::platform::instances::Action) {
+        if let Some(client) = self.client.clone() {
+            self.dispatch(ctx, async move {
+                let device = crate::remote::this_computer();
+                Update::Instances(Box::new(action.execute(client, device).await))
+            });
+        }
+    }
+
+    /// Keep the instance switch in the top bar up to date.
+    pub(super) fn instances_poll(&mut self, ctx: &egui::Context) {
+        if self.platform_ready()
+            && self.client.is_some()
+            && let Some(action) = self.instances.watch(ctx)
+        {
+            self.run_instances(ctx, action);
+        }
+    }
+
+    /// Go to another instance, chosen in the top bar.
+    pub(super) fn switch_instance(&mut self, ctx: &egui::Context, port: u16) {
+        if self.daemon_ready()
+            && let Some(action) = self.instances.open(port)
+        {
+            self.run_instances(ctx, action);
         }
     }
 

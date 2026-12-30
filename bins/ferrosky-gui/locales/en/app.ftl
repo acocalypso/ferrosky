@@ -163,3 +163,13 @@ app-exit-local = Ferrosky keeps running in the background while jobs or guiding 
 app-exit-independent = Closing this window does not stop Ferrosky on the connected computer or its jobs.
 app-exit-close = Close window
 app-exit-stay = Keep open
+app-start-graphics =
+    Ferrosky found no way to draw its window. Please update the driver of the graphics card. You can use Ferrosky in the browser until then.
+
+    { $reason }
+
+    A report is in { $folder }
+app-start-failed =
+    Ferrosky had to close because of an error. Please report it on GitHub and attach the newest file of this folder: { $folder }
+
+    { $reason }

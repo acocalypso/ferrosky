@@ -77,7 +77,7 @@ impl DeviceProvider for ZwoProvider {
         Some(descriptor)
     }
 
-    fn open(&self, ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
+    fn open(&self, mut ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
         Box::pin(async move {
             let (family, key) = descriptor_id(ctx.kind, &ctx.descriptor)
                 .ok_or_else(|| DeviceError::invalid("invalid ZWO device descriptor"))?;
@@ -88,6 +88,16 @@ impl DeviceProvider for ZwoProvider {
                 }
                 _ => String::new(),
             };
+            // A device from the profile that no search has seen yet still goes by its real name.
+            if ctx.descriptor.name == UNKNOWN_NAME
+                && let Ok(found) = self.discover(ctx.kind).await
+                && let Some(found) = found
+                    .into_iter()
+                    .find(|found| found.id == ctx.descriptor.id)
+            {
+                ctx.descriptor.name = found.name;
+                ctx.descriptor.driver_info = found.driver_info;
+            }
             let directory = self.directory.clone();
             Ok(match family {
                 Family::Eaf => AnyHandle::Focuser(spawn_focuser(

@@ -143,6 +143,14 @@ impl Theme {
 /// named families of the text styles exist only from the pass after the fonts are installed.
 pub(crate) fn apply_tokens(ctx: &egui::Context, tokens: &Tokens, reduce_motion: bool) {
     fonts::install(ctx, tokens.text.medium_body);
+    // egui keeps one style for light and one for dark and follows the system from the first frame.
+    // The choice is made here, or a system in the other mode gets a style without our text sizes,
+    // and egui panics on a missing one.
+    ctx.set_theme(if tokens.theme == Theme::Day {
+        egui::Theme::Light
+    } else {
+        egui::Theme::Dark
+    });
     ctx.set_visuals(visuals(tokens));
     let text_styles = fonts::text_styles(tokens);
     ctx.global_style_mut(|style| {

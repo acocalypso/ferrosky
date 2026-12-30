@@ -4,7 +4,7 @@ members = ["crates/*", "bins/*", "examples/rust-client", "examples/plugin-hello"
 
 [workspace.package]
 authors = ["Christian Wöhrle"]
-version = "0.2.53"
+version = "0.2.54"
 edition = "2024"
 license = "MPL-2.0"
 publish = false
@@ -46,7 +46,7 @@ ferrosky-app = { path = "crates/app", default-features = false }
 # The MCP endpoint is the `mcp` feature (on by default in ferroskyd).
 ferrosky-api = { path = "crates/api", default-features = false }
 ferrosky-testkit = { path = "crates/testkit" }
-ferrosky-proto = { path = "crates/proto", version = "0.2.53" }
+ferrosky-proto = { path = "crates/proto", version = "0.2.54" }
 ferrosky-coord = { path = "crates/coord" }
 ferrosky-client = { path = "crates/client" }
 ferrosky-guide-engine = { path = "crates/guide-engine" }
@@ -60,9 +60,9 @@ ferrosky-gnss = { path = "crates/gnss" }
 ferrosky-planetarium = { path = "crates/planetarium" }
 ferrosky-mcp = { path = "crates/mcp" }
 ferrosky-livestack = { path = "crates/livestack" }
-ferrosky-plugin-meta = { path = "crates/plugin-meta", version = "0.2.53" }
-ferrosky-framering = { path = "crates/framering", version = "0.2.53" }
-ferrosky-plugin = { path = "crates/plugin", version = "0.2.53" }
+ferrosky-plugin-meta = { path = "crates/plugin-meta", version = "0.2.54" }
+ferrosky-framering = { path = "crates/framering", version = "0.2.54" }
+ferrosky-plugin = { path = "crates/plugin", version = "0.2.54" }
 
 # external
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "fs"] }
@@ -144,3 +144,41 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# The crates that compute: their tests simulate whole nights of guiding and stacking. Checks for
+# overflow and debug assertions stay on.
+[profile.dev.package.ferrosky-astrometry]
+opt-level = 1
+
+[profile.dev.package.ferrosky-autofocus]
+opt-level = 1
+
+[profile.dev.package.ferrosky-core]
+opt-level = 1
+
+[profile.dev.package.ferrosky-dev-sim]
+opt-level = 1
+
+[profile.dev.package.ferrosky-framering]
+opt-level = 1
+
+[profile.dev.package.ferrosky-guide-engine]
+opt-level = 1
+
+[profile.dev.package.ferrosky-guiding]
+opt-level = 1
+
+[profile.dev.package.ferrosky-image]
+opt-level = 1
+
+[profile.dev.package.ferrosky-imageio]
+opt-level = 1
+
+[profile.dev.package.ferrosky-livestack]
+opt-level = 1
+
+[profile.dev.package.ferrosky-platesolve]
+opt-level = 1
+
+[profile.dev.package.ferrosky-polar]
+opt-level = 1

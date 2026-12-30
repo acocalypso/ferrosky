@@ -10,6 +10,27 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.54] - 2026-12-30
+
+### Added
+
+- Mounts connected through INDI can be moved by hand with the direction pad, at the speeds that their driver offers. This also makes the
+  automatic polar alignment available for them.
+- When several instances run on a computer, the top bar shows the name of the current one and leads to the others, in the desktop app and the
+  web interface.
+- The desktop program has the Ferrosky icon. When `ferroskyd.exe` is opened directly, it says that it is the background service.
+
+### Fixed
+
+- The desktop app starts when Windows is set to light mode. Before, it closed at once without a message.
+- The programs for Windows no longer need the Visual C++ runtime, which a fresh Windows does not have.
+- If the graphics card cannot draw the desktop app, it starts again without it. If that fails too, a window says why, and a report is saved.
+- The warning about a wrong clock of an INDI mount no longer appears by itself. INDI keeps the time that was last set and does not let it run,
+  so the difference grew every second.
+- An INDI mount is not reported as moving because of its first coordinates after connecting.
+- A new instance names its first profile after itself, so several instances no longer all show "Default".
+- ZWO cameras, filter wheels and focusers from the profile show their model instead of "ZWO camera" after a restart.
+
 ## [0.2.53] - 2026-12-29
 
 ### Fixed

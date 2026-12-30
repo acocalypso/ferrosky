@@ -172,6 +172,19 @@ fn collapsed_rail_exposes_all_destination_names() {
     let _ = harness.get_by_label("Settings");
 }
 
+/// Two running instances, the first one shown here.
+fn instances() -> Vec<ferrosky_proto::instances::LocalInstanceDto> {
+    [("camera-with-a-long-name", true), ("slave1", false)]
+        .map(|(name, here)| {
+            serde_json::from_value(serde_json::json!({
+                "name": name, "port": if here { 7420 } else { 7421 }, "state": "running", "current": here, "main": here,
+                "managed": !here, "busy": false, "role": "standalone",
+            }))
+            .unwrap()
+        })
+        .into()
+}
+
 /// Draw the top bar with `chips` and `safety` and report the last action.
 fn bar(
     ctx: &egui::Context,
@@ -179,10 +192,12 @@ fn bar(
     safety: &Safety,
     language: Language,
 ) -> Option<Action> {
+    let instances = instances();
     top_bar::show(
         &mut crate::test_window::root(ctx),
         &top_bar::TopBar {
             place: "this computer",
+            instances: instances.iter().collect(),
             state: "Connected",
             status: Status::Done,
             retry: false,
@@ -198,6 +213,37 @@ fn bar(
             load: Some(load()),
         },
     )
+}
+
+#[test]
+fn the_top_bar_leads_to_another_instance() {
+    let mut styled = false;
+    let mut harness = Harness::builder().with_size([810., 550.]).build_ctx_state(
+        move |ctx, action: &mut Option<Action>| {
+            if !styled {
+                Theme::Dark.apply(ctx);
+                styled = true;
+                ctx.request_repaint();
+                return;
+            }
+            let new = bar(
+                ctx,
+                &chips::Chips::default(),
+                &Safety::default(),
+                Language::German,
+            );
+            *action = new.or(*action);
+        },
+        None,
+    );
+    harness.run_steps(3);
+    harness
+        .get_by_label("Instanz camera-with-a-long-name")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("slave1").click();
+    harness.run_steps(3);
+    assert_eq!(*harness.state(), Some(Action::Instance(7421)));
 }
 
 #[test]

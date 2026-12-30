@@ -26,7 +26,23 @@ struct Shape {
 /// file name -> message (or `-term`) id -> shape
 type Locale = BTreeMap<String, BTreeMap<String, Shape>>;
 
+/// The icon of the program file, which Explorer and the task bar show.
+fn embed_icon() {
+    const ICON: &str = "../../assets/icons/windows/ferrosky.ico";
+    println!("cargo::rerun-if-changed={ICON}");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(ICON);
+    winresource::WindowsResource::new()
+        .set_icon(path.to_str().expect("the icon path is UTF-8"))
+        .set("FileDescription", "Ferrosky")
+        .compile_for("ferrosky-gui")
+        .expect("cannot embed the icon");
+}
+
 fn main() {
+    embed_icon();
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
         .join("locales");
     println!("cargo:rerun-if-changed={}", root.display());

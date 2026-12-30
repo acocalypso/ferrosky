@@ -29,6 +29,8 @@ mod tests;
 
 /// How often the open page reads the list: the daemon sends no events about other instances.
 const REFRESH: Duration = Duration::from_secs(2);
+/// How often the list is read for the switch in the top bar while the page is closed.
+const WATCH: Duration = Duration::from_secs(20);
 /// Name length the daemon accepts for instances and groups.
 const NAME_MAX: usize = 32;
 
@@ -298,6 +300,8 @@ pub(crate) struct Panel {
     state: Option<Result<Box<Reading>, Failure>>,
     loading: bool,
     next_load: Option<Instant>,
+    /// When the last answer to a load came.
+    heard: Option<Instant>,
     /// The action in flight.
     working: Option<Action>,
     question: Option<Question>,
@@ -329,6 +333,7 @@ impl Panel {
         match update {
             Update::Loaded(result) => {
                 self.loading = false;
+                self.heard = Some(Instant::now());
                 self.next_load = Some(Instant::now() + REFRESH);
                 // A group being set up restarts instances: keep what is known meanwhile.
                 if result.is_ok() || !matches!(self.state, Some(Ok(_))) {
@@ -398,6 +403,64 @@ impl Panel {
         self.said = None;
         self.working = Some(action.clone());
         actions.push(action);
+    }
+
+    /// Whether to read the list now for the switch in the top bar.
+    pub(crate) fn watch(&mut self, ctx: &egui::Context) -> Option<Action> {
+        if self.loading {
+            return None;
+        }
+        let wait = self
+            .heard
+            .map_or(Duration::ZERO, |at| WATCH.saturating_sub(at.elapsed()));
+        if !wait.is_zero() {
+            ctx.request_repaint_after(wait);
+            return None;
+        }
+        self.loading = true;
+        Some(Action::Load)
+    }
+
+    /// The running instances for the top bar; empty when there is nothing to choose.
+    pub(crate) fn running(&self) -> Vec<&LocalInstanceDto> {
+        let Some(Ok(reading)) = &self.state else {
+            return Vec::new();
+        };
+        let running: Vec<_> = reading
+            .list
+            .instances
+            .iter()
+            .filter(|instance| instance.current || instance.state == LocalInstanceState::Running)
+            .collect();
+        if running.len() > 1 && running.iter().any(|instance| instance.current) {
+            running
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Go to another instance from outside the page.
+    pub(crate) fn open(&mut self, port: u16) -> Option<Action> {
+        if self.working.is_some() {
+            return None;
+        }
+        let running = self.running();
+        let instance = running.iter().find(|instance| instance.port == port)?;
+        let action = Action::Open {
+            name: instance.name.clone(),
+            main: instance.main,
+        };
+        self.said = None;
+        self.working = Some(action.clone());
+        Some(action)
+    }
+
+    /// Why the last action failed.
+    pub(crate) fn problem(&self) -> Option<&str> {
+        match &self.said {
+            Some((Severity::Danger, text)) => Some(text),
+            _ => None,
+        }
     }
 
     /// Draw the page. `connected` is false without a usable connection.

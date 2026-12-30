@@ -162,6 +162,11 @@ impl App {
             } else {
                 place
             },
+            instances: if self.usable() {
+                self.instances.running()
+            } else {
+                Vec::new()
+            },
             state,
             status,
             retry: self.local_job.is_none()
@@ -413,6 +418,7 @@ impl App {
                 self.launch.open = false;
             }
             Action::Connection => self.launch.open(self.setup_preferences.auto_connect),
+            Action::Instance(port) => self.switch_instance(ctx, port),
             Action::Retry if self.link == Link::Local => self.connect_local(ctx),
             Action::Retry => self.reconnect(ctx),
             Action::Setup => self.setup.open(&self.setup_preferences),
