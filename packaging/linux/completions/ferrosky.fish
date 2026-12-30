@@ -44,6 +44,7 @@ complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l web -d 'Oper
 off\t''"
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l mcp -d 'Let AI programs connect (MCP)' -r -f -a "on\t''
 off\t''"
+complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l indi -d 'Install the INDI server and these driver packages, separated by commas, for example `indi-eqmod,indi-gphoto`. `server` installs the server with its own drivers only (Linux)' -r
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l instance -d 'Running local instance whose registered port is used' -r
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l url -d 'Daemon root URL, overriding the local instance' -r
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l token -d 'API token with the admin scope' -r

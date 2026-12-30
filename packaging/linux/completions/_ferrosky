@@ -32,6 +32,7 @@ _ferrosky() {
 _arguments "${_arguments_options[@]}" : \
 '--web=[Operate Ferrosky from a browser on this computer and in the network]:WEB:(on off)' \
 '--mcp=[Let AI programs connect (MCP)]:MCP:(on off)' \
+'*--indi=[Install the INDI server and these driver packages, separated by commas, for example \`indi-eqmod,indi-gphoto\`. \`server\` installs the server with its own drivers only (Linux)]:PACKAGES:_default' \
 '--instance=[Running local instance whose registered port is used]:INSTANCE:_default' \
 '--url=[Daemon root URL, overriding the local instance]:URL:_default' \
 '--token=[API token with the admin scope]:TOKEN:_default' \
@@ -39,7 +40,7 @@ _arguments "${_arguments_options[@]}" : \
 '--start[Start the daemon now and with the computer, without asking (Linux)]' \
 '--firewall[Open the port in the firewall of this computer, without asking (ufw or firewalld)]' \
 '--password-stdin[Read the access password as one line from standard input, if none is set yet]' \
-'(--web --mcp --start --firewall --password-stdin)--status[Only show the current state]' \
+'(--web --mcp --start --firewall --password-stdin --indi)--status[Only show the current state]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0

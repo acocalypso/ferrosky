@@ -50,12 +50,17 @@ sudo ferrosky setup
 `ferrosky setup` starts Ferrosky as a service, asks who may connect, and shows the address and how to sign in a
 phone or another computer. With a desktop you can skip it: the app starts Ferrosky by itself.
 
+It also asks whether a mount or another device runs through INDI, and installs the INDI server with the drivers you choose, for
+example `indi-eqmod` for HEQ5 and EQ6 mounts. Later: `sudo ferrosky setup --indi indi-eqmod`.
+
 ## Arch Linux, CachyOS
 
 ```sh
 sudo pacman -U ferrosky-*.pkg.tar.zst
 sudo ferrosky setup
 ```
+
+The setup can install the INDI server. Further drivers are in the AUR as `libindi-<name>`, for example `libindi-eqmod`.
 
 ## Another Linux desktop
 

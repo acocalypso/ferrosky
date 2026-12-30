@@ -176,6 +176,7 @@ fi
 write_control 'adduser, ca-certificates, debconf (>= 0.5) | debconf-2.0, init-system-helpers, systemd' 'Headless astrophotography acquisition daemon
  Ferrosky provides equipment control, image acquisition and an HTTP API for
  operating an astrophotography rig.' "$@"
+echo 'Suggests: indi-bin' >> "$root/DEBIAN/control"
 if "$split"; then
     # Pre-release G2 builds shipped the daemon as ferrosky-daemon.
     cat >> "$root/DEBIAN/control" <<EOF

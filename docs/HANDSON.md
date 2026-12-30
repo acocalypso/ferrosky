@@ -107,7 +107,8 @@ over USB, whether a driver for them is installed and otherwise what to install.
 
 On Linux many mounts and accessories work through **INDI**:
 
-1. If `indiserver` is missing, Ferrosky shows the command that installs it. Then choose **Search again**.
+1. `sudo ferrosky setup` installs the INDI server and the drivers you choose. Without it, Ferrosky shows the command. Then choose
+   **Search again**.
 2. Keep **Started by Ferrosky**. Suggested drivers for your USB devices are at the top. For all others type the model, for example
    `GEM28`, and choose **Add**. Drivers of other makers (INDI 3rd party) appear as soon as their package is installed.
 3. **Save and start**, then choose the device above. If a driver does not find its device, choose the serial port yourself.

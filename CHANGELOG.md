@@ -18,6 +18,9 @@ under a new version heading.
   automatic polar alignment available for them.
 - When several instances run on a computer, the top bar shows the name of the current one and leads to the others, in the desktop app and the
   web interface.
+- `sudo ferrosky setup` asks whether devices run through INDI. It installs the server, lists the driver packages of Debian, Ubuntu and
+  Raspberry Pi OS, for example `indi-eqmod` for HEQ5 and EQ6 mounts, and installs the ones that are chosen. On Arch Linux it installs the
+  server and names the command for drivers from the AUR. `--indi` does the same without questions.
 - The desktop program has the Ferrosky icon. When `ferroskyd.exe` is opened directly, it says that it is the background service.
 
 ### Fixed

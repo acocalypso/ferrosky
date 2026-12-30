@@ -22,6 +22,8 @@ use crate::daemon::{Host, NotRunning, block_on};
 use crate::i18n::{Language, say};
 use crate::{password, qr};
 
+mod indi;
+
 /// How long a daemon that was just started may take to answer.
 const START: Duration = Duration::from_secs(40);
 
@@ -43,8 +45,12 @@ pub(super) struct Setup {
     /// Read the access password as one line from standard input, if none is set yet.
     #[arg(long)]
     password_stdin: bool,
+    /// Install the INDI server and these driver packages, separated by commas, for example
+    /// `indi-eqmod,indi-gphoto`. `server` installs the server with its own drivers only (Linux).
+    #[arg(long, value_delimiter = ',', value_name = "PACKAGES")]
+    indi: Vec<String>,
     /// Only show the current state.
-    #[arg(long, conflicts_with_all = ["web", "mcp", "start", "firewall", "password_stdin"])]
+    #[arg(long, conflicts_with_all = ["web", "mcp", "start", "firewall", "password_stdin", "indi"])]
     status: bool,
     #[command(flatten)]
     host: Host,
@@ -288,9 +294,14 @@ fn offer_firewall(
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "the questions in the order the user sees them"
+)]
 pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     let language = Language::detect();
-    let given = args.web.is_some() || args.mcp.is_some() || args.password_stdin;
+    let given =
+        args.web.is_some() || args.mcp.is_some() || args.password_stdin || !args.indi.is_empty();
     let asks = !given && !args.status && std::io::stdin().is_terminal();
     if !given && !asks && !args.status && !args.start {
         bail!(say!(language, "cli-setup-no-terminal"));
@@ -303,8 +314,17 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
             client.access_status().await?,
         ))
     })?;
+    // INDI runs on the computer of the daemon, so another computer cannot install it.
+    let indi_here = cfg!(target_os = "linux") && args.host.url.is_none();
+    if !indi_here && !args.indi.is_empty() {
+        bail!(say!(language, "cli-setup-indi-by-hand"));
+    }
     if args.status {
-        return Ok(summary(language, &web, &mcp, access.password_set));
+        let mut text = summary(language, &web, &mcp, access.password_set);
+        if indi_here && let Some((line, _)) = indi::state(language, &client) {
+            let _ = write!(text, "\n{line}");
+        }
+        return Ok(text);
     }
 
     let want = |switch: Option<Switch>, question: &str, default: bool| match switch {
@@ -359,8 +379,19 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     if web_on == Some(true) || (args.firewall && web.enabled) {
         offer_firewall(args, language, asks, &web)?;
     }
+    let indi_next = if indi_here {
+        indi::offer(language, asks, &client, &args.indi)?
+    } else {
+        None
+    };
 
     let mut text = summary(language, &web, &mcp, access.password_set);
+    if indi_here && let Some((line, _)) = indi::state(language, &client) {
+        let _ = write!(text, "\n{line}");
+    }
+    if let Some(next) = indi_next {
+        let _ = write!(text, "\n\n{next}");
+    }
     if web_on == Some(true)
         && let Some(steps) = way_in(language, &web, access)
     {

@@ -27,7 +27,8 @@ _gui=(
 package_ferrosky() {
     pkgdesc='Astrophotography suite: daemon for the equipment, command line and web interface'
     depends=(ca-certificates glibc gcc-libs systemd)
-    optdepends=('ferrosky-gui: desktop app')
+    optdepends=('ferrosky-gui: desktop app'
+                'libindi: mounts, focusers and other devices through INDI')
     install=ferrosky.install
     backup=(etc/ferrosky/setup.toml)
 

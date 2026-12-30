@@ -110,7 +110,8 @@ Geräte am USB, ob ein Treiber für sie installiert ist und sonst, was du instal
 
 Unter Linux laufen viele Montierungen und Zubehörteile über **INDI**:
 
-1. Fehlt `indiserver`, zeigt Ferrosky den Befehl zum Installieren. Wähle danach **Erneut suchen**.
+1. `sudo ferrosky setup` installiert den INDI-Server und die Treiber, die du auswählst. Ohne das zeigt Ferrosky den Befehl dafür. Wähle
+   danach **Erneut suchen**.
 2. Lass **Von Ferrosky gestartet** stehen. Vorschläge für deine USB-Geräte stehen oben. Für alle anderen gib das Modell ein, zum
    Beispiel `GEM28`, und wähle **Hinzufügen**. Treiber anderer Hersteller (INDI 3rd party) erscheinen, sobald ihr Paket installiert ist.
 3. **Speichern und starten**, dann oben das Gerät wählen. Findet ein Treiber sein Gerät nicht, wähle den seriellen Anschluss selbst.
