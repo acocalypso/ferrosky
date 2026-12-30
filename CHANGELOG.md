@@ -15,7 +15,7 @@ under a new version heading.
 ### Fixed
 
 - Every picture of a session took 256 KB of memory until Ferrosky ended, because its full histogram was kept. It is now stored packed.
-- On Linux the idle service takes 18 MB of memory instead of 66 MB. Waiting events are stored once and in small slots, and the description of
+- On Linux the idle service takes 53 MB of memory instead of 113 MB, on a Raspberry Pi 5 49 MB instead of 106 MB. Waiting events are stored once and in small slots, and the description of
   the interface for programs is only built when a program asks for it.
 - With one instance that has its own name, the desktop app no longer shows this name twice in the top bar.
 - App and web interface on a phone: while the keyboard is open, the bar with the areas makes room, so that the search shows its results.
