@@ -31,7 +31,7 @@ use crate::events::Event;
 use bytes::Bytes;
 use delivery::{Ledger, Worker, send_direct};
 use ferrosky_core::CancellationToken;
-use ferrosky_core::bus::{EventBus, Stamped};
+use ferrosky_core::bus::{EventBus, Stamped, Subscription};
 use ferrosky_core::clock::Clock;
 use ferrosky_notify::{ChannelKind, Message, NotifyError, Severity, Violation};
 use ferrosky_proto::{
@@ -496,7 +496,7 @@ impl NotificationService {
 
 /// Maps bus events to queue entries.
 struct Observer {
-    rx: broadcast::Receiver<Stamped<Event>>,
+    rx: Subscription<Event>,
     mapper: Mapper,
     store: Arc<ChannelStore>,
     reports: Arc<ReportStore>,
@@ -584,7 +584,7 @@ impl Observer {
 
 /// Feeds the recorder and stores finished reports.
 struct SessionTask {
-    rx: broadcast::Receiver<Stamped<Event>>,
+    rx: Subscription<Event>,
     commands: mpsc::Receiver<SessionCommand>,
     recorder: Recorder,
     reports: Arc<ReportStore>,

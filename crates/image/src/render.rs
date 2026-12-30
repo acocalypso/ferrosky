@@ -187,7 +187,7 @@ pub fn render(
             .into_iter()
             .map(|hist| {
                 stretch_lut(
-                    &from_histogram(hist, wk.w as u32, wk.h as u32, frame.bit_depth),
+                    &from_histogram(&hist, wk.w as u32, wk.h as u32, frame.bit_depth),
                     p,
                 )
             })

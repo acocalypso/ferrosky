@@ -34,8 +34,70 @@ pub struct Statistics {
     pub min_count: u64,
     /// Number of pixels equal to `max`.
     pub max_count: u64,
-    /// Full 65 536-bin histogram.
-    pub histogram: Arc<[u32; BINS]>,
+    /// Exact histogram.
+    pub histogram: Histogram,
+}
+
+/// Exact counts of all 65 536 values, packed: every image of a session keeps its statistics, and
+/// the plain table takes 256 KiB. Few values occur in most frames.
+///
+/// Each count is a variable-length number (seven bits per byte, low bits first). A zero is
+/// followed by the length of the run of zeros.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Histogram(Arc<[u8]>);
+
+impl Histogram {
+    fn pack(counts: &[u32; BINS]) -> Self {
+        fn put(out: &mut Vec<u8>, mut value: u32) {
+            while value >= 0x80 {
+                out.push(value as u8 | 0x80);
+                value >>= 7;
+            }
+            out.push(value as u8);
+        }
+        let mut out = Vec::new();
+        for run in counts.chunk_by(|a, b| *a == 0 && *b == 0) {
+            put(&mut out, run[0]);
+            if run[0] == 0 {
+                put(&mut out, run.len() as u32);
+            }
+        }
+        Self(out.into())
+    }
+
+    /// The values that occur, in ascending order, with their number of pixels.
+    pub fn counts(&self) -> impl Iterator<Item = (u16, u32)> + '_ {
+        let mut bytes = self.0.iter();
+        let mut take = move || {
+            let (mut value, mut shift) = (0u32, 0);
+            loop {
+                let byte = *bytes.next()?;
+                value |= u32::from(byte & 0x7f) << shift;
+                if byte < 0x80 {
+                    return Some(value);
+                }
+                shift += 7;
+            }
+        };
+        let mut next = 0u32;
+        std::iter::from_fn(move || {
+            loop {
+                let count = take()?;
+                if count == 0 {
+                    next += take()?;
+                } else {
+                    next += 1;
+                    return Some(((next - 1) as u16, count));
+                }
+            }
+        })
+    }
+
+    /// Size in memory in bytes.
+    #[must_use]
+    pub fn packed_bytes(&self) -> usize {
+        self.0.len()
+    }
 }
 
 pub(crate) fn zero_hist() -> Box<[u32; BINS]> {
@@ -93,7 +155,7 @@ fn middle_pair(items: impl Iterator<Item = (u64, u64)>, n: u64) -> (u64, u64) {
 
 /// Build [`Statistics`] from a histogram.
 pub(crate) fn from_histogram(
-    hist: Box<[u32; BINS]>,
+    hist: &[u32; BINS],
     width: u32,
     height: u32,
     bit_depth: u8,
@@ -111,12 +173,12 @@ pub(crate) fn from_histogram(
         max: 0,
         min_count: 0,
         max_count: 0,
-        histogram: Arc::from(hist),
+        histogram: Histogram::pack(hist),
     };
     if n == 0 {
         return s;
     }
-    let h = &s.histogram;
+    let h = hist;
     let sum: u64 = h
         .iter()
         .enumerate()
@@ -163,7 +225,7 @@ pub(crate) fn from_histogram(
 /// Compute statistics for a frame. `pixels.len()` is the pixel count used.
 #[must_use]
 pub fn statistics(pixels: &[u16], width: u32, height: u32, bit_depth: u8) -> Statistics {
-    from_histogram(histogram(pixels), width, height, bit_depth)
+    from_histogram(&histogram(pixels), width, height, bit_depth)
 }
 
 /// Re-bin the histogram into `bins` equal bins over `[0, 2^bit_depth)` (for `/stats?bins=`).
@@ -172,11 +234,9 @@ pub fn histogram_bins(stats: &Statistics, bins: u32) -> Vec<u64> {
     let bins = bins.max(1) as usize;
     let range = 1u64 << stats.bit_depth.clamp(1, 16);
     let mut out = vec![0u64; bins];
-    for (v, &c) in stats.histogram.iter().enumerate() {
-        if c != 0 {
-            let b = ((v as u64 * bins as u64) / range).min(bins as u64 - 1);
-            out[b as usize] += u64::from(c);
-        }
+    for (v, c) in stats.histogram.counts() {
+        let b = ((u64::from(v) * bins as u64) / range).min(bins as u64 - 1);
+        out[b as usize] += u64::from(c);
     }
     out
 }
@@ -247,6 +307,24 @@ mod tests {
         let b = histogram_bins(&st, 256);
         assert_eq!(b.len(), 256);
         assert_eq!(b.iter().sum::<u64>(), 100_000);
+    }
+
+    #[test]
+    fn packed_histogram_is_exact_and_small() {
+        let mut sparse = vec![0u16; 70_000];
+        sparse.extend([1, 1, 3, 40_000, 65_535]);
+        // A 12-bit camera scaled to 16 bits, and the worst case with every value.
+        let camera: Vec<u16> = lcg(500_000, 4096).iter().map(|v| v * 16).collect();
+        let all = lcg(1_000_001, 65536);
+        for (pixels, most) in [(&sparse, 40), (&camera, 16_000), (&all, 80_000)] {
+            let packed = statistics(pixels, pixels.len() as u32, 1, 16).histogram;
+            let mut plain = histogram(pixels);
+            for (value, count) in packed.counts() {
+                assert_eq!(std::mem::take(&mut plain[usize::from(value)]), count);
+            }
+            assert!(plain.iter().all(|&count| count == 0));
+            assert!(packed.packed_bytes() <= most, "{}", packed.packed_bytes());
+        }
     }
 
     #[test]

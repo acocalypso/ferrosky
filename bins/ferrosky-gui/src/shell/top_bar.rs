@@ -172,11 +172,16 @@ fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
 /// Width of the window from which the switch says that it shows an instance.
 const LABELLED: f32 = 1100.0;
 
-/// The first profile of an instance bears its name, which the switch beside it shows already.
+/// The first profile of an instance bears its name, which the bar shows already.
 fn named_like_instance(profile: &str, bar: &TopBar<'_>) -> bool {
     bar.instances
         .iter()
         .any(|instance| instance.current && instance.name.eq_ignore_ascii_case(profile))
+        // Without a switch the place itself begins with the name of the instance.
+        || bar
+            .place
+            .split_once(", ")
+            .is_some_and(|(name, _)| name.eq_ignore_ascii_case(profile))
 }
 
 /// The instance this window shows, as a menu of the others.

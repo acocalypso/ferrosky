@@ -313,6 +313,26 @@ test("a killed daemon shows offline and recovers by itself", async ({ page }) =>
   }
 });
 
+test("an open phone keyboard leaves the room of the areas to the search", async ({ page }) => {
+  const daemon = await startDaemon();
+  try {
+    await page.setViewportSize({ width: 411, height: 866 });
+    await page.goto(`${daemon.url}/#/atlas`);
+    const areas = page.getByRole("navigation", { name: "Areas" });
+    await expect(areas).toBeVisible();
+    await page.getByRole("button", { name: "Find an object" }).click();
+    // The keyboard of Android shrinks the page to about this height.
+    await page.setViewportSize({ width: 411, height: 578 });
+    await expect(page.getByRole("searchbox").or(page.getByRole("textbox")).first()).toBeFocused();
+    await expect(areas).toBeHidden();
+    await shot(page, "keyboard");
+    await page.setViewportSize({ width: 411, height: 866 });
+    await expect(areas).toBeVisible();
+  } finally {
+    await daemon.stop();
+  }
+});
+
 test("the production build has no gallery and no inline script", async ({ page }) => {
   const daemon = await startDaemon();
   try {

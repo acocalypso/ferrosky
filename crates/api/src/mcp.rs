@@ -9,6 +9,7 @@
 
 use crate::auth::{Principal, PrincipalKind};
 use crate::dispatch::InProcessBackend;
+use crate::docs::Document;
 use crate::problem::ApiProblem;
 use axum::Router;
 use axum::body::Body;
@@ -171,7 +172,7 @@ fn follow(endpoint: Arc<Endpoint>) {
 }
 
 /// Build the `/mcp` route. `api` is the `/api/v1` router without authentication.
-pub(crate) fn mount(core: &CoreHandle, api: Router, openapi: &str) -> MethodRouter {
+pub(crate) fn mount(core: &CoreHandle, api: Router, openapi: Document) -> MethodRouter {
     let endpoint = Arc::new(Endpoint {
         core: core.clone(),
         backend: Arc::new(InProcessBackend::new(core.clone(), api, openapi)),

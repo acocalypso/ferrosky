@@ -1942,7 +1942,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-api"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "axum",
@@ -2042,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-app"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2137,7 +2137,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-ascom"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "bytemuck",
  "ferrosky-ascom-model",
@@ -2156,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-ascom-model"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "thiserror 2.0.24",
@@ -2164,7 +2164,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-astrometry"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "jiff",
@@ -2173,7 +2173,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-atlas"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2190,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-autofocus"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "criterion",
  "ferrosky-core",
@@ -2205,7 +2205,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-catalog"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "criterion",
  "hex",
@@ -2221,7 +2221,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-client"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "axum",
  "bytes",
@@ -2246,7 +2246,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-coord"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "axum",
  "ferrosky-client",
@@ -2266,7 +2266,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-core"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "jiff",
  "parking_lot 0.13.0",
@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-alpaca"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "axum",
  "bytes",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-gphoto"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2324,7 +2324,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-hub"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2337,7 +2337,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-mgen"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2353,7 +2353,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-onstep"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-peer"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-client",
  "ferrosky-coord",
@@ -2389,7 +2389,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-serial"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2403,7 +2403,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-sim"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2420,7 +2420,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-weather"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2434,7 +2434,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-devhost"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-ascom",
  "ferrosky-core",
@@ -2445,7 +2445,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-e2e"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2474,7 +2474,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-equipment"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2494,7 +2494,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-example-plugin-hello"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-plugin",
  "ferrosky-plugin-meta",
@@ -2505,7 +2505,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-expr"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "jiff",
  "libm",
@@ -2518,7 +2518,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-files"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "cap-std",
  "ferrosky-core",
@@ -2530,7 +2530,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-framering"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "criterion",
  "libc",
@@ -2540,7 +2540,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-gnss"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-dev-serial",
  "jiff",
@@ -2553,7 +2553,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-gui"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "bytemuck",
  "eframe",
@@ -2600,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-guide-engine"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "criterion",
  "flate2",
@@ -2616,7 +2616,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-guiding"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "fancy-regex 0.22.0",
  "ferrosky-core",
@@ -2641,7 +2641,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-hips"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "tempfile",
@@ -2650,7 +2650,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-image"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "bytes",
  "criterion",
@@ -2668,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-imageio"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "base64 0.23.1",
  "criterion",
@@ -2687,7 +2687,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-imaging"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "bytes",
  "ferrosky-astrometry",
@@ -2708,7 +2708,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-indi"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -2730,7 +2730,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-livestack"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "bytes",
  "criterion",
@@ -2744,7 +2744,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-mcp"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "axum",
@@ -2776,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-nina-import"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-autofocus",
  "ferrosky-profile",
@@ -2792,7 +2792,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-notify"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2810,7 +2810,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-planetarium"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2823,7 +2823,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-platesolve"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "bytes",
  "ferrosky-core",
@@ -2847,7 +2847,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-plugin"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "axum",
  "axum-server",
@@ -2868,7 +2868,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-plugin-meta"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "flate2",
  "hex",
@@ -2887,7 +2887,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-polar"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-polar-adjust"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-profile"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-autofocus",
  "ferrosky-core",
@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-proto"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "hex",
  "jiff",
@@ -2952,7 +2952,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-raw"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "jiff",
@@ -2961,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-rust-example"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "ferrosky-client",
@@ -2973,7 +2973,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-scheduler"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "criterion",
  "ferrosky-astrometry",
@@ -2994,7 +2994,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-asi"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3007,7 +3007,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-atik"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3022,7 +3022,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-canon"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3040,7 +3040,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-fli"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3054,7 +3054,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-host"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ciborium",
  "ferrosky-core",
@@ -3078,7 +3078,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-moravian"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3092,7 +3092,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-oasis"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3106,7 +3106,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-player-one"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3117,7 +3117,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-qhy"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3131,7 +3131,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-sbig"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3145,7 +3145,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-svbony"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3156,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-touptek"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3170,7 +3170,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-zwo"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3183,7 +3183,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sequencer"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "futures",
  "hex",
@@ -3201,7 +3201,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-testkit"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "ferrosky-app",
@@ -3215,7 +3215,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-usb"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "core-foundation 0.10.1",
  "io-kit-sys",
@@ -3225,7 +3225,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-win-service"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "tokio-util",
@@ -3234,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "ferroskyd"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "anyhow",
  "clap",
@@ -9044,7 +9044,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.2.54"
+version = "0.2.55"
 dependencies = [
  "ferrosky-api",
  "ferrosky-catalog",

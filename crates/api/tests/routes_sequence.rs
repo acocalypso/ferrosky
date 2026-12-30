@@ -505,8 +505,7 @@ async fn replaces_a_node_in_place_and_rejects_stale_unknown_and_root_replacement
     shutdown(&rig.core, Duration::from_secs(3)).await;
 }
 
-type EventReceiver =
-    tokio::sync::broadcast::Receiver<ferrosky_core::bus::Stamped<ferrosky_app::Event>>;
+type EventReceiver = ferrosky_core::bus::Subscription<ferrosky_app::Event>;
 
 /// The revision that the next `sequence.changed` event reports.
 async fn next_revision(events: &mut EventReceiver) -> String {

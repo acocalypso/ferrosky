@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ferrosky_core::CancellationToken;
-use ferrosky_core::bus::{EventBus, Stamped};
+use ferrosky_core::bus::{EventBus, Subscription};
 use ferrosky_core::clock::ManualClock;
 use ferrosky_core::coords::{Epoch, Equatorial, Horizontal, PierSide};
 use ferrosky_core::error::{DeviceError, DeviceResult, ErrorKind};
@@ -25,7 +25,6 @@ use ferrosky_core::units::Angle;
 use ferrosky_equipment::*;
 use futures::future::BoxFuture;
 use parking_lot::Mutex;
-use tokio::sync::broadcast::Receiver;
 
 const POLL: Duration = Duration::from_millis(10);
 
@@ -33,7 +32,7 @@ fn desc(kind: DeviceKind, id: &str) -> DeviceDescriptor {
     DeviceDescriptor::new(id, format!("Mock {id}"), "mock", kind)
 }
 
-fn bus() -> (EventBus<EquipmentEvent>, Receiver<Stamped<EquipmentEvent>>) {
+fn bus() -> (EventBus<EquipmentEvent>, Subscription<EquipmentEvent>) {
     let b = EventBus::new(256, Arc::new(ManualClock::default()));
     let rx = b.subscribe();
     (b, rx)
@@ -46,7 +45,7 @@ fn ctx(kind: DeviceKind, id: &str, b: &EventBus<EquipmentEvent>) -> ActorCtx {
     c
 }
 
-fn events(rx: &mut Receiver<Stamped<EquipmentEvent>>) -> Vec<EquipmentEvent> {
+fn events(rx: &mut Subscription<EquipmentEvent>) -> Vec<EquipmentEvent> {
     let mut v = Vec::new();
     while let Ok(e) = rx.try_recv() {
         v.push(e.event);
@@ -244,7 +243,7 @@ impl CameraDriver for MockCamera {
 async fn camera() -> (
     CameraHandle,
     Arc<Mutex<CamShared>>,
-    Receiver<Stamped<EquipmentEvent>>,
+    Subscription<EquipmentEvent>,
 ) {
     let (b, rx) = bus();
     let shared = Arc::new(Mutex::new(CamShared {
@@ -846,7 +845,7 @@ async fn mount(
 ) -> (
     MountHandle,
     Arc<Mutex<MountShared>>,
-    Receiver<Stamped<EquipmentEvent>>,
+    Subscription<EquipmentEvent>,
 ) {
     let (b, rx) = bus();
     let s = Arc::new(Mutex::new(MountShared {
@@ -1317,7 +1316,7 @@ impl DeviceProvider for MockProvider {
     }
 }
 
-fn manager(fail: bool) -> (DeviceManager, Receiver<Stamped<EquipmentEvent>>) {
+fn manager(fail: bool) -> (DeviceManager, Subscription<EquipmentEvent>) {
     let (b, rx) = bus();
     let m = DeviceManager::new(ManagerConfig {
         emitter: b.emitter(|e| e),

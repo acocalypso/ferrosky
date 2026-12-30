@@ -10,6 +10,16 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.55] - 2026-12-30
+
+### Fixed
+
+- Every picture of a session took 256 KB of memory until Ferrosky ended, because its full histogram was kept. It is now stored packed.
+- On Linux the idle service takes 18 MB of memory instead of 66 MB. Waiting events are stored once and in small slots, and the description of
+  the interface for programs is only built when a program asks for it.
+- With one instance that has its own name, the desktop app no longer shows this name twice in the top bar.
+- App and web interface on a phone: while the keyboard is open, the bar with the areas makes room, so that the search shows its results.
+
 ## [0.2.54] - 2026-12-30
 
 ### Added
@@ -837,7 +847,9 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - API v1 foundations: REST, WebSocket events, jobs and the OpenAPI and AsyncAPI documents.
   - Secure daemon transport.
 
-[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.53...HEAD
+[Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.55...HEAD
+[0.2.55]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.55
+[0.2.54]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.54
 [0.2.53]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.53
 [0.2.52]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.52
 [0.2.51]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.51

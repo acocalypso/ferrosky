@@ -118,7 +118,7 @@ impl Activity {
     /// Follow the events of the daemon until `shutdown`.
     pub(crate) fn follow(
         &self,
-        mut events: tokio::sync::broadcast::Receiver<ferrosky_core::bus::Stamped<Event>>,
+        mut events: ferrosky_core::bus::Subscription<Event>,
         host: impl Fn() -> ferrosky_proto::platform::SystemMetricsDto + Send + 'static,
         shutdown: CancellationToken,
     ) {

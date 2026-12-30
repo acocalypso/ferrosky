@@ -4,7 +4,7 @@
 //! Route table, layer stack and shared response helpers used by the route modules.
 
 use crate::auth::{AuthConfig, TokenVerifier, auth_layer, cors_layer, scoped};
-use crate::docs::docs_router_with;
+use crate::docs::{Document, docs_router_with};
 use crate::extract::{IfMatch, Json, PreferWait};
 use crate::problem::{ApiProblem, request_context};
 use anyhow::Context as _;
@@ -61,13 +61,13 @@ pub fn router(core: CoreHandle) -> Router {
     let ws = crate::ws::source::route(&core);
     let sequence = crate::routes::sequence::SequenceApi::new(&core);
     let web = core.web().clone();
-    let doc = crate::docs::openapi();
+    let doc = Document::new(crate::docs::openapi);
     #[cfg(feature = "mcp")]
     let mcp: Option<McpMount> = {
         let mcp_core = core.clone();
-        let document = doc.to_json().unwrap_or_default();
+        let document = doc.clone();
         Some(Box::new(move |api: Router| {
-            crate::mcp::mount(&mcp_core, api, &document)
+            crate::mcp::mount(&mcp_core, api, document)
         }))
     };
     #[cfg(not(feature = "mcp"))]
@@ -77,7 +77,7 @@ pub fn router(core: CoreHandle) -> Router {
             .with_state(core.clone())
             .layer(Extension(sequence))
             .layer(axum::middleware::from_fn_with_state(core, note_request)),
-        doc,
+        &doc,
         ws,
         stack,
         Some(web),
@@ -433,7 +433,7 @@ pub(crate) async fn fallback() -> ApiProblem {
 /// Compose the final application: nests `routes` (+ docs + `ws`) under `/api/v1` and applies
 /// request context, compression (never for images/FITS/pixels), CORS and auth in that order.
 pub fn assemble(routes: Router, openapi: OpenApi, ws: MethodRouter, stack: ApiStack) -> Router {
-    assemble_with_web(routes, openapi, ws, stack, None, None)
+    assemble_with_web(routes, &Document::new(|| openapi), ws, stack, None, None)
 }
 
 pub(crate) mod network;
@@ -441,14 +441,14 @@ pub(crate) mod web;
 
 fn assemble_with_web(
     routes: Router,
-    openapi: OpenApi,
+    document: &Document,
     ws: MethodRouter,
     stack: ApiStack,
     web: Option<Arc<ferrosky_app::web::WebInterface>>,
     mcp: Option<McpMount>,
 ) -> Router {
     let api = routes
-        .merge(docs_router_with(openapi))
+        .merge(docs_router_with(document))
         .route("/ws", ws)
         .fallback(fallback);
     let auth = auth_layer(stack.auth, stack.verifier);

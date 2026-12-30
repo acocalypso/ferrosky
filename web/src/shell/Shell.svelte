@@ -171,4 +171,11 @@
       flex: 1;
     }
   }
+
+  /* An open keyboard leaves a phone little room: the areas give theirs to the field in use. */
+  @media (max-width: 899px) and (max-height: 620px) {
+    .shell:has(:global(:is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus)) .side :global(nav) {
+      display: none;
+    }
+  }
 </style>

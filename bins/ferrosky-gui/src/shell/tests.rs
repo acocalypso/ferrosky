@@ -193,22 +193,27 @@ fn bar(
     language: Language,
 ) -> Option<Action> {
     let profile = "Garden with a rather long profile name";
-    bar_of(ctx, chips, safety, language, profile)
+    bar_of(ctx, chips, safety, language, profile, None)
 }
 
-/// The same with the profile of this name.
+/// The same with the profile of this name; `alone` names the only instance.
 fn bar_of(
     ctx: &egui::Context,
     chips: &chips::Chips,
     safety: &Safety,
     language: Language,
     profile: &str,
+    alone: Option<&str>,
 ) -> Option<Action> {
-    let instances = instances();
+    let instances = alone.map_or_else(instances, |_| Vec::new());
+    let place = alone.map_or_else(
+        || "this computer".to_owned(),
+        |name| format!("{name}, this computer"),
+    );
     top_bar::show(
         &mut crate::test_window::root(ctx),
         &top_bar::TopBar {
-            place: "this computer",
+            place: &place,
             instances: instances.iter().collect(),
             state: "Connected",
             status: Status::Done,
@@ -260,9 +265,11 @@ fn the_top_bar_leads_to_another_instance() {
 
 #[test]
 fn the_top_bar_names_an_instance_once() {
-    for (profile, place) in [
-        ("Camera-with-a-long-name", "this computer"),
-        ("Garden", "Garden, this computer"),
+    for (alone, profile, place) in [
+        (None, "Camera-with-a-long-name", "this computer"),
+        (None, "Garden", "Garden, this computer"),
+        (Some("roof"), "roof", "roof, this computer"),
+        (Some("roof"), "Garden", "Garden, roof, this computer"),
     ] {
         let mut styled = false;
         let mut harness = Harness::builder().with_size([1277., 740.]).build_ctx_state(
@@ -279,13 +286,15 @@ fn the_top_bar_names_an_instance_once() {
                     &Safety::default(),
                     Language::English,
                     profile,
+                    alone,
                 );
             },
             (),
         );
         harness.run_steps(3);
         let _ = harness.get_by_label(place);
-        let _ = harness.get_by_label("Instance camera-with-a-long-name");
+        let switch = harness.query_by_label("Instance camera-with-a-long-name");
+        assert_eq!(switch.is_some(), alone.is_none());
     }
 }
 

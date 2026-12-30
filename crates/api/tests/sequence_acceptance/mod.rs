@@ -155,7 +155,7 @@ async fn wait_for_run(
     rig: &Rig,
     id: uuid::Uuid,
     timeout: Duration,
-    mut events: tokio::sync::broadcast::Receiver<ferrosky_core::bus::Stamped<Event>>,
+    mut events: ferrosky_core::bus::Subscription<Event>,
 ) -> Result<(), String> {
     let wait = rig.core.jobs().wait(id, timeout);
     let mut failure = None;

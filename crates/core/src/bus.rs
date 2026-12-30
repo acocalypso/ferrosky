@@ -7,6 +7,7 @@ use crate::clock::Clock;
 use parking_lot::Mutex;
 use std::sync::Arc;
 use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
 /// An event stamped with a monotonic sequence number and time.
 #[derive(Clone, Debug)]
@@ -19,14 +20,57 @@ pub struct Stamped<E> {
     pub event: E,
 }
 
+/// Receiver of the events of an [`EventBus`].
+///
+/// The bus keeps each event once and its slots hold a pointer: a large capacity costs little
+/// memory, and only the subscribers that take an event copy it.
+#[derive(Debug)]
+pub struct Subscription<E>(broadcast::Receiver<Arc<Stamped<E>>>);
+
+impl<E: Clone> Subscription<E> {
+    /// Wait for the next event.
+    ///
+    /// # Errors
+    /// `Lagged` with the number of missed events, or `Closed` when the bus is gone.
+    pub async fn recv(&mut self) -> Result<Stamped<E>, RecvError> {
+        self.0.recv().await.map(Arc::unwrap_or_clone)
+    }
+
+    /// Take the next event when one is there.
+    ///
+    /// # Errors
+    /// `Empty`, `Lagged` with the number of missed events, or `Closed` when the bus is gone.
+    pub fn try_recv(&mut self) -> Result<Stamped<E>, TryRecvError> {
+        self.0.try_recv().map(Arc::unwrap_or_clone)
+    }
+
+    /// Another subscription that starts with the next event.
+    #[must_use]
+    pub fn resubscribe(&self) -> Self {
+        Self(self.0.resubscribe())
+    }
+
+    /// Number of events waiting.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether no event is waiting.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// Multi-producer, multi-consumer event bus. Emitting never waits for receivers.
-pub struct EventBus<E: Clone + Send + 'static> {
-    tx: broadcast::Sender<Stamped<E>>,
+pub struct EventBus<E: Clone + Send + Sync + 'static> {
+    tx: broadcast::Sender<Arc<Stamped<E>>>,
     seq: Arc<Mutex<u64>>,
     clock: Arc<dyn Clock>,
 }
 
-impl<E: Clone + Send + 'static> Clone for EventBus<E> {
+impl<E: Clone + Send + Sync + 'static> Clone for EventBus<E> {
     fn clone(&self) -> Self {
         Self {
             tx: self.tx.clone(),
@@ -36,7 +80,7 @@ impl<E: Clone + Send + 'static> Clone for EventBus<E> {
     }
 }
 
-impl<E: Clone + Send + 'static> EventBus<E> {
+impl<E: Clone + Send + Sync + 'static> EventBus<E> {
     /// Create a bus whose subscribers buffer up to `capacity` events.
     #[must_use]
     pub fn new(capacity: usize, clock: Arc<dyn Clock>) -> Self {
@@ -55,18 +99,18 @@ impl<E: Clone + Send + 'static> EventBus<E> {
         let at = self.clock.now();
         let mut seq = self.seq.lock();
         *seq += 1;
-        let _ = self.tx.send(Stamped {
+        let _ = self.tx.send(Arc::new(Stamped {
             seq: *seq,
             at,
             event: e,
-        });
+        }));
         *seq
     }
 
     /// Subscribe to future events.
     #[must_use]
-    pub fn subscribe(&self) -> broadcast::Receiver<Stamped<E>> {
-        self.tx.subscribe()
+    pub fn subscribe(&self) -> Subscription<E> {
+        Subscription(self.tx.subscribe())
     }
 
     /// Build an [`Emitter`] for a sub-event type, mapped into this bus event type.
@@ -105,7 +149,6 @@ impl<F> Emitter<F> {
 mod tests {
     use super::*;
     use crate::clock::ManualClock;
-    use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
     fn bus(cap: usize) -> EventBus<u32> {
         EventBus::new(cap, Arc::new(ManualClock::default()))

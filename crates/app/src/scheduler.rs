@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ferrosky_astrometry::IersCache;
 use ferrosky_astrometry::coords_atlas::HorizonPoint;
 use ferrosky_core::CancellationToken;
-use ferrosky_core::bus::{EventBus, Stamped};
+use ferrosky_core::bus::{EventBus, Subscription};
 use ferrosky_core::clock::Clock;
 use ferrosky_core::coords::Site;
 use ferrosky_core::kind::DeviceKind;
@@ -50,7 +50,7 @@ use ferrosky_scheduler::wire::{
 };
 use jiff::Timestamp;
 use parking_lot::Mutex;
-use tokio::sync::{broadcast, mpsc, watch};
+use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 use crate::events::Event;
@@ -1169,7 +1169,7 @@ impl SchedulerService {
 
     // ----- events ---------------------------------------------------------------------------
 
-    async fn run_events(self: Arc<Self>, mut rx: broadcast::Receiver<Stamped<Event>>) {
+    async fn run_events(self: Arc<Self>, mut rx: Subscription<Event>) {
         use tokio::sync::broadcast::error::RecvError;
         loop {
             tokio::select! {

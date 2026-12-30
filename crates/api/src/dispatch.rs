@@ -10,6 +10,7 @@
 //! normally sets, so the router itself needs no MCP-specific code.
 
 use crate::auth::{Principal, PrincipalKind};
+use crate::docs::Document;
 use crate::server::BASE_PATH;
 use crate::ws::source::event_source;
 use crate::ws::{EventSource, TopicFilter};
@@ -31,7 +32,7 @@ const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 /// Runs MCP calls through the daemon's own API router.
 pub struct InProcessBackend {
     api: Router,
-    openapi: Arc<str>,
+    openapi: Document,
     core: CoreHandle,
     source: OnceLock<Arc<dyn EventSource>>,
 }
@@ -40,10 +41,10 @@ impl InProcessBackend {
     /// `api` is the `/api/v1` router without the authentication layer, nested at
     /// [`BASE_PATH`]; `openapi` is the document served at `/api/v1/openapi.json`.
     #[must_use]
-    pub fn new(core: CoreHandle, api: Router, openapi: &str) -> Self {
+    pub fn new(core: CoreHandle, api: Router, openapi: Document) -> Self {
         Self {
             api,
-            openapi: Arc::from(openapi),
+            openapi,
             core,
             source: OnceLock::new(),
         }
@@ -111,7 +112,7 @@ fn build_request(call: &OperationCall) -> Result<Request<Body>, String> {
 
 impl Backend for InProcessBackend {
     fn openapi(&self) -> Value {
-        serde_json::from_str(&self.openapi).unwrap_or_default()
+        serde_json::from_slice(&self.openapi.json()).unwrap_or_default()
     }
 
     fn call(&self, call: OperationCall) -> BoxFuture<'_, OperationOutcome> {

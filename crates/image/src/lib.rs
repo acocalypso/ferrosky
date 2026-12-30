@@ -24,7 +24,7 @@ pub mod tilt;
 
 pub use debayer::BayerPattern;
 pub use render::{RenderFormat, RenderRequest, render, thumbnail_jpeg};
-pub use stats::{Statistics, histogram_bins, statistics};
+pub use stats::{Histogram, Statistics, histogram_bins, statistics};
 pub use stretch::{StretchLut, StretchParams, stretch_lut};
 
 /// Errors produced while rendering a frame.

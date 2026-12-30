@@ -14,6 +14,7 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use ferrosky_proto::{TOPICS, TopicClass};
 use serde_json::{Value, json};
+use std::sync::{Arc, LazyLock};
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::openapi::{Content, OpenApi, Ref, response::ResponseBuilder};
 use utoipa::{Modify, OpenApi as _, PartialSchema as _};
@@ -575,39 +576,66 @@ pub fn reference_html(openapi_json: &str) -> String {
 
 /// Docs router for the API documents, reference page and its bundled assets.
 pub fn docs_router() -> Router {
-    docs_router_with(openapi())
+    docs_router_with(&Document::new(openapi))
 }
 
-/// Docs router for an assembled document.
-pub fn docs_router_with(doc: OpenApi) -> Router {
-    let openapi_json = serde_json::to_string(&doc).unwrap_or_default();
-    // Release the assembled document before allocating the other responses.
-    drop(doc);
-    let asyncapi_json = serde_json::to_string(&asyncapi()).unwrap_or_default();
-    let html = reference_html(&openapi_json);
-    let json_resp = |body: String| async move {
+/// The `OpenAPI` document as JSON. It is built when somebody asks for it: that takes time and tens
+/// of megabytes, and most daemons run a whole night without a reader.
+#[derive(Clone)]
+pub struct Document(Arc<LazyLock<Bytes, Box<dyn FnOnce() -> Bytes + Send + Sync>>>);
+
+impl Document {
+    /// A document that `build` assembles for its first reader.
+    #[must_use]
+    pub fn new(build: impl FnOnce() -> OpenApi + Send + Sync + 'static) -> Self {
+        Self(Arc::new(LazyLock::new(Box::new(move || {
+            Bytes::from(serde_json::to_vec(&build()).unwrap_or_default())
+        }))))
+    }
+
+    /// The JSON text. The first call builds it.
+    #[must_use]
+    pub fn json(&self) -> Bytes {
+        Bytes::clone(&self.0)
+    }
+
+    /// The JSON text for a request; the first one builds it beside the async workers.
+    async fn served(self) -> Bytes {
+        tokio::task::spawn_blocking(move || self.json())
+            .await
+            .unwrap_or_default()
+    }
+}
+
+/// Docs router for a document.
+pub fn docs_router_with(document: &Document) -> Router {
+    let json_resp = |body: Bytes| async move {
         ([(header::CONTENT_TYPE, "application/json")], body).into_response()
     };
     let mut router = Router::new()
         .route(
             "/openapi.json",
             get({
-                let b = openapi_json;
-                move || json_resp(b.clone())
+                let document = document.clone();
+                move || async move { json_resp(document.served().await).await }
             }),
         )
         .route(
             "/asyncapi.json",
-            get({
-                let b = asyncapi_json;
-                move || json_resp(b.clone())
+            get(move || {
+                json_resp(Bytes::from(
+                    serde_json::to_vec(&asyncapi()).unwrap_or_default(),
+                ))
             }),
         )
         .route(
             "/docs",
-            get(move || {
-                let h = html.clone();
-                async move { Html(h) }
+            get({
+                let document = document.clone();
+                move || async move {
+                    let json = document.served().await;
+                    Html(reference_html(&String::from_utf8_lossy(&json)))
+                }
             }),
         );
     for &(path, content_type, bytes) in REFERENCE_ASSETS {
