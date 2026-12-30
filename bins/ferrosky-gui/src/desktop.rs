@@ -14,6 +14,8 @@ use std::time::Duration;
 
 const STARTUP: Duration = Duration::from_secs(20);
 const REQUEST: Duration = Duration::from_millis(300);
+/// How long a daemon of this user may answer without having published its endpoint.
+const OWN_ENDPOINT: Duration = Duration::from_secs(5);
 
 /// The lease is held for as long as this GUI uses its bundled daemon.
 pub(super) struct LocalConnection {
@@ -316,6 +318,7 @@ pub(super) async fn connect_with(
     let mut lease = None;
     let mut launched = None;
     let mut looked_for_service = false;
+    let patience = tokio::time::Instant::now();
     let mut respawned = false;
     loop {
         if lease.is_none() {
@@ -348,21 +351,35 @@ pub(super) async fn connect_with(
                 }
             }
             if !looked_for_service {
-                looked_for_service = true;
+                // A daemon of this user that starts again answers before its endpoint is
+                // published. It is no other service, so give the endpoint time to appear.
+                let own = running(&plan).await?.is_some();
+                let mut found = None;
                 for address in &plan.candidates {
-                    let found = installed_daemon(address).await;
-                    if found != Installed::Absent {
+                    let state = installed_daemon(address).await;
+                    if state != Installed::Absent {
+                        found = Some((address, state));
+                        break;
+                    }
+                }
+                let own = own || running(&plan).await?.is_some();
+                match found {
+                    Some(_) if own && patience.elapsed() < OWN_ENDPOINT => {}
+                    Some((address, state)) => {
                         return Ok(LocalConnection {
                             address: address.clone(),
                             config_file: None,
                             token: String::new(),
                             lease: None,
-                            requires_credentials: found == Installed::Protected,
+                            requires_credentials: state == Installed::Protected,
                         });
                     }
-                }
-                if running(&plan).await?.is_none() {
-                    launched = Some(plan.spawn(simulate, executable.clone())?);
+                    None => {
+                        looked_for_service = true;
+                        if !own {
+                            launched = Some(plan.spawn(simulate, executable.clone())?);
+                        }
+                    }
                 }
             }
         }
@@ -593,6 +610,62 @@ claim_runtime_dir={claims}
         let restarted = client(&again.address, Some(&again.token)).unwrap();
         assert_eq!(restarted.system_info().await.unwrap().instance.id, instance);
         drop((first, again));
+        wait_for_idle_exit(&rig).await;
+    }
+
+    #[tokio::test]
+    async fn desktop_keeps_its_own_daemon_through_restarts_on_a_fixed_port() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let rig = isolated_rig(root);
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|socket| socket.local_addr())
+            .unwrap()
+            .port();
+        let file = rig.join("ferroskyd.toml");
+        let config = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, format!("[api]\nport={port}\n{config}")).unwrap();
+        let plan = Plan::read(Some(root.to_owned())).unwrap();
+        assert_eq!(plan.candidates, [format!("http://127.0.0.1:{port}")]);
+        let binary = ferrosky_testkit::daemon::binary().await.unwrap().to_owned();
+        // The usual address, as in an installation: no `--port 0` from a test directory.
+        let lease = plan.desktop.try_lease().unwrap();
+        let _daemon = tokio::process::Command::new(&binary)
+            .args(["--desktop", "--data-dir"])
+            .arg(root)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while plan.inspect().unwrap().is_none() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("the daemon starts");
+        let open = || connect_with(Some(root.to_owned()), false, Some(binary.clone()));
+        let mut current = open().await.unwrap();
+        for _ in 0..3 {
+            assert!(current.address.ends_with(&format!(":{port}")));
+            let rpc = client(&current.address, Some(&current.token)).unwrap();
+            rpc.system_restart().await.unwrap();
+            current = tokio::time::timeout(Duration::from_secs(30), async {
+                loop {
+                    if let Ok(next) = open().await
+                        && next.token != current.token
+                    {
+                        return next;
+                    }
+                }
+            })
+            .await
+            .expect("the restarted daemon becomes reachable");
+            assert!(!current.requires_credentials, "taken for another service");
+            assert!(current.lease.is_some());
+        }
+        drop((current, lease));
         wait_for_idle_exit(&rig).await;
     }
 

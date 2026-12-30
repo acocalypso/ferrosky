@@ -192,6 +192,18 @@ fn bar(
     safety: &Safety,
     language: Language,
 ) -> Option<Action> {
+    let profile = "Garden with a rather long profile name";
+    bar_of(ctx, chips, safety, language, profile)
+}
+
+/// The same with the profile of this name.
+fn bar_of(
+    ctx: &egui::Context,
+    chips: &chips::Chips,
+    safety: &Safety,
+    language: Language,
+    profile: &str,
+) -> Option<Action> {
     let instances = instances();
     top_bar::show(
         &mut crate::test_window::root(ctx),
@@ -203,7 +215,7 @@ fn bar(
             retry: false,
             error: None,
             theme: Theme::Night,
-            profile: Some("Garden with a rather long profile name"),
+            profile: Some(profile),
             language,
             chips,
             safety,
@@ -244,6 +256,37 @@ fn the_top_bar_leads_to_another_instance() {
     harness.get_by_label("slave1").click();
     harness.run_steps(3);
     assert_eq!(*harness.state(), Some(Action::Instance(7421)));
+}
+
+#[test]
+fn the_top_bar_names_an_instance_once() {
+    for (profile, place) in [
+        ("Camera-with-a-long-name", "this computer"),
+        ("Garden", "Garden, this computer"),
+    ] {
+        let mut styled = false;
+        let mut harness = Harness::builder().with_size([1277., 740.]).build_ctx_state(
+            move |ctx, (): &mut ()| {
+                if !styled {
+                    Theme::Dark.apply(ctx);
+                    styled = true;
+                    ctx.request_repaint();
+                    return;
+                }
+                let _ = bar_of(
+                    ctx,
+                    &chips::Chips::default(),
+                    &Safety::default(),
+                    Language::English,
+                    profile,
+                );
+            },
+            (),
+        );
+        harness.run_steps(3);
+        let _ = harness.get_by_label(place);
+        let _ = harness.get_by_label("Instance camera-with-a-long-name");
+    }
 }
 
 #[test]

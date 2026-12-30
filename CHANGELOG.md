@@ -30,6 +30,8 @@ under a new version heading.
 - If the graphics card cannot draw the desktop app, it starts again without it. If that fails too, a window says why, and a report is saved.
 - The warning about a wrong clock of an INDI mount no longer appears by itself. INDI keeps the time that was last set and does not let it run,
   so the difference grew every second.
+- The desktop app stays connected when Ferrosky starts again, for example after a change to the group. Before, it could take its own service
+  for another one, ask for a password and end it.
 - An INDI mount is not reported as moving because of its first coordinates after connecting.
 - A new instance names its first profile after itself, so several instances no longer all show "Default".
 - ZWO cameras, filter wheels and focusers from the profile show their model instead of "ZWO camera" after a restart.

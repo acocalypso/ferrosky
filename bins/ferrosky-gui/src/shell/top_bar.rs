@@ -128,7 +128,10 @@ fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
         }
     }
     let room = ui.ctx().content_rect().width() / 4.0;
-    let place = match bar.profile {
+    let place = match bar
+        .profile
+        .filter(|profile| !named_like_instance(profile, bar))
+    {
         Some(profile) => format!("{profile}, {}", bar.place),
         None => bar.place.to_owned(),
     };
@@ -166,20 +169,34 @@ fn left(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
     action
 }
 
+/// Width of the window from which the switch says that it shows an instance.
+const LABELLED: f32 = 1100.0;
+
+/// The first profile of an instance bears its name, which the switch beside it shows already.
+fn named_like_instance(profile: &str, bar: &TopBar<'_>) -> bool {
+    bar.instances
+        .iter()
+        .any(|instance| instance.current && instance.name.eq_ignore_ascii_case(profile))
+}
+
 /// The instance this window shows, as a menu of the others.
 fn switch(ui: &mut egui::Ui, bar: &TopBar<'_>) -> Option<Action> {
     let language = bar.language;
     let current = bar.instances.iter().find(|instance| instance.current)?;
-    let room = ui.ctx().content_rect().width() / 6.0;
+    let width = ui.ctx().content_rect().width();
+    let room = width / 6.0;
+    let named = tr!(language, "shell-instance", name = current.name.as_str());
+    // A narrow bar has room for the name alone.
+    let text = if width < LABELLED {
+        current.name.as_str()
+    } else {
+        named.as_str()
+    };
     let button = ui
         .add(
-            Button::secondary(current.name.as_str())
+            Button::secondary(text)
                 .glyph(Glyph::Chevron)
-                .accessible_name(tr!(
-                    language,
-                    "shell-instance",
-                    name = current.name.as_str()
-                ))
+                .accessible_name(named.as_str())
                 .max_width(room),
         )
         .on_hover_text(language.t("shell-click-switch-instance"));
