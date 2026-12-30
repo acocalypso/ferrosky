@@ -30,6 +30,8 @@ under a new version heading.
 - An INDI mount is not reported as moving because of its first coordinates after connecting.
 - A new instance names its first profile after itself, so several instances no longer all show "Default".
 - ZWO cameras, filter wheels and focusers from the profile show their model instead of "ZWO camera" after a restart.
+- Under Linux, the libraries of the desktop app for assistive technologies are updated. Another program could cut the app off from them or
+  use up its memory (RUSTSEC-2026-0724, RUSTSEC-2026-0740, RUSTSEC-2026-0741).
 
 ## [0.2.53] - 2026-12-29
 
