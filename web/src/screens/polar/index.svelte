@@ -281,6 +281,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-stack);
+    /* Without a width the auto margins shrink it to its text, and the target moves with every digit. */
+    width: 100%;
     max-width: 60rem;
     margin-inline: auto;
   }

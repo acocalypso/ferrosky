@@ -10,6 +10,10 @@ under a new version heading.
 
 ## [Unreleased]
 
+### Fixed
+
+- Web interface: the target of the polar alignment no longer moves a little sideways with every measurement.
+
 ## [0.2.56] - 2026-12-31
 
 ### Added
