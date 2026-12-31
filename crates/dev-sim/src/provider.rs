@@ -63,11 +63,12 @@ impl SimProvider {
     /// Provider with the given configuration.
     #[must_use]
     pub fn new(cfg: SimConfig) -> Self {
+        let dome = SimDome::new(cfg.dome.roll_off_roof);
         Self {
             unsafe_flag_file: cfg.safety.unsafe_flag_file.clone(),
             world: Arc::new(SimWorld::new(cfg)),
             rotator: SimRotator::default(),
-            dome: SimDome::default(),
+            dome,
             flat_device: SimFlatDevice::default(),
             switch: SimSwitch::default(),
         }
@@ -113,12 +114,16 @@ impl DeviceProvider for SimProvider {
                 "Simulated guide camera",
                 kind,
             )),
-            DeviceKind::Mount => Some(Self::descriptor(
-                MOUNT_ID,
-                "Simulator Mount",
-                "Simulated German equatorial mount",
-                kind,
-            )),
+            DeviceKind::Mount => {
+                let mut mount = Self::descriptor(
+                    MOUNT_ID,
+                    "Simulator Mount",
+                    "Simulated German equatorial mount",
+                    kind,
+                );
+                mount.read_only = self.world.cfg.mount.read_only;
+                Some(mount)
+            }
             DeviceKind::Focuser => Some(Self::descriptor(
                 FOCUSER_ID,
                 "Simulator Focuser",

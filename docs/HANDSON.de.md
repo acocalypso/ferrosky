@@ -57,31 +57,13 @@ was gut steht.
 
 Zum Kennenlernen brauchst du kein Teleskop:
 
-1. Öffne **Einstellungen > Hilfe** und wähle **Einrichtung erneut ausführen**.
-2. Schalte **Leere Geräteplätze mit Simulatoren belegen** ein.
-3. Schließe Ferrosky und starte es neu.
+1. Öffne **Ausrüstung** und klappe **Ohne Teleskop üben** auf.
+2. Wähle **Mit Simulatoren üben**. Ferrosky startet kurz neu.
+3. Wähle **Alles verbinden**.
 
-Auf der Kommandozeile macht `ferroskyd --sim` dasselbe.
-
-Zentrieren und die Polausrichtung brauchen Sterne, deren Position sich bestimmen lässt. Trage dafür zum Üben Folgendes in die Datei
-`ferroskyd.toml` ein und starte Ferrosky neu:
-
-```toml
-[platesolve]
-simulator = true
-
-[sim.sky]
-starDensityPerSqDeg = 6000.0
-limitingMag = 10.0
-```
-
-| System | Ordner von `ferroskyd.toml` |
-|---|---|
-| Windows | `%APPDATA%\Ferrosky\Ferrosky\config\default\` |
-| Linux | `~/.config/ferrosky/default/`, als Dienst `/etc/ferrosky/default/` |
-| macOS | `~/Library/Application Support/org.Ferrosky.Ferrosky/default/` |
-
-**Entferne `simulator = true` wieder, bevor du eine echte Kamera benutzt.** Sonst werden Bilder nicht wirklich gelöst.
+Zentrieren und die Polausrichtung funktionieren damit auch. **Üben beenden** an derselben Stelle nimmt die simulierten Geräte wieder
+heraus. Das geht im Browser und in der App. Im Desktop-Programm steht der
+Schalter unter **Rig > Weiteres Gerät hinzufügen**.
 
 ## 4. Standort und Teleskop
 
@@ -133,7 +115,8 @@ benutzen ([Details](PLATE-SOLVERS.md), englisch).
 
 1. Richte das Teleskop auf ein freies Stück Himmel und öffne **Polachse**.
 2. Wähle **Ausrichtung starten**. Ferrosky nimmt an mehreren Stellen Bilder auf und dreht die Montierung dazwischen.
-3. Drehe die Schrauben der Montierung wie angezeigt. Bild und Zahlen folgen nach jeder Aufnahme.
+3. Drehe die Schrauben der Montierung wie angezeigt. In der Mitte des Zielkreises liegt der Himmelspol, der grüne Ring ist die
+   Toleranz. Nach jeder Aufnahme kommt ein Punkt dazu, er soll in den grünen Ring wandern.
 4. Liegt der Fehler in der Toleranz, geht es mit **Weiter zum Fokus** weiter.
 
 ![Polausrichtung mit Richtung und Umdrehungen](images/handson/gui-polar-de.webp)
@@ -238,6 +221,18 @@ Internet ([Details](WEB.md), englisch).
 
 **Sitzung beenden** auf den Seiten Heute Nacht und Ausrüstung bietet an, die Kamera aufzuwärmen, die Montierung zu parken und alles zu
 trennen. Wärme eine gekühlte Kamera langsam auf, bevor du ihr den Strom nimmst.
+
+Endet eine Sequenz, schreibt Ferrosky den Bericht der Nacht. Öffne **Sequenz > Nachtberichte**. Dort steht
+
+- wofür die Zeit gebraucht wurde: Belichtung, Autofokus, Zentrieren, Warten, Wolken,
+- jedes Ziel mit seinem schärfsten Bild, seiner Höhe und der Belichtung je Filter, für diese Nacht und für alle Nächte,
+- HFR, Sterne, Hintergrund und Guiding im Verlauf der Nacht,
+- unter **Bilder zum Prüfen**, welche Bilder deutlich unschärfer sind oder viel weniger Sterne haben als die anderen. Sieh sie dir vor dem
+  Stacken an.
+
+**Als Seite speichern** schreibt eine HTML-Datei, die sich in jedem Browser öffnet. Ferrosky legt sie auch im Ordner `Reports` deines
+Bildordners ab. Unter **Einstellungen > Benachrichtigungen** wählst du die Sprache und fügst einen Kanal hinzu, zum Beispiel E-Mail. Dann
+kommt der Bericht morgens mit der Seite als Anhang zu dir.
 
 ## 17. Mehrere Kameras an einer Montierung
 

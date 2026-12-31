@@ -200,6 +200,23 @@ fn read_profile(path: &Path) -> Result<Profile, ProfileError> {
     serde_json::from_value(v).map_err(|e| ProfileError::Parse(e.to_string()))
 }
 
+/// The active profile of a store that another process may have open. Reads only; `None` when the
+/// folder holds no readable profile.
+#[must_use]
+pub fn read_active(dir: &Path) -> Option<Profile> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let id = Uuid::parse_str(path.file_stem()?.to_str()?).ok()?;
+            (path.extension()? == "json").then_some(())?;
+            let mut profile = read_profile(&path).ok()?;
+            profile.id = id;
+            Some(profile)
+        })
+        .max_by_key(|profile| (profile.last_used_at, profile.created_at))
+}
+
 fn etag_of(value: &impl Serialize) -> String {
     // FNV-1a 64 over the canonical serialization; stable across runs.
     let bytes = serde_json::to_vec(value).unwrap_or_default();

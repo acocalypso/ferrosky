@@ -9,7 +9,7 @@
 // Copyright (c) the nina.plugin.polaralignment authors
 
 //! The TPPA-style polar alignment view: the frame cropped and zoomed to the correction region,
-//! the altitude, azimuth and total error lines, the target rings, the error gauge and the table
+//! the altitude, azimuth and total error lines, the target rings, the target and the table
 //! of current and initial errors with the direction in words.
 //!
 //! This ports the presentation of the `TPAPAVM` data template (`Options.xaml`) and its
@@ -18,12 +18,12 @@
 //! thick) so the Night theme, which has red only, keeps them apart by stroke and luminance.
 
 use super::Language;
+use super::target::angle;
 use crate::i18n::tr;
 use crate::theme::components::{Banner, Severity};
 use crate::theme::tokens::Tokens;
 use eframe::egui::{
-    self, Align2, CornerRadius, FontId, Margin, Painter, Pos2, Rect, RichText, Sense, Shape,
-    Stroke, StrokeKind, Vec2,
+    self, CornerRadius, Margin, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2,
 };
 use ferrosky_proto::polar::{
     PolarCorrectionDto, PolarMeasurementEvent, PolarMeasurementStatus, PolarOverlayDto,
@@ -449,17 +449,6 @@ fn swatch(ui: &mut egui::Ui, tokens: &Tokens, series: Series) {
     );
 }
 
-/// Format an arcminute value with two decimals.
-fn arcmin(l: Language, value: f64) -> String {
-    tr!(l, "polar-error-value", value = l.decimal(value, 2))
-}
-
-/// The error gauge, the table of errors and the warnings for one measurement, stacked.
-pub(super) fn readout(ui: &mut egui::Ui, l: Language, measurement: &PolarMeasurementEvent) {
-    gauge_view(ui, l, measurement);
-    table_view(ui, l, measurement);
-}
-
 /// The three signed errors when the measurement is usable.
 fn errors(measurement: &PolarMeasurementEvent) -> Option<[f64; 3]> {
     Some([
@@ -469,12 +458,35 @@ fn errors(measurement: &PolarMeasurementEvent) -> Option<[f64; 3]> {
     ])
 }
 
-/// The total error against the tolerance; nothing while the measurement is unusable.
-pub(super) fn gauge_view(ui: &mut egui::Ui, l: Language, measurement: &PolarMeasurementEvent) {
-    if let Some([_, _, total]) = errors(measurement) {
-        let tokens = crate::theme::tokens(ui.ctx());
-        gauge(ui, &tokens, l, total, measurement);
-    }
+/// The target with the way to the pole; nothing while the measurement is unusable.
+pub(super) fn target_view(
+    ui: &mut egui::Ui,
+    l: Language,
+    side: f32,
+    measurement: &PolarMeasurementEvent,
+    trail: &super::target::Trail,
+) {
+    let Some([_, _, total]) = errors(measurement) else {
+        return;
+    };
+    let tokens = crate::theme::tokens(ui.ctx());
+    let response = super::target::paint(ui, &tokens, side, measurement, trail);
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(
+            egui::Role::ProgressIndicator,
+            true,
+            l.t("polar-error-against-tolerance"),
+        );
+        info.current_text_value = Some(tr!(
+            l,
+            "polar-gauge-summary",
+            total = angle(l, total),
+            zone = zone_text(l, zone(total, measurement.tolerance_arcmin)),
+            tolerance = angle(l, measurement.tolerance_arcmin)
+        ));
+        info.value = Some(total);
+        info
+    });
 }
 
 /// The table of current and initial errors with the directions, or why there is none, and the
@@ -500,35 +512,20 @@ pub(super) fn table_view(ui: &mut egui::Ui, l: Language, measurement: &PolarMeas
     warnings(ui, l, measurement);
 }
 
-/// Below this width the images, the gauge and the table are stacked instead of side by side.
+/// Below this width the target and the table are stacked instead of side by side.
 const SIDE_BY_SIDE_MIN_WIDTH: f32 = 620.0;
 
-/// Whether `ui` is wide enough for the images on the left and the table on the right.
+/// Whether `ui` is wide enough for the target on the left and the table on the right.
 pub(super) fn side_by_side(ui: &egui::Ui) -> bool {
     ui.available_width() >= SIDE_BY_SIDE_MIN_WIDTH
 }
 
-/// Column widths of the short-window layout: the zoomed region, the table and, when there is
-/// room for it beside them, the whole frame.
-pub(super) fn compact_widths(ui: &egui::Ui) -> (f32, f32, Option<f32>) {
-    let gap = ui.spacing().item_spacing.x;
-    let available = ui.available_width();
-    let zoom = (available * 0.40).clamp(240.0, 400.0);
-    let table = (available * 0.36).clamp(330.0, 460.0);
-    let frame = available - zoom - table - 2.0 * gap;
-    if frame >= MIN_INLINE_FRAME_WIDTH {
-        (zoom, table, Some(frame))
-    } else {
-        (zoom, available - zoom - gap, None)
-    }
-}
-
-/// The narrowest whole-frame canvas worth placing beside the table.
-const MIN_INLINE_FRAME_WIDTH: f32 = 250.0;
-
-/// Width of the table column beside the images.
-pub(super) fn side_width(ui: &egui::Ui) -> f32 {
-    (ui.available_width() * 0.36).clamp(260.0, 360.0)
+/// Side of the target beside the table: as large as the window allows.
+pub(super) fn target_side(ui: &egui::Ui) -> f32 {
+    let height = ui.ctx().content_rect().height();
+    (ui.available_width() * 0.45)
+        .min(height * 0.5)
+        .clamp(200.0, 420.0)
 }
 
 fn warnings(ui: &mut egui::Ui, l: Language, measurement: &PolarMeasurementEvent) {
@@ -564,137 +561,24 @@ fn zone_text(l: Language, zone: Zone) -> &'static str {
     }
 }
 
-/// The total error on a bar from zero to the 5 arcmin ring: the zone up to the tolerance is solid,
-/// the zone up to 5 arcmin is lightly filled, the rest is empty; the marker is a triangle.
-fn gauge(
-    ui: &mut egui::Ui,
-    tokens: &Tokens,
-    l: Language,
-    total: f64,
-    measurement: &PolarMeasurementEvent,
-) {
-    let tolerance = measurement.tolerance_arcmin;
-    let range = FAR_ARCMIN.max(tolerance * 2.0);
-    let zone = zone(total, tolerance);
-    let summary = tr!(
-        l,
-        "polar-gauge-summary",
-        total = arcmin(l, total),
-        zone = zone_text(l, zone),
-        tolerance = arcmin(l, tolerance)
-    );
-    // The table's total cell already names the zone, so a short window drops this line.
-    if !super::presentation::compact(ui.ctx()) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(l.t("polar-error-against-tolerance")).strong());
-            ui.label(summary.as_str());
-        });
-    }
-    let height = tokens.text.body * 1.25;
-    let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(
-            width,
-            height + tokens.text.caption * 1.4 + tokens.space.inline,
-        ),
-        Sense::hover(),
-    );
-    let bar = Rect::from_min_size(rect.min, egui::vec2(width, height));
-    let x_at = |value: f64| bar.left() + (value / range).clamp(0.0, 1.0) as f32 * bar.width();
-    let painter = ui.painter_at(rect);
-    let (tolerance_x, far_x) = (x_at(tolerance), x_at(FAR_ARCMIN));
-    let radius = CornerRadius::same(tokens.shape.radius_control);
-    painter.rect_filled(bar, radius, tokens.color.raised);
-    painter.rect_filled(
-        Rect::from_min_max(bar.left_top(), egui::pos2(far_x, bar.bottom())),
-        radius,
-        tokens.color.selection,
-    );
-    painter.rect_filled(
-        Rect::from_min_max(bar.left_top(), egui::pos2(tolerance_x, bar.bottom())),
-        radius,
-        tokens.color.success,
-    );
-    painter.rect_stroke(
-        bar,
-        radius,
-        Stroke::new(tokens.shape.line, tokens.color.line),
-        StrokeKind::Inside,
-    );
-    for x in [tolerance_x, far_x] {
-        painter.line_segment(
-            [egui::pos2(x, bar.top()), egui::pos2(x, bar.bottom())],
-            Stroke::new(tokens.shape.line, tokens.color.line),
-        );
-    }
-    marker(
-        &painter,
-        tokens,
-        egui::pos2(x_at(total), bar.top()),
-        bar.bottom(),
-    );
-    let font = FontId::proportional(tokens.text.caption);
-    let label_y = bar.bottom() + tokens.space.inline;
-    painter.text(
-        egui::pos2(tolerance_x, label_y),
-        Align2::CENTER_TOP,
+/// What the total cell reports: the run of measurements inside the tolerance, else the tolerance.
+fn total_words(l: Language, measurement: &PolarMeasurementEvent) -> String {
+    if measurement.consecutive_below_tolerance > 0 {
         tr!(
             l,
-            "polar-gauge-tolerance-tick",
-            value = l.decimal(tolerance, 2)
-        ),
-        font.clone(),
-        tokens.color.ink_muted,
-    );
-    painter.text(
-        egui::pos2(bar.right(), label_y),
-        Align2::RIGHT_TOP,
-        arcmin(l, range),
-        font,
-        tokens.color.ink_muted,
-    );
-    response.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(
-            egui::Role::ProgressIndicator,
-            true,
-            l.t("polar-error-against-tolerance"),
-        );
-        info.current_text_value = Some(tr!(
-            l,
-            "polar-gauge-summary",
-            total = arcmin(l, total),
-            zone = zone_text(l, zone),
-            tolerance = arcmin(l, tolerance)
-        ));
-        info.value = Some(total);
-        info
-    });
+            "polar-samples-within-tolerance",
+            count = measurement.consecutive_below_tolerance
+        )
+    } else {
+        format!(
+            "{} {}",
+            l.t("polar-tolerance"),
+            angle(l, measurement.tolerance_arcmin)
+        )
+    }
 }
 
-/// A triangle over the bar and a line through it, haloed so it shows on every zone.
-fn marker(painter: &Painter, tokens: &Tokens, top: Pos2, bottom: f32) {
-    let half = tokens.space.inline;
-    let tip = egui::pos2(top.x, top.y + half * 1.5);
-    let triangle = vec![
-        egui::pos2(top.x - half, top.y - half * 0.5),
-        egui::pos2(top.x + half, top.y - half * 0.5),
-        tip,
-    ];
-    painter.add(Shape::convex_polygon(
-        triangle,
-        tokens.color.ink,
-        Stroke::new(tokens.shape.line, tokens.color.ground),
-    ));
-    halo_line(
-        painter,
-        tokens,
-        &[tip, egui::pos2(top.x, bottom)],
-        Stroke::new(tokens.shape.emphasis, tokens.color.ink),
-        None,
-    );
-}
-
-/// One column per error: azimuth, altitude, total.
+/// One cell per error: the total large enough to read from the mount, then azimuth and altitude.
 fn table(
     ui: &mut egui::Ui,
     tokens: &Tokens,
@@ -704,6 +588,14 @@ fn table(
 ) {
     let northern = measurement.northern;
     let columns = [
+        (
+            Series::Total,
+            l.t("polar-total-error"),
+            total,
+            measurement.initial_total_error_arcmin,
+            None,
+            None,
+        ),
         (
             Series::Azimuth,
             l.t("polar-azimuth"),
@@ -720,14 +612,6 @@ fn table(
             altitude_move(altitude, northern),
             measurement.altitude_turns,
         ),
-        (
-            Series::Total,
-            l.t("polar-total-error"),
-            total,
-            measurement.initial_total_error_arcmin,
-            None,
-            None,
-        ),
     ];
     let compact = super::presentation::compact(ui.ctx());
     let inline = tokens.space.inline as i8;
@@ -737,16 +621,7 @@ fn table(
     } else {
         tokens.text.title
     };
-    // The total cell reports the run of measurements inside the tolerance, else the zone.
-    let total_words = if measurement.consecutive_below_tolerance > 0 {
-        tr!(
-            l,
-            "polar-samples-within-tolerance",
-            count = measurement.consecutive_below_tolerance
-        )
-    } else {
-        zone_text(l, zone(total, measurement.tolerance_arcmin)).to_owned()
-    };
+    let total_words = total_words(l, measurement);
     ui.scope(|ui| {
         // The cells are read-only: rows are as tall as their text, not as a touch target.
         ui.spacing_mut().interact_size.y = value_size * 1.3;
@@ -754,6 +629,13 @@ fn table(
             ui.spacing_mut().item_spacing.y = tokens.space.inline / 2.0;
         }
         for (series, title, current, initial, direction, turns) in columns {
+            let (size, color) = match series {
+                Series::Total if total <= measurement.tolerance_arcmin => {
+                    (value_size * 2.0, tokens.color.success)
+                }
+                Series::Total => (value_size * 2.0, tokens.color.ink),
+                _ => (value_size, tokens.color.ink),
+            };
             egui::Frame::new()
                 .stroke(Stroke::new(tokens.shape.line, tokens.color.line_subtle))
                 .corner_radius(CornerRadius::same(tokens.shape.radius_control))
@@ -764,17 +646,15 @@ fn table(
                         swatch(ui, tokens, series);
                         ui.label(RichText::new(title).strong());
                         ui.label(
-                            RichText::new(arcmin(l, current.abs()))
-                                .size(value_size)
+                            RichText::new(angle(l, current))
+                                .size(size)
                                 .strong()
-                                .color(tokens.color.ink),
+                                .color(color),
                         );
                         let initial = match initial {
-                            Some(initial) => tr!(
-                                l,
-                                "polar-initial-value",
-                                value = l.decimal(initial.abs(), 2)
-                            ),
+                            Some(initial) => {
+                                tr!(l, "polar-initial-value", value = angle(l, initial))
+                            }
                             None => l.t("polar-initial-unknown").to_owned(),
                         };
                         ui.label(

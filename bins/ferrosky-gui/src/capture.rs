@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
-mod night;
+pub(crate) mod night;
 mod stars;
 mod tilt;
 

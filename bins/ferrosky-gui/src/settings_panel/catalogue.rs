@@ -356,6 +356,36 @@ pub(super) const ROWS: &[Row] = &[
         help: None,
     },
     Row {
+        pointer: "/domeSafety/reopenAfterUnsafe",
+        name: "profile-dome-safety-reopen-after-unsafe",
+        unit: None,
+        help: Some("profile-dome-safety-reopen-after-unsafe-help"),
+    },
+    Row {
+        pointer: "/domeSafety/reopenDelayMin",
+        name: "profile-dome-safety-reopen-delay-min",
+        unit: Some("min"),
+        help: Some("profile-dome-safety-reopen-delay-min-help"),
+    },
+    Row {
+        pointer: "/domeSafety/stayOpenWithReadOnlyMount",
+        name: "profile-dome-safety-stay-open-with-read-only-mount",
+        unit: None,
+        help: Some("profile-dome-safety-stay-open-with-read-only-mount-help"),
+    },
+    Row {
+        pointer: "/imaging/stopBelowFreeGb",
+        name: "profile-imaging-stop-below-free-gb",
+        unit: Some("GB"),
+        help: Some("profile-imaging-stop-below-free-gb-help"),
+    },
+    Row {
+        pointer: "/imaging/syncToDisk",
+        name: "profile-imaging-sync-to-disk",
+        unit: None,
+        help: Some("profile-imaging-sync-to-disk-help"),
+    },
+    Row {
         pointer: "/domeSafety/parkDomeBeforeShutter",
         name: "profile-dome-safety-park-dome-before-shutter",
         unit: None,

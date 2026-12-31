@@ -180,6 +180,7 @@ impl Settings {
             weather.validate("/webWeather", &mut out);
         }
         equipment_hubs::validate_hubs(&self.hubs, &mut out);
+        self.dome_safety.validate("/domeSafety", &mut out);
         self.rotator.validate("/rotator", &mut out);
         self.camera.validate("/camera", &mut out);
         self.guide_camera.validate("/guideCamera", &mut out);

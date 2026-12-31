@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { startDaemon, type Daemon } from "./daemon";
+import { fakeNights, LONG_TARGET } from "./night";
 import { settled } from "./settled";
 
 const SIZES = [
@@ -294,6 +295,61 @@ test.describe("sequence", () => {
         });
       }
     }
+  }
+});
+
+test.describe("night reports", () => {
+  let daemon: Daemon;
+  test.beforeAll(async () => (daemon = await startDaemon()));
+  test.afterAll(async () => daemon?.stop());
+
+  test("opens, saves, sends and deletes a night", async ({ page }) => {
+    const writes = await fakeNights(page);
+    await page.goto(`${daemon.url}/#/sequence/reports`);
+    await expect(page.getByRole("heading", { name: "What the time went into" })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Meridian flip" }).first()).toContainText("once");
+    await expect(page.getByRole("img", { name: `Sharpest frame, ${LONG_TARGET}` })).toBeVisible();
+
+    const tab = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Open page" }).click();
+    await expect((await tab).getByRole("heading", { name: "Report en" })).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save as page" }).click();
+    expect((await download).suggestedFilename()).toBe("night-2026-12-30-1830.html");
+    await page.getByRole("button", { name: "Send to channels" }).click();
+    await expect(page.getByText("Delivered to 1 channels, 0 failed.")).toBeVisible();
+
+    // The focus stays on the button, so the next night is one press away.
+    const older = page.getByRole("button", { name: "Older night" });
+    await older.press("Enter");
+    await expect(page.getByText("This report was written by an older version")).toBeVisible();
+    await expect(older).toBeFocused();
+    await page.getByRole("button", { name: "Newer night" }).click();
+    await page.getByRole("button", { name: "Delete report" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete report" }).click();
+    await expect(page.getByText("This report was written by an older version")).toBeVisible();
+    expect(writes).toEqual([
+      { method: "POST", path: "/reports/newest/send" },
+      { method: "DELETE", path: "/reports/newest" },
+    ]);
+  });
+
+  for (const theme of ["day", "dark", "night"]) {
+    test(`${theme} de: axe and no overflow`, async ({ page }) => {
+      await fakeNights(page, { sends: false });
+      await prefer(page, "theme", theme);
+      await prefer(page, "locale", "de");
+      for (const [width, height] of [[375, 667], [810, 550], [1900, 1000]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${daemon.url}/#/sequence/reports`);
+        await expect(page.getByRole("heading", { name: "Ausrüstung" })).toBeVisible();
+        await expect(page.getByText("Zum Versenden eines Berichts fehlt noch ein Kanal", { exact: false }).first()).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await shot(page, `reports-${theme}`, true);
+        expect(await overflow(page)).toEqual([]);
+        expect(await violations(page)).toEqual([]);
+      }
+    });
   }
 });
 

@@ -14,6 +14,7 @@ use crate::theme::components::{Severity, status_text};
 use crate::ui_preferences::Language;
 
 mod indi;
+mod practice;
 #[cfg(test)]
 mod visual;
 
@@ -27,6 +28,7 @@ pub(super) struct Panel {
     usb_error: Option<String>,
     indi: IndiPanel,
     alpaca: alpaca_hosts::Panel,
+    practice: practice::Panel,
     pending: bool,
     profile_generation: u64,
 }
@@ -38,6 +40,8 @@ enum Command {
     ApplyIndi(IndiServerConfigDto),
     StopIndi,
     Alpaca(alpaca_hosts::Request),
+    /// Read whether devices are simulated, or change it.
+    Practice(Option<bool>),
 }
 
 enum Response {
@@ -45,6 +49,7 @@ enum Response {
     Indi(Result<Box<Loaded>, String>),
     ConfigureIndi(Result<Box<IndiServerDto>, String>, bool),
     Alpaca(alpaca_hosts::Update),
+    Practice(Result<practice::State, String>),
 }
 
 pub(super) struct Request {
@@ -112,6 +117,7 @@ impl Command {
                 true,
             ),
             Self::Alpaca(request) => Response::Alpaca(request.execute(client).await),
+            Self::Practice(change) => Response::Practice(practice::execute(client, change).await),
         }
     }
 }
@@ -132,6 +138,12 @@ impl Panel {
     }
 
     pub(super) fn apply(&mut self, update: Update) -> bool {
+        if let Response::Practice(result) = update.response {
+            self.practice.apply(result);
+            // The restart changed which devices there are.
+            self.usb_dirty = true;
+            return false;
+        }
         if matches!(update.response, Response::Usb(_)) {
             self.usb_loading = false;
         } else {
@@ -160,6 +172,7 @@ impl Panel {
                 Err(error) => self.indi.error = Some(error),
             },
             Response::Alpaca(update) => self.alpaca.apply(update),
+            Response::Practice(_) => {}
         }
         false
     }
@@ -179,8 +192,51 @@ impl Panel {
         })
     }
 
+    /// Show the practice switch as on a service with real devices, or while practising.
+    #[cfg(test)]
+    pub(crate) fn show_practice(&mut self, own: bool) {
+        self.practice.state = Some(practice::State {
+            simulated: own,
+            own,
+        });
+    }
+
+    /// The first read of whether devices are simulated.
+    pub(super) fn refresh_practice(&mut self) -> Option<Request> {
+        let panel = &mut self.practice;
+        if panel.loading || panel.state.is_some() || panel.error.is_some() {
+            return None;
+        }
+        panel.loading = true;
+        Some(self.request(Command::Practice(None)))
+    }
+
+    /// Whether the simulated devices were switched on here.
+    pub(super) fn practising(&self) -> bool {
+        self.practice.state.is_some_and(|state| state.own)
+    }
+
+    /// The switch for practising without a telescope. `why` says what blocks it.
+    pub(super) fn practice(
+        &mut self,
+        ui: &mut egui::Ui,
+        why: Option<&str>,
+        language: Language,
+    ) -> Option<Request> {
+        let change = self.practice.show(ui, why, language)?;
+        Some(self.request(Command::Practice(Some(change))))
+    }
+
+    fn request(&self, command: Command) -> Request {
+        Request {
+            profile_generation: self.profile_generation,
+            command,
+        }
+    }
+
     /// Name the attached devices that no installed driver can use.
     pub(super) fn notices(&self, ui: &mut egui::Ui, language: Language) {
+        self.practice.notice(ui, language);
         for device in self.usb.iter().flatten() {
             if !device.candidates.is_empty() && !device.candidates.iter().any(|c| c.installed) {
                 status_text(

@@ -105,6 +105,21 @@ fn background_electrons(job: &FrameJob, t: f64, bin: usize, resp_sum: f64) -> f6
     }
 }
 
+/// Give the light of the panel a colour, as the RGGB cells of the sensor see it.
+fn tint(pixels: &mut [u16], params: &RenderParams, [red, green, blue]: [f32; 3]) {
+    let max = f32::from(params.max_adu);
+    for (y, row) in pixels.chunks_mut(params.width.max(1)).enumerate() {
+        for (x, value) in row.iter_mut().enumerate() {
+            let gain = match ((x + params.origin.0) % 2, (y + params.origin.1) % 2) {
+                (0, 0) => red,
+                (1, 1) => blue,
+                _ => green,
+            };
+            *value = (f32::from(*value) * gain).min(max) as u16;
+        }
+    }
+}
+
 /// Render one frame from the job into a pooled buffer.
 #[must_use]
 pub fn render_frame(job: &FrameJob, pool: &FramePool) -> RawFrame {
@@ -189,6 +204,9 @@ pub fn render_frame(job: &FrameJob, pool: &FramePool) -> RawFrame {
     };
     let mut px = pool.acquire(w * h);
     render(&params, &stars, px.as_mut_slice());
+    if cfa.is_some() && job.panel_illumination.is_some() {
+        tint(px.as_mut_slice(), &params, cam.panel_color);
+    }
     RawFrame {
         width: w as u32,
         height: h as u32,

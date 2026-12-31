@@ -15,12 +15,15 @@ use ferrosky_equipment::{DisconnectReason, EquipmentEvent};
 use ferrosky_guiding::GuiderNotification;
 use ferrosky_imaging::{ImageRecord, ImagingEvent};
 use ferrosky_proto::{
-    ReportAutofocus, ReportCloseReason, ReportEvent, ReportFilter, ReportFlips, ReportGuiding,
-    ReportSafety, ReportTarget, ReportTotals, SessionReport, Timestamp,
+    NightDevice, ReportAutofocus, ReportCloseReason, ReportEvent, ReportFilter, ReportFlips,
+    ReportGuiding, ReportSafety, ReportTarget, ReportTotals, SessionReport, Timestamp,
 };
 use ferrosky_sequencer::runtime::{NodeStatus, RunStatus};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use uuid::Uuid;
+
+use super::night::{Course, StepFn};
 
 /// Most entries of a report's timeline.
 const TIMELINE_MAX: usize = 200;
@@ -36,7 +39,7 @@ pub(super) enum Applied {
     Close(ReportCloseReason),
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct FilterAcc {
     filter: Option<String>,
     frames: u32,
@@ -45,7 +48,7 @@ struct FilterAcc {
     stars: Vec<f64>,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct TargetAcc {
     name: Option<String>,
     frames: u32,
@@ -53,7 +56,7 @@ struct TargetAcc {
     filters: Vec<FilterAcc>,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct GuideAcc {
     steps: u64,
     scaled: u64,
@@ -65,6 +68,7 @@ struct GuideAcc {
     star_lost: u32,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
 struct Open {
     opened_at: Timestamp,
     runs: u32,
@@ -82,6 +86,7 @@ struct Open {
     safety: ReportSafety,
     timeline: Vec<ReportEvent>,
     last_image: Option<Uuid>,
+    course: Course,
 }
 
 impl Open {
@@ -103,6 +108,7 @@ impl Open {
             safety: ReportSafety::default(),
             timeline: Vec::new(),
             last_image: None,
+            course: Course::new(at),
         }
     }
 
@@ -116,7 +122,14 @@ impl Open {
         }
     }
 
+    /// Count a saved frame and note its place in the course of the night.
     fn add_image(&mut self, record: &ImageRecord) {
+        let target = self.count_image(record);
+        self.course.add_frame(record, target);
+    }
+
+    /// Returns the index of the target of a light frame.
+    fn count_image(&mut self, record: &ImageRecord) -> Option<u32> {
         self.images += 1;
         *self
             .frame_types
@@ -124,7 +137,7 @@ impl Open {
             .or_default() += 1;
         self.last_image = Some(record.id);
         if record.image_type != ImageType::Light {
-            return;
+            return None;
         }
         let exposure = record.exposure.as_secs_f64();
         let hfr = record.stars.and_then(|s| s.hfr_px);
@@ -139,7 +152,7 @@ impl Open {
             (None, None) => true,
             _ => false,
         };
-        let index = self
+        let position = self
             .targets
             .iter()
             .position(|t| same(&t.name, &record.target_name))
@@ -150,7 +163,7 @@ impl Open {
                 });
                 self.targets.len() - 1
             });
-        let target = &mut self.targets[index];
+        let target = &mut self.targets[position];
         target.frames += 1;
         target.exposure_s += exposure;
         let index = target
@@ -169,6 +182,7 @@ impl Open {
         filter.exposure_s += exposure;
         push_sample(&mut filter.hfr, hfr);
         push_sample(&mut filter.stars, stars);
+        u32::try_from(position).ok()
     }
 
     fn add_step(&mut self, step: &ferrosky_guiding::GuideStepRecord) {
@@ -249,6 +263,7 @@ impl Open {
             safety: self.safety,
             timeline: self.timeline,
             last_image_id: self.last_image,
+            details: Some(Box::new(self.course.finish(self.opened_at.0, closed_at))),
         }
     }
 }
@@ -262,7 +277,7 @@ fn push_sample(samples: &mut Vec<f64>, value: Option<f64>) {
 }
 
 /// Median of the samples; the mean of the two middle values for an even count.
-fn median(samples: &[f64]) -> Option<f64> {
+pub(super) fn median(samples: &[f64]) -> Option<f64> {
     if samples.is_empty() {
         return None;
     }
@@ -276,19 +291,58 @@ fn median(samples: &[f64]) -> Option<f64> {
     })
 }
 
+/// An open session as it is kept on disk, so that a crash or a restart loses at most the last
+/// seconds of it.
+#[derive(Serialize, Deserialize)]
+pub(super) struct Checkpoint {
+    /// When it was written.
+    pub(super) at: jiff::Timestamp,
+    /// The Sun was below -18 degrees during the session.
+    pub(super) was_dark: Option<bool>,
+    open: Open,
+}
+
+impl Checkpoint {
+    /// The frame that represents each target.
+    pub(super) fn pictures(&self) -> Vec<Option<Uuid>> {
+        self.open.course.pictures()
+    }
+
+    /// Finish a session nobody continued.
+    pub(super) fn into_report(self, id: Uuid) -> Option<SessionReport> {
+        let mut open = self.open;
+        if open.runs == 0 && open.images == 0 {
+            return None;
+        }
+        let reason = if open.runs > 0 {
+            open.sequence_error = Some("Ferrosky stopped before the sequence ended".to_owned());
+            ReportCloseReason::SequenceFailed
+        } else {
+            ReportCloseReason::Dawn
+        };
+        Some(open.finish(id, self.at, reason))
+    }
+}
+
 /// The incremental report builder. At most one session is open.
 pub(super) struct Recorder {
     open: Option<Open>,
     safety: super::SafetyFn,
+    step: StepFn,
     last_safe: Option<bool>,
+    /// The session comes from a checkpoint and nothing was recorded since: when Ferrosky stopped
+    /// and when it started again.
+    gap: Option<(jiff::Timestamp, jiff::Timestamp)>,
 }
 
 impl Recorder {
-    pub(super) fn new(safety: super::SafetyFn) -> Self {
+    pub(super) fn new(safety: super::SafetyFn, step: StepFn) -> Self {
         Self {
             open: None,
             safety,
+            step,
             last_safe: None,
+            gap: None,
         }
     }
 
@@ -304,6 +358,46 @@ impl Recorder {
             .is_some_and(|o| o.runs > 0 || o.images > 0)
     }
 
+    /// The open session for the disk, `None` when there is nothing new to keep.
+    pub(super) fn checkpoint(
+        &self,
+        at: jiff::Timestamp,
+        was_dark: Option<bool>,
+    ) -> Option<Checkpoint> {
+        if self.gap.is_some() || !self.has_content() {
+            return None;
+        }
+        self.open
+            .clone()
+            .map(|open| Checkpoint { at, was_dark, open })
+    }
+
+    /// Continue the session of a checkpoint.
+    pub(super) fn resume(&mut self, checkpoint: Checkpoint, now: jiff::Timestamp) {
+        let mut open = checkpoint.open;
+        open.note(
+            checkpoint.at,
+            "interrupted",
+            "Ferrosky stopped and was started again",
+        );
+        self.open = Some(open);
+        self.gap = Some((checkpoint.at, now.max(checkpoint.at)));
+    }
+
+    /// Remember the profile and the connected devices.
+    pub(super) fn add_rig(&mut self, profile: Option<String>, devices: Vec<NightDevice>) {
+        if let Some(open) = self.open.as_mut() {
+            open.course.add_rig(profile, devices);
+        }
+    }
+
+    /// The frame that represents each target of the open session.
+    pub(super) fn pictures(&self) -> Vec<Option<Uuid>> {
+        self.open
+            .as_ref()
+            .map_or_else(Default::default, |open| open.course.pictures())
+    }
+
     /// Take the open session as a finished report, or `None` when nothing is open.
     pub(super) fn finish(
         &mut self,
@@ -311,6 +405,8 @@ impl Recorder {
         closed_at: jiff::Timestamp,
         reason: ReportCloseReason,
     ) -> Option<SessionReport> {
+        // Nothing happened since the restart: the session ended when Ferrosky stopped.
+        let closed_at = self.gap.take().map_or(closed_at, |(stopped, _)| stopped);
         self.open
             .take()
             .map(|open| open.finish(id, closed_at, reason))
@@ -319,6 +415,23 @@ impl Recorder {
     /// Drop the open session without a report.
     pub(super) fn discard(&mut self) {
         self.open = None;
+        self.gap = None;
+    }
+
+    fn open_at(&mut self, at: jiff::Timestamp) -> &mut Open {
+        if let Some((stopped, started)) = self.gap.take()
+            && let Some(open) = self.open.as_mut()
+        {
+            open.course.offline(stopped, started);
+        }
+        if self.open.is_none() {
+            let mut open = Open::new(at);
+            if (self.safety)() == Some(false) {
+                open.course.safety(at, false);
+            }
+            self.open = Some(open);
+        }
+        self.open.get_or_insert_with(|| Open::new(at))
     }
 
     /// Record one event.
@@ -327,7 +440,7 @@ impl Recorder {
         let at = stamped.at;
         match &stamped.event {
             Event::SequenceState(RunStatus::Running) => {
-                let open = self.open.get_or_insert_with(|| Open::new(at));
+                let open = self.open_at(at);
                 open.runs += 1;
                 open.sequence_error = None;
             }
@@ -347,12 +460,17 @@ impl Recorder {
                     open.sequence_error = Some(error.clone());
                 }
             }
-            Event::Imaging(ImagingEvent::Saved(record)) => {
-                if self.open.is_none() && record.image_type == ImageType::Light {
-                    self.open = Some(Open::new(at));
-                }
+            // Every failed autofocus run has its own line already.
+            Event::SequenceWarning(warning)
+                if warning.kind != ferrosky_proto::SequenceWarningKind::AutofocusRepeated =>
+            {
                 if let Some(open) = self.open.as_mut() {
-                    open.add_image(record);
+                    open.note(at, warning.kind.as_str(), warning.message.clone());
+                }
+            }
+            Event::Imaging(ImagingEvent::Saved(record)) => {
+                if self.open.is_some() || record.image_type == ImageType::Light {
+                    self.open_at(at).add_image(record);
                 }
             }
             Event::Imaging(ImagingEvent::SaveFailed { error, .. }) => {
@@ -450,6 +568,9 @@ impl Recorder {
             }
             _ => {}
         }
+        if let Some(open) = self.open.as_mut() {
+            open.course.apply(stamped, &self.step);
+        }
         Applied::Nothing
     }
 
@@ -458,6 +579,11 @@ impl Recorder {
             return;
         };
         let was = self.last_safe.replace(safe);
+        if was != Some(safe)
+            && let Some(open) = self.open.as_mut()
+        {
+            open.course.safety(at, safe);
+        }
         if !safe
             && was != Some(false)
             && let Some(open) = self.open.as_mut()
@@ -524,7 +650,7 @@ mod tests {
     }
 
     fn recorder() -> Recorder {
-        Recorder::new(Arc::new(|| None))
+        Recorder::new(Arc::new(|| None), Arc::new(|_| None))
     }
 
     #[test]
@@ -621,6 +747,61 @@ mod tests {
         assert_eq!(report.guiding.unit, "arcsec");
         assert!((report.guiding.rms_ra.unwrap() - 2.0).abs() < 1e-9);
         assert_eq!(report.guiding.rms_dec, Some(0.0));
+    }
+
+    #[test]
+    fn a_checkpoint_continues_the_session_and_shows_the_gap() {
+        let at = |seconds: i64| jiff::Timestamp::from_second(seconds).unwrap();
+        let later = |seconds: i64, event| Stamped {
+            seq: 1,
+            at: at(seconds),
+            event,
+        };
+        let mut r = recorder();
+        r.apply(&later(0, Event::SequenceState(RunStatus::Running)));
+        r.apply(&later(
+            60,
+            record("M 31", "L", 60, 2.0, 100, ImageType::Light),
+        ));
+        let kept = serde_json::to_vec(&r.checkpoint(at(100), Some(true)).unwrap()).unwrap();
+
+        // The next start finds it and the sequence runs again.
+        let mut r = recorder();
+        r.resume(serde_json::from_slice(&kept).unwrap(), at(400));
+        assert!(r.is_open() && r.has_content());
+        assert!(r.checkpoint(at(410), None).is_none(), "nothing new");
+        r.apply(&later(500, Event::SequenceState(RunStatus::Running)));
+        r.apply(&later(
+            600,
+            record("M 31", "L", 60, 2.0, 100, ImageType::Light),
+        ));
+        let report = r
+            .finish(Uuid::now_v7(), at(700), ReportCloseReason::SequenceFinished)
+            .unwrap();
+        assert_eq!((report.totals.lights, report.sequence_runs), (2, 2));
+        assert_eq!(report.closed_at.0, at(700));
+        assert_eq!(report.timeline[0].kind, "interrupted");
+        let details = report.details.unwrap();
+        let offline = details
+            .time
+            .iter()
+            .find(|t| t.kind == ferrosky_proto::NightUse::Offline)
+            .unwrap();
+        assert!((offline.seconds - 300.0).abs() < 1e-6, "{details:?}");
+
+        // Nothing follows: the session ended when Ferrosky stopped.
+        let mut r = recorder();
+        r.resume(serde_json::from_slice(&kept).unwrap(), at(400));
+        let report = r
+            .finish(Uuid::now_v7(), at(9000), ReportCloseReason::Dawn)
+            .unwrap();
+        assert_eq!(report.closed_at.0, at(100));
+
+        let old: Checkpoint = serde_json::from_slice(&kept).unwrap();
+        let report = old.into_report(Uuid::now_v7()).unwrap();
+        assert_eq!(report.close_reason, ReportCloseReason::SequenceFailed);
+        assert_eq!(report.totals.lights, 1);
+        assert!(report.sequence_error.is_some());
     }
 
     #[test]

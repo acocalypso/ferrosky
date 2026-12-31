@@ -541,6 +541,17 @@ pub struct DomeCaps {
     pub can_find_home: bool,
     /// Can halt motion.
     pub can_halt: bool,
+    /// Parking closes the shutter: a roll-off roof has nothing else to park.
+    pub park_closes_shutter: bool,
+}
+
+impl DomeCaps {
+    /// A dome that parks but neither turns nor has a home position. Only its shutter or roof can
+    /// move, so parking may close it.
+    #[must_use]
+    pub const fn parks_only_the_shutter(&self) -> bool {
+        self.can_park && !self.can_slew && !self.can_find_home
+    }
 }
 
 /// Dome shutter position or motion.

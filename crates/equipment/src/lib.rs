@@ -19,6 +19,7 @@ pub mod claims;
 pub mod descriptor;
 pub mod device_thread;
 pub mod event;
+pub mod explain;
 pub mod handle;
 pub mod manager;
 pub mod properties;

@@ -302,5 +302,6 @@
   "guiding.calibration.retry": "Load again",
   "guiding.coach.unread": "Older results could not be loaded.",
   "guiding.source.peer": "Guiding of another Ferrosky instance",
-  "guiding.source.simulator": "Simulator"
+  "guiding.source.simulator": "Simulator",
+  "guiding.failed": "Guiding did not work. Check the guide camera, the guide star and the mount, then try again."
 }

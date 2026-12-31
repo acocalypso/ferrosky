@@ -164,6 +164,16 @@ pub trait Host: Send + Sync + 'static {
             .clamp(1, 1000)
     }
 
+    /// Check an item right before it runs, after the critical triggers and before all others. An
+    /// error ends the run: its end area still follows, whatever the item's error behavior is.
+    fn gate<'a>(
+        &'a self,
+        _item: &'a Node,
+        _cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+
     /// Execute an instruction; release its resources before returning on cancellation.
     fn instruction<'a>(
         &'a self,
@@ -1042,6 +1052,8 @@ impl Sequencer {
         self.triggers(scope, node, Phase::Before, cancel)
             .await
             .map_err(failed)?;
+        // Again: the triggers take minutes, in which the weather can turn.
+        self.gate(node, cancel).await.map_err(failed)?;
         if cancel.is_cancelled() {
             self.publish(node.id, NodeStatus::Skipped, 0, None);
             return Ok(NodeStatus::Skipped);
@@ -1063,6 +1075,14 @@ impl Sequencer {
         cancel: &CancellationToken,
     ) -> Result<NodeStatus, Failure> {
         for attempt in 1..=node.attempts {
+            if attempt > 1
+                && scope.is_some()
+                && let Err(failure) = self.gate(node, cancel).await
+            {
+                let message = Some(failure.message.clone());
+                self.publish(node.id, NodeStatus::Failed, attempt, message);
+                return Err(failure);
+            }
             let mut running = NodeState::new(NodeStatus::Running, attempt);
             if node.kind == "utility.wait" {
                 running.detail = node
@@ -1470,9 +1490,15 @@ impl Sequencer {
             cancel,
         };
         let mut fired = HashSet::new();
+        let mut gated = phase != Phase::Before;
         for (trigger, traits) in &triggers {
             if cancel.is_cancelled() {
                 break;
+            }
+            // Autofocus and centering need the open sky just like the item itself.
+            if !gated && !traits.critical {
+                gated = true;
+                self.gate(item, cancel).await?;
             }
             self.fire(trigger, *traits, &call, &mut fired).await?;
         }
@@ -1487,6 +1513,16 @@ impl Sequencer {
             self.fire(flip, traits, &call, &mut fired).await?;
         }
         Ok(())
+    }
+
+    async fn gate(&self, item: &Node, cancel: &CancellationToken) -> Result<(), Failure> {
+        self.host
+            .gate(item, cancel)
+            .await
+            .map_err(|message| Failure {
+                message,
+                behavior: ErrorBehavior::SkipToEnd,
+            })
     }
 
     /// Run one trigger. Only a critical trigger's failure interrupts the item.
@@ -1865,6 +1901,14 @@ fn snapshot(node: &Node, target: Option<&Node>, registry: &Registry) -> Node {
             && let Some(name) = target.params.get("name")
         {
             snapshot.params.insert("targetName".into(), name.clone());
+        }
+        // A frame of this target carries its coordinates too. A frame with a name of its own shows
+        // something else.
+        if traits.inherits_target_name
+            && snapshot.params.get("targetName") == target.params.get("name")
+            && let Some(coordinates) = target.params.get("target")
+        {
+            snapshot.params.insert("target".into(), coordinates.clone());
         }
     }
     snapshot

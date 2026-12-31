@@ -552,11 +552,11 @@ async fn run_local(
                 });
                 // Recentering is best effort, as in N.I.N.A.: a failed solve keeps the run going.
                 if let Err(error) = recenter(host, target, capture, None, cancel).await {
-                    tracing::warn!(trigger = %trigger.id, %error, "recenter after the meridian flip failed");
+                    recenter_failed(host, &error);
                 }
             }
             None => {
-                tracing::warn!(trigger = %trigger.id, "no position to recenter on after the meridian flip");
+                recenter_failed(host, "the position of the target is not known");
             }
         }
     }
@@ -571,6 +571,13 @@ async fn run_local(
         }
     }
     result.map(|()| flipped)
+}
+
+fn recenter_failed(host: &AppHost, error: &str) {
+    host.core.warn_sequence(
+        ferrosky_proto::SequenceWarningKind::RecenterFailed,
+        format!("Centering after the meridian flip failed: {error}"),
+    );
 }
 
 /// What the profile adds to the simple flip: pictures turned to match those before it, and

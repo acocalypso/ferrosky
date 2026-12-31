@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! Stored session reports: `<data>/reports/<uuid>.json`, the newest 100 kept.
+//! Stored session reports: `<data>/reports/<uuid>.json` stays in memory, the details and the
+//! pictures in the folder `<data>/reports/<uuid>/` are read when a client asks for them.
 
 use super::NotificationError;
 use crate::paths::atomic_write;
-use ferrosky_proto::{ReportPage, ReportSummary, SessionReport};
+use bytes::Bytes;
+use ferrosky_proto::{NightDetails, NightHistory, ReportPage, ReportSummary, SessionReport};
 use parking_lot::RwLock;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -26,6 +28,22 @@ pub(super) fn summary(report: &SessionReport) -> ReportSummary {
             .filter_map(|t| t.name.clone())
             .collect(),
     }
+}
+
+/// Details of a report in its folder.
+const DETAILS: &str = "details.json";
+
+fn night_dir(dir: &Path, id: Uuid) -> PathBuf {
+    dir.join(id.to_string())
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> std::io::Result<T> + Send + 'static,
+) -> Result<T, NotificationError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| NotificationError::Store(e.to_string()))?
+        .map_err(|e| NotificationError::Store(e.to_string()))
 }
 
 pub(super) struct ReportStore {
@@ -72,22 +90,39 @@ impl ReportStore {
         })
     }
 
-    /// Store a report and drop the oldest beyond the limit.
+    /// Store a report with a picture per target and drop the oldest beyond the limit. The report
+    /// comes back with its details.
     pub(super) async fn insert(
         &self,
-        report: SessionReport,
+        mut report: SessionReport,
+        pictures: Vec<Option<Bytes>>,
     ) -> Result<Arc<SessionReport>, NotificationError> {
-        let report = Arc::new(report);
-        let path = self.dir.join(format!("{}.json", report.id));
-        let bytes = serde_json::to_vec_pretty(&*report)
-            .map_err(|e| NotificationError::Store(e.to_string()))?;
-        tokio::task::spawn_blocking(move || atomic_write(&path, &bytes))
-            .await
-            .map_err(|e| NotificationError::Store(e.to_string()))?
-            .map_err(|e| NotificationError::Store(e.to_string()))?;
+        if let Some(details) = report.details.as_deref_mut() {
+            self.add_history(&report.targets, report.id, details);
+        }
+        let full = Arc::new(report);
+        let mut light = (*full).clone();
+        light.details = None;
+        let light = Arc::new(light);
+        let (dir, written, small) = (self.dir.clone(), full.clone(), light.clone());
+        blocking(move || {
+            let night = night_dir(&dir, written.id);
+            for (index, jpeg) in pictures.iter().enumerate() {
+                if let Some(jpeg) = jpeg {
+                    atomic_write(&night.join(format!("{index}.jpg")), jpeg)?;
+                }
+            }
+            if let Some(details) = &written.details {
+                atomic_write(&night.join(DETAILS), &serde_json::to_vec(details)?)?;
+            }
+            // The report itself comes last: a crash in between leaves no half report.
+            let bytes = serde_json::to_vec_pretty(&*small)?;
+            atomic_write(&dir.join(format!("{}.json", small.id)), &bytes)
+        })
+        .await?;
         let dropped = {
             let mut reports = self.reports.write();
-            reports.push(report.clone());
+            reports.push(light);
             sort(&mut reports);
             if reports.len() > self.keep {
                 reports.split_off(self.keep)
@@ -95,17 +130,131 @@ impl ReportStore {
                 Vec::new()
             }
         };
-        if !dropped.is_empty() {
-            let dir = self.dir.clone();
-            tokio::task::spawn_blocking(move || {
-                for old in dropped {
-                    let _ = std::fs::remove_file(dir.join(format!("{}.json", old.id)));
-                }
-            })
-            .await
-            .map_err(|e| NotificationError::Store(e.to_string()))?;
+        for old in dropped {
+            self.remove_files(old.id).await?;
         }
-        Ok(report)
+        Ok(full)
+    }
+
+    /// Delete a report with everything that belongs to it.
+    pub(super) async fn remove(&self, id: Uuid) -> Result<(), NotificationError> {
+        if self.get(id).is_none() {
+            return Err(NotificationError::ReportNotFound(id));
+        }
+        self.remove_files(id).await?;
+        self.reports.write().retain(|r| r.id != id);
+        Ok(())
+    }
+
+    async fn remove_files(&self, id: Uuid) -> Result<(), NotificationError> {
+        let dir = self.dir.clone();
+        blocking(move || {
+            for removed in [
+                std::fs::remove_file(dir.join(format!("{id}.json"))),
+                std::fs::remove_dir_all(night_dir(&dir, id)),
+            ] {
+                match removed {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(error);
+                    }
+                    _ => {}
+                }
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    /// A report with its details. Reports of older versions have none.
+    pub(super) async fn full(&self, id: Uuid) -> Result<Arc<SessionReport>, NotificationError> {
+        let light = self.get(id).ok_or(NotificationError::ReportNotFound(id))?;
+        let path = night_dir(&self.dir, id).join(DETAILS);
+        let details = blocking(move || match std::fs::read(&path) {
+            Ok(bytes) => Ok(serde_json::from_slice::<NightDetails>(&bytes)
+                .inspect_err(|error| {
+                    tracing::warn!(file = %path.display(), %error, "skipping unreadable report details");
+                })
+                .ok()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        })
+        .await?;
+        Ok(match details {
+            None => light,
+            Some(details) => {
+                let mut full = (*light).clone();
+                full.details = Some(Box::new(details));
+                Arc::new(full)
+            }
+        })
+    }
+
+    /// The picture of a target, if there is one.
+    pub(super) async fn picture(
+        &self,
+        id: Uuid,
+        index: usize,
+    ) -> Result<Option<Bytes>, NotificationError> {
+        if self.get(id).is_none() {
+            return Err(NotificationError::ReportNotFound(id));
+        }
+        let path = night_dir(&self.dir, id).join(format!("{index}.jpg"));
+        blocking(move || match std::fs::read(&path) {
+            Ok(bytes) => Ok(Some(Bytes::from(bytes))),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        })
+        .await
+    }
+
+    /// Earlier sessions with the same targets, and the exposure time of all of them.
+    fn add_history(
+        &self,
+        targets: &[ferrosky_proto::ReportTarget],
+        id: Uuid,
+        details: &mut NightDetails,
+    ) {
+        let reports = self.reports.read();
+        for (target, details) in targets.iter().zip(&mut details.targets) {
+            let mut nights = vec![target];
+            if let Some(name) = target.name.as_deref() {
+                for report in reports.iter().filter(|r| r.id != id) {
+                    let Some(earlier) = report.targets.iter().find(|t| {
+                        t.name
+                            .as_deref()
+                            .is_some_and(|n| n.trim().eq_ignore_ascii_case(name.trim()))
+                    }) else {
+                        continue;
+                    };
+                    nights.push(earlier);
+                    let hfr: Vec<f64> = earlier
+                        .filters
+                        .iter()
+                        .filter_map(|f| f.median_hfr_px)
+                        .collect();
+                    details.history.push(NightHistory {
+                        report_id: report.id,
+                        opened_at: report.opened_at,
+                        frames: earlier.frames,
+                        exposure_s: earlier.exposure_s,
+                        median_hfr_px: super::recorder::median(&hfr),
+                    });
+                }
+            }
+            for night in nights {
+                details.total_exposure_s += night.exposure_s;
+                for filter in &night.filters {
+                    let name = filter.filter.as_deref().unwrap_or_default();
+                    let known = details
+                        .total_by_filter
+                        .keys()
+                        .find(|known| known.eq_ignore_ascii_case(name))
+                        .cloned()
+                        .unwrap_or_else(|| name.to_owned());
+                    *details.total_by_filter.entry(known).or_default() += filter.exposure_s;
+                }
+            }
+        }
     }
 
     pub(super) fn get(&self, id: Uuid) -> Option<Arc<SessionReport>> {

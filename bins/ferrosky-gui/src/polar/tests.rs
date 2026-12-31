@@ -274,16 +274,16 @@ fn table_names_the_direction_and_both_error_sets() {
     harness.get_by_label("Move left (west)");
     harness.get_by_label("Move up");
     harness.get_by_label("3 samples within tolerance");
-    harness.get_by_label("0.35 arcmin");
-    harness.get_by_label("0.22 arcmin");
-    harness.get_by_label("0.41 arcmin");
-    harness.get_by_label("Initial 6.80");
-    harness.get_by_label("Initial 4.10");
-    harness.get_by_label("Initial 7.94");
+    harness.get_by_label("21\u{2033}");
+    harness.get_by_label("13\u{2033}");
+    harness.get_by_label("25\u{2033}");
+    harness.get_by_label("at the start 6\u{2032} 48\u{2033}");
+    harness.get_by_label("at the start 4\u{2032} 6\u{2033}");
+    harness.get_by_label("at the start 7\u{2032} 56\u{2033}");
     let gauge =
         harness.get_by_role_and_label(Role::ProgressIndicator, "Total error against tolerance");
     let value = gauge.value().unwrap();
-    assert!(value.contains("0.41 arcmin") && value.contains("within tolerance"));
+    assert!(value.contains("25\u{2033}") && value.contains("within tolerance"));
 }
 
 /// Every colour a shape paints, to prove the Night view stays red.
@@ -629,5 +629,31 @@ fn another_program_shows_its_state_and_no_controls_of_a_device() {
     assert_eq!(
         (request.kind, connect),
         (PolarAdjusterKind::External, false)
+    );
+}
+
+#[test]
+fn a_running_sequence_blocks_the_start_and_the_motors_and_says_why() {
+    let mut harness = setup_harness(adjuster_dto(true));
+    harness.state_mut().0.occupied = Some("shell-why-sequence");
+    harness.run_steps(2);
+    // Once for the alignment, once for the motors.
+    assert_eq!(
+        harness
+            .query_all_by_label_contains("A sequence is running")
+            .count(),
+        2
+    );
+    harness
+        .get_by_role_and_label(Role::Button, "Azimuth +5′")
+        .click();
+    harness.run_steps(1);
+    assert!(sent(&mut harness).is_none());
+    harness.state_mut().0.occupied = None;
+    harness.run_steps(2);
+    assert!(
+        harness
+            .query_by_label_contains("A sequence is running")
+            .is_none()
     );
 }

@@ -5,6 +5,7 @@
   import { t } from "$core/i18n.svelte";
   import type { Job } from "$core/jobs.svelte";
   import { Button, Card, NumberInput, Stat, Switch } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { actions, blocked, type FlatState } from "./live.svelte";
   import Progress from "./Progress.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
@@ -33,7 +34,7 @@
 </script>
 
 <Card title={t("equipment.kind.flatDevice")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="flatDevice" device={device.device} />
   {#if status && caps}
     <div class="stats">
       <Stat label={t("equipment.cover")} value={status.cover ? t(`equipment.coverState.${status.cover}`) : null} missingText={t("equipment.noValue")} />
@@ -61,10 +62,6 @@
 </Card>
 
 <style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
   .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

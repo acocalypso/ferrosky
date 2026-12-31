@@ -17,13 +17,15 @@ use ferrosky_client::{Client, ClientError};
 use ferrosky_proto::InstanceRole;
 use ferrosky_proto::coord::{CoordinationDto, OnLeaderLostDto, PeerLink};
 use ferrosky_proto::instances::{
-    CreateInstanceRequest, GroupInvitationDto, GroupInviteRequest, GroupJoinRequest, GroupRequest,
-    GroupRulesDto, GroupSetupDto, GroupSource, InstanceAccessDto, InstanceAccessRequest,
-    InstancesDto, LocalInstanceDto, LocalInstanceState,
+    CreateInstanceRequest, DevicesOfInstanceDto, GroupInvitationDto, GroupInviteRequest,
+    GroupJoinRequest, GroupRequest, GroupRulesDto, GroupSetupDto, GroupSource, InstanceAccessDto,
+    InstanceAccessRequest, InstancesDto, LocalInstanceDto, LocalInstanceState,
 };
+use ferrosky_proto::{DeviceDescriptorDto, DeviceKindDto};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+mod devices;
 #[cfg(test)]
 mod tests;
 
@@ -47,8 +49,23 @@ pub(crate) enum Action {
     Stop { name: String, force: bool },
     /// Remove an instance from the list.
     Remove { name: String, force: bool },
-    /// Get in to another instance. The flag says that it is the main one.
-    Open { name: String, main: bool },
+    /// Get in to another instance. `main` says that it is the main one, `devices` that its device
+    /// page is wanted.
+    Open {
+        name: String,
+        main: bool,
+        devices: bool,
+    },
+    /// Show the device page of this instance; the app does that itself.
+    ShowDevices,
+    /// Search the devices of a kind.
+    Search(DeviceKindDto),
+    /// Choose the device of a slot of an instance.
+    Assign {
+        name: String,
+        kind: DeviceKindDto,
+        device: Option<String>,
+    },
     /// Set up the group or change it.
     Form { request: GroupRequest, force: bool },
     /// Dissolve the group, or leave the group of another computer.
@@ -66,6 +83,8 @@ pub(crate) struct Reading {
     /// `None` when the daemon manages no instances.
     group: Option<GroupSetupDto>,
     live: Option<CoordinationDto>,
+    /// The devices of each instance; empty with an older daemon.
+    rigs: Vec<DevicesOfInstanceDto>,
 }
 
 /// Why an action failed.
@@ -96,6 +115,8 @@ pub(crate) struct Door {
     pub(crate) access: InstanceAccessDto,
     /// It is the main instance.
     pub(crate) main: bool,
+    /// Go on to its device page.
+    pub(crate) devices: bool,
 }
 
 /// The answer of the daemon.
@@ -106,6 +127,8 @@ pub(crate) enum Update {
     Done(Action, Result<(), Refusal>),
     /// The way in to an instance.
     Opened(Result<Door, Refusal>),
+    /// The devices of a kind that were found.
+    Found(DeviceKindDto, Result<Vec<DeviceDescriptorDto>, Refusal>),
     /// The code for another computer.
     Invited(Result<GroupInvitationDto, Refusal>),
 }
@@ -120,7 +143,13 @@ async fn load(client: &Client) -> Result<Box<Reading>, Failure> {
     } else {
         (None, None)
     };
-    Ok(Box::new(Reading { list, group, live }))
+    let rigs = client.instance_devices().await;
+    Ok(Box::new(Reading {
+        list,
+        group,
+        live,
+        rigs: rigs.map_or_default(|answer| answer.instances),
+    }))
 }
 
 impl Action {
@@ -128,15 +157,23 @@ impl Action {
     pub(crate) async fn execute(self, client: Client, device: String) -> Update {
         let result = match &self {
             Self::Load => return Update::Loaded(load(&client).await),
-            Self::Open { name, main } => {
-                let main = *main;
+            Self::Open {
+                name,
+                main,
+                devices,
+            } => {
+                let (main, devices) = (*main, *devices);
                 let request = InstanceAccessRequest {
                     client_name: device,
                 };
                 let access = client.access_instance(name, &request).await;
                 return Update::Opened(
                     access
-                        .map(|access| Door { access, main })
+                        .map(|access| Door {
+                            access,
+                            main,
+                            devices,
+                        })
                         .map_err(Into::into),
                 );
             }
@@ -149,6 +186,16 @@ impl Action {
                         .map_err(Into::into),
                 );
             }
+            Self::Search(kind) => {
+                let found = client.rescan(*kind).await;
+                return Update::Found(*kind, found.map(|list| list.items).map_err(Into::into));
+            }
+            Self::Assign { name, kind, device } => {
+                client
+                    .assign_instance_device(name, *kind, device.as_deref())
+                    .await
+            }
+            Self::ShowDevices => Ok(()),
             Self::Create(name) => client
                 .create_instance(&CreateInstanceRequest { name: name.clone() })
                 .await
@@ -305,6 +352,10 @@ pub(crate) struct Panel {
     /// The action in flight.
     working: Option<Action>,
     question: Option<Question>,
+    /// The instance whose list of devices is open.
+    opened: Option<String>,
+    /// A device is being chosen.
+    choice: Option<devices::Choice>,
     /// Name of the instance to create.
     name: String,
     /// The group form once the user changed something.
@@ -354,6 +405,17 @@ impl Panel {
                 match result {
                     Ok(door) => return Some(door),
                     Err(refusal) => self.refused(refusal, None),
+                }
+            }
+            Update::Found(kind, result) => {
+                let choice = self.choice.as_mut().filter(|choice| choice.kind == kind);
+                match (choice, result) {
+                    (Some(choice), Ok(found)) => choice.found = Some(found),
+                    (Some(_), Err(refusal)) => {
+                        self.choice = None;
+                        self.refused(refusal, None);
+                    }
+                    (None, _) => {}
                 }
             }
             Update::Invited(result) => {
@@ -449,10 +511,16 @@ impl Panel {
         let action = Action::Open {
             name: instance.name.clone(),
             main: instance.main,
+            devices: false,
         };
         self.said = None;
         self.working = Some(action.clone());
         Some(action)
+    }
+
+    /// The device page of this instance is shown.
+    pub(crate) fn shown_devices(&mut self) {
+        self.working = None;
     }
 
     /// Why the last action failed.
@@ -532,6 +600,7 @@ impl Panel {
                 }
             });
         self.ask(ui.ctx(), language, &mut actions);
+        self.choose(ui.ctx(), language, &mut actions);
         actions
     }
 
@@ -554,7 +623,7 @@ impl Panel {
                 }
                 for instance in &reading.list.instances {
                     ui.separator();
-                    self.row(ui, language, instance, actions);
+                    self.row(ui, language, reading, instance, actions);
                 }
                 if !reading.list.supported {
                     return;
@@ -581,6 +650,7 @@ impl Panel {
         &mut self,
         ui: &mut egui::Ui,
         language: Language,
+        reading: &Reading,
         instance: &LocalInstanceDto,
         actions: &mut Vec<Action>,
     ) {
@@ -626,22 +696,38 @@ impl Panel {
         if !instance.managed && !instance.main {
             muted(ui, language.t("instances-foreign"));
         }
-        if !instance.current || instance.managed {
-            self.buttons(ui, language, instance, actions);
+        let open = self.opened.as_deref() == Some(name);
+        devices::summary(ui, language, reading, instance, open);
+        if open {
+            self.devices(ui, language, reading, instance, actions);
         }
+        let known = reading
+            .rigs
+            .iter()
+            .any(|rig| rig.instance == name && rig.known);
+        self.buttons(ui, language, instance, known.then_some(open), actions);
     }
 
-    /// Open, start or stop, and remove.
+    /// Devices, open, start or stop, and remove. `opened` tells whether the list of devices is
+    /// open; `None` when there is none.
     fn buttons(
         &mut self,
         ui: &mut egui::Ui,
         language: Language,
         instance: &LocalInstanceDto,
+        opened: Option<bool>,
         actions: &mut Vec<Action>,
     ) {
         let name = instance.name.as_str();
         let idle = self.working.is_none();
         ui.horizontal_wrapped(|ui| {
+            if let Some(open) = opened {
+                let button = Button::secondary(language.t("instances-short-devices"))
+                    .accessible_name(tr!(language, "instances-devices", name = name));
+                if ui.add(button).clicked() {
+                    self.opened = (!open).then(|| name.to_owned());
+                }
+            }
             let mut button =
                 |ui: &mut egui::Ui, text: &str, label: String, action: Action, quiet: bool| {
                     let loading = self.working.as_ref() == Some(&action);
@@ -661,10 +747,30 @@ impl Panel {
                         }
                     }
                 };
-            if !instance.current && instance.state == LocalInstanceState::Running {
+            let running = instance.state == LocalInstanceState::Running;
+            if opened == Some(true) && (instance.current || running) {
+                let action = if instance.current {
+                    Action::ShowDevices
+                } else {
+                    Action::Open {
+                        name: name.to_owned(),
+                        main: instance.main,
+                        devices: true,
+                    }
+                };
+                button(
+                    ui,
+                    language.t("instances-open-devices"),
+                    tr!(language, "instances-open-devices-named", name = name),
+                    action,
+                    false,
+                );
+            }
+            if !instance.current && running {
                 let action = Action::Open {
                     name: name.to_owned(),
                     main: instance.main,
+                    devices: false,
                 };
                 button(
                     ui,

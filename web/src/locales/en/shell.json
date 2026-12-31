@@ -163,7 +163,7 @@
   "shell.job.surveys.download": "Loading the sky survey",
   "shell.job.livestack.save": "Saving live stack",
   "shell.job.livestack.master": "Loading calibration frame",
-  "shell.job.notifications.send-report": "Sending report",
+  "shell.job.notifications.send-report": "Sending night report",
   "shell.job.mount.flip": "Meridian flip",
   "shell.job.mount.home": "Homing",
   "shell.job.mount.jog": "Moving mount",

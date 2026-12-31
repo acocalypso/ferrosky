@@ -820,6 +820,7 @@ fn template_specs() -> [(Uuid, &'static str, SequenceSpec); 3] {
                 at_target_start: true,
                 ..AutofocusOptions::default()
             },
+            meridian_flip: true,
             dither_every: Some(3),
             start_guiding: true,
             park_at_end: true,

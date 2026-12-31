@@ -22,7 +22,7 @@ mod mount_tilt;
 mod notification_jobs;
 #[path = "observatory_jobs.rs"]
 mod observatory_jobs;
-pub use dome_shutter::{SHUTTER_CLOSE_KIND, SHUTTER_OPEN_KIND};
+pub use dome_shutter::{SHUTTER_CLOSE_KIND, SHUTTER_OPEN_KIND, Secured, UnsafeWatch};
 #[path = "framing_file.rs"]
 mod framing_file;
 #[path = "open_job.rs"]
@@ -60,6 +60,7 @@ use crate::jobs::{JobCtx, JobError, JobManager, JobOutcome, JobSnapshot, JobSpec
 use crate::journal::Journal;
 use crate::logging::LogHandle;
 use crate::paths::Paths;
+use crate::practice::{self, Practice};
 use crate::prompt::PromptService;
 use crate::shutdown::{ExitRequest, RunExit};
 use crate::tokens::TokenStore;
@@ -255,6 +256,7 @@ struct CoreInner {
     client_data: crate::client_data::ClientDataStore,
     platform: crate::platform::PlatformProbes,
     usb: crate::usb::UsbInventory,
+    device_names: crate::device_names::DeviceNames,
     imaging: ImagingService,
     guider: crate::guider::GuiderService,
     polar: crate::polar::PolarService,
@@ -281,10 +283,12 @@ struct CoreInner {
     instance: InstanceIdentity,
     jog_tx: mpsc::UnboundedSender<JogCmd>,
     sim_enabled: bool,
+    practice: bool,
     sim_world: Option<Arc<ferrosky_dev_sim::SimWorld>>,
     step_previews: autofocus_jobs::StepPreviews,
     coord: crate::coord::CoordService,
     dome_follower: crate::dome_follow::DomeFollower,
+    unsafe_watch: parking_lot::Mutex<dome_shutter::UnsafeWatch>,
     tilt: mount_tilt::TiltService,
     scheduler: Arc<crate::scheduler::SchedulerService>,
     notifications: crate::notifications::NotificationService,
@@ -420,6 +424,13 @@ impl Core {
         let mut config = config;
         config.peers =
             crate::instances::group::resolve(config.peers.take(), &instance.name, &paths.data);
+        let practice = practice::read(&paths.data);
+        // Real devices next to `--sim` or `[sim]` are the choice of whoever set those.
+        let strict_solver = practice == Practice::On && !sim && config.sim.is_none();
+        if practice == Practice::On {
+            practice::prepare(&mut config);
+        }
+        let sim = sim || practice == Practice::On;
         let instances = crate::instances::Instances::new(place, &paths.data);
         if let Some(peers) = &config.peers {
             peers
@@ -452,7 +463,13 @@ impl Core {
         if sim {
             seed_sim_selection(&profiles);
         } else if !sim_enabled {
+            if practice == Practice::Leaving {
+                drop_sim_devices(&profiles);
+            }
             drop_sim_camera(&profiles);
+        }
+        if practice == Practice::Leaving {
+            practice::left(&paths.data);
         }
         crate::instances::group::follow_mount(&profiles, config.peers.as_ref(), &paths.data);
         // A group follower mirrors the leader's mount and guider (ARCHITECTURE 15.3).
@@ -486,6 +503,7 @@ impl Core {
             simulator_solver = Some(observatory_jobs::simulator_solver(
                 provider.world().clone(),
                 Arc::downgrade(&manager),
+                strict_solver,
             ));
             sim_world = Some(provider.world().clone());
             manager.register_provider(provider);
@@ -665,6 +683,7 @@ impl Core {
             &imaging,
             &profiles,
             iers.as_ref(),
+            &activity,
         )
         .await?;
         let livestack =
@@ -779,6 +798,15 @@ impl Core {
             jobs.clone(),
             sim_world.clone(),
         ));
+        let device_names = {
+            let changed = bus.emitter(|()| Event::DeviceNamesChanged);
+            let file = paths.device_names.clone();
+            tokio::task::spawn_blocking(move || {
+                crate::device_names::DeviceNames::open(file, changed)
+            })
+            .await?
+        };
+        device_names.follow(shutdown.clone());
         let core = CoreHandle(Arc::new(CoreInner {
             equipment: manager,
             indi,
@@ -798,6 +826,7 @@ impl Core {
                 .join("surveys/dss2-color"),
             client_data: crate::client_data::ClientDataStore::new(&paths.data),
             platform: crate::platform::PlatformProbes::start(&shutdown),
+            device_names,
             usb: crate::usb::UsbInventory::start(
                 config.sdk.clone().unwrap_or_default(),
                 shutdown.clone(),
@@ -829,10 +858,12 @@ impl Core {
             instance,
             jog_tx,
             sim_enabled,
+            practice: practice == Practice::On,
             sim_world,
             step_previews: autofocus_jobs::StepPreviews::default(),
             coord,
             dome_follower: crate::dome_follow::DomeFollower::default(),
+            unsafe_watch: parking_lot::Mutex::default(),
             tilt: mount_tilt::TiltService::default(),
             scheduler,
             notifications,
@@ -909,6 +940,7 @@ async fn start_notifications(
     imaging: &ImagingService,
     profiles: &Arc<ProfileStore>,
     iers: Option<&Arc<ferrosky_astrometry::IersCache>>,
+    activity: &crate::activity::Activity,
 ) -> anyhow::Result<crate::notifications::NotificationService> {
     use crate::notifications::{NotificationDeps, NotificationOptions, NotificationService};
     let http = reqwest::Client::builder()
@@ -957,6 +989,22 @@ async fn start_notifications(
         )
         .map(|(_, horizontal)| horizontal.alt.deg())
     });
+    let names = activity.clone();
+    let step = Arc::new(move |id: Uuid| names.step(id));
+    let (rig_profiles, rig_devices) = (profiles.clone(), manager.clone());
+    let rig = Arc::new(move || {
+        let devices = rig_devices
+            .summaries()
+            .into_iter()
+            .filter(|device| device.connected)
+            .map(|device| ferrosky_proto::NightDevice {
+                kind: device.kind.api_path().to_owned(),
+                name: device.name.or(device.device_id).unwrap_or_default(),
+            })
+            .collect();
+        (Some(rig_profiles.active().name.clone()), devices)
+    });
+    let altitude = target_altitudes(profiles.clone(), iers.cloned());
     NotificationService::start(NotificationDeps {
         data: paths.data.clone(),
         bus: bus.clone(),
@@ -967,10 +1015,55 @@ async fn start_notifications(
         preview,
         flush,
         sun_altitude,
+        step,
+        rig,
+        altitude,
+        images: imaging.images_dir().to_path_buf(),
         options: NotificationOptions::default(),
     })
     .await
     .map_err(|error| anyhow::anyhow!("starting the notification service: {error}"))
+}
+
+/// Altitudes of a target and of the Moon for the night report. Without a site there are none.
+fn target_altitudes(
+    profiles: Arc<ProfileStore>,
+    iers: Option<Arc<ferrosky_astrometry::IersCache>>,
+) -> crate::notifications::AltitudeFn {
+    use ferrosky_core::coords::{Epoch, Equatorial, Site};
+    Arc::new(move |ra_deg, dec_deg, times| {
+        let site = profiles.active().settings.site.clone();
+        if site.latitude_deg == 0.0 && site.longitude_deg == 0.0 {
+            return None;
+        }
+        let site = Site {
+            latitude: Angle::from_deg(site.latitude_deg),
+            longitude: Angle::from_deg(site.longitude_deg),
+            elevation_m: site.elevation_m,
+        };
+        let target = Equatorial {
+            ra: Angle::from_deg(ra_deg),
+            dec: Angle::from_deg(dec_deg),
+            epoch: Epoch::J2000,
+        };
+        Some(
+            times
+                .iter()
+                .map(|at| {
+                    let (sky, _) =
+                        ferrosky_astrometry::Astrometry::from_iers(*at, iers.as_deref(), None);
+                    let moon = ferrosky_astrometry::night::local_position(
+                        ferrosky_astrometry::ephem::Body::Moon,
+                        *at,
+                        &site,
+                        iers.as_deref(),
+                    )
+                    .map(|(_, horizontal)| horizontal.alt.deg());
+                    (sky.to_horizontal(target, &site).alt.deg(), moon)
+                })
+                .collect(),
+        )
+    })
 }
 
 fn spawn_journal_pump(bus: &EventBus<Event>, journal: Arc<Journal<JournalEntry>>) {
@@ -1079,6 +1172,39 @@ fn seed_sim_selection(profiles: &ProfileStore) {
     });
     if let Err(e) = r {
         tracing::warn!(error = %e, "could not seed simulator selection");
+    }
+}
+
+/// Empty every slot with a simulated device after practising.
+fn drop_sim_devices(profiles: &ProfileStore) {
+    for profile in profiles.list() {
+        let result = profiles.update_settings(profile.id, |settings| {
+            let d = &mut settings.devices;
+            for slot in [
+                &mut d.camera,
+                &mut d.guide_camera,
+                &mut d.mount,
+                &mut d.focuser,
+                &mut d.filter_wheel,
+                &mut d.rotator,
+                &mut d.dome,
+                &mut d.flat_device,
+                &mut d.switch,
+                &mut d.weather,
+                &mut d.safety_monitor,
+            ] {
+                if slot
+                    .device_id
+                    .as_deref()
+                    .is_some_and(|id| id.starts_with("sim:"))
+                {
+                    slot.device_id = None;
+                }
+            }
+        });
+        if let Err(error) = result {
+            tracing::warn!(%error, "could not remove the simulated devices");
+        }
     }
 }
 
@@ -1321,6 +1447,12 @@ impl CoreHandle {
         self.0.usb.devices()
     }
 
+    /// The names the user gave to devices of this computer.
+    #[must_use]
+    pub fn device_names(&self) -> &crate::device_names::DeviceNames {
+        &self.0.device_names
+    }
+
     /// Device manager.
     #[must_use]
     pub fn equipment(&self) -> &Arc<DeviceManager> {
@@ -1552,6 +1684,32 @@ impl CoreHandle {
     pub fn sim_enabled(&self) -> bool {
         self.0.sim_enabled
     }
+    /// Whether a client switched the simulated devices on.
+    #[must_use]
+    pub fn practising(&self) -> bool {
+        self.0.practice
+    }
+    /// Switch the simulated devices on or off and restart the daemon.
+    ///
+    /// # Errors
+    /// A sequence runs, the choice cannot be saved, or the daemon stops already.
+    pub fn set_practice(&self, on: bool) -> DeviceResult<()> {
+        if self.jobs().holder(&ResourceId("sequencer")).is_some() {
+            return Err(DeviceError::new(
+                ErrorKind::Conflict,
+                "a sequence is running; stop it first",
+            )
+            .with_reason("practice-sequence-running"));
+        }
+        practice::write(&self.0.paths.data, on).map_err(|error| {
+            DeviceError::new(
+                ErrorKind::Internal,
+                format!("could not save the choice: {error}"),
+            )
+            .with_reason("practice-not-saved")
+        })?;
+        self.request_restart()
+    }
     /// Publish a profile change.
     pub fn emit_profile(&self, e: ProfileEvent) {
         self.0.bus.emit(Event::Profile(e));
@@ -1572,6 +1730,27 @@ impl CoreHandle {
     /// Publish an execution status for one sequence node.
     pub fn emit_sequence_node(&self, id: Uuid, state: ferrosky_sequencer::runtime::NodeState) {
         self.0.bus.emit(Event::SequenceNode { id, state });
+    }
+
+    /// Say that a running sequence needs attention.
+    pub fn warn_sequence(&self, kind: ferrosky_proto::SequenceWarningKind, message: String) {
+        tracing::warn!(kind = kind.as_str(), "{message}");
+        self.0.bus.emit(Event::SequenceWarning(Arc::new(
+            ferrosky_proto::SequenceWarningEvent { kind, message },
+        )));
+    }
+
+    /// Free space for pictures (bytes), `None` when the system does not tell.
+    pub async fn picture_space(&self) -> Option<u64> {
+        let folder = self.imaging().save_dir();
+        tokio::task::spawn_blocking(move || {
+            // The folder appears with the first picture.
+            let existing = folder.ancestors().find(|path| path.exists())?;
+            Some(crate::guider::free_bytes(existing)).filter(|free| *free != u64::MAX)
+        })
+        .await
+        .ok()
+        .flatten()
     }
 
     /// Publish an autofocus measurement.

@@ -2,8 +2,8 @@
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
   import { api, unwrap, type Schemas } from "$core/api";
-  import { formatNumber } from "$core/format";
   import { problemText, t } from "$core/i18n.svelte";
+  import { occupied } from "$core/occupied.svelte";
   import { resource } from "$core/resource.svelte";
   import { session as daemon } from "$core/session.svelte";
   import { Button, Card, ErrorState, ProgressBar, Skeleton } from "$ui";
@@ -17,6 +17,7 @@
   import { EMPTY, staleness, stepsOf, type View } from "./model";
   import { load, reduce, remember } from "./session";
   import Setup from "./Setup.svelte";
+  import { angle } from "./target";
 
   const view = resource<View>(load, { topics: ["polar.*"], reduce });
   const devices = resource((signal) => unwrap(api.GET("/devices", { signal })), {
@@ -27,6 +28,7 @@
     reduce: (_, event) => (event.topic === "polar.adjuster" ? (event.data as unknown as AdjusterDto) : undefined),
   });
   const act = actions();
+  const rig = occupied();
 
   let now = $state(Date.now());
   const v = $derived(view.data ?? EMPTY);
@@ -44,7 +46,7 @@
       (d) => (d as Schemas["DeviceSummaryDto"]).kind === kind && (d as Schemas["DeviceSummaryDto"]).connected,
     );
   const reason = $derived(
-    blocked() ?? (devices.data && !connected("camera") ? t("polar.needCamera") : undefined),
+    blocked() ?? (devices.data && !connected("camera") ? t("polar.needCamera") : undefined) ?? rig.reason,
   );
   const mountReason = $derived(devices.data && !connected("mount") ? t("polar.needMount") : undefined);
 
@@ -136,11 +138,12 @@
     ].filter(Boolean);
   });
   const result = $derived(session?.ended);
+  const final = $derived(result?.final);
 </script>
 
 {#snippet motorCard()}
   {#if adjuster.data}
-    <Adjuster dto={adjuster.data} onchanged={adjuster.reload} />
+    <Adjuster dto={adjuster.data} busy={rig.reason} onchanged={adjuster.reload} />
   {/if}
 {/snippet}
 
@@ -230,23 +233,32 @@
   </div>
 {:else}
   <div class="idle">
-    <Card title={t(`polar.result.${result?.reason ?? "cancelled"}`)}>
-      {#if result?.reason === "completed"}
-        <p>{result.achieved ? t("polar.result.achieved") : t("polar.result.notAchieved")}</p>
-      {/if}
-      {#if result?.errorReason}
-        <p class="error">{reasonText(result.errorReason, result.errorReasonArgs, result.error)}</p>
-      {:else if result?.error}
-        <p class="error" lang="en">{result.error}</p>
-      {/if}
-      {#if result?.final}
-        <p class="tabular">
-          {t("polar.result.errors", {
-            total: formatNumber(result.final.totalErrorArcmin, 1),
-            az: formatNumber(Math.abs(result.final.azimuthErrorArcmin ?? NaN), 1),
-            alt: formatNumber(Math.abs(result.final.altitudeErrorArcmin ?? NaN), 1),
-          })}
-        </p>
+    <Card>
+      <div class={["ending", { achieved: result?.achieved }]}>
+        {#if result?.achieved}
+          <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="M14 25l7 7 14-15" /></svg>
+        {/if}
+        <h2>{result?.achieved ? t("polar.result.good") : t(`polar.result.${result?.reason ?? "cancelled"}`)}</h2>
+        {#if final?.totalErrorArcmin != null}
+          <p class="last tabular">{angle(final.totalErrorArcmin)}</p>
+        {/if}
+        {#if result?.errorReason}
+          <p class="error">{reasonText(result.errorReason, result.errorReasonArgs, result.error)}</p>
+        {:else if result?.error}
+          <p class="error" lang="en">{result.error}</p>
+        {:else if final}
+          <p>
+            {t(result?.achieved ? "polar.result.achieved" : "polar.result.notAchieved")}
+            {t("polar.adjust.tolerance", { value: angle(final.toleranceArcmin) })}.
+          </p>
+        {/if}
+      </div>
+      {#if final}
+        <dl class="tabular">
+          <div><dt>{t("polar.result.before")}</dt><dd>{angle(final.initialTotalErrorArcmin)}</dd></div>
+          <div><dt>{t("polar.adjust.altitude")}</dt><dd>{angle(final.altitudeErrorArcmin)}</dd></div>
+          <div><dt>{t("polar.adjust.azimuth")}</dt><dd>{angle(final.azimuthErrorArcmin)}</dd></div>
+        </dl>
       {/if}
       <div class="row">
         <Button variant="primary" onclick={again}>{t("polar.again")}</Button>
@@ -323,6 +335,62 @@
     flex: 1 1 8rem;
     max-width: 20rem;
     min-height: 56px;
+  }
+
+  .ending {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    text-align: center;
+  }
+
+  .ending svg {
+    width: 4rem;
+    height: 4rem;
+    fill: none;
+    stroke: var(--color-success);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .last {
+    font-size: clamp(3rem, 15vw, 5.5rem);
+    font-weight: var(--weight-strong);
+    line-height: 1.1;
+  }
+
+  .achieved .last {
+    color: var(--color-success);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    max-width: 30rem;
+    margin: var(--space-stack) auto 0;
+    text-align: center;
+  }
+
+  dt {
+    color: var(--color-ink-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--weight-strong);
+  }
+
+  /* A short phone keeps pause and stop on the first screen. */
+  @media (max-width: 559px) and (max-height: 740px) {
+    .run {
+      gap: var(--space-2);
+    }
+
+    .run .row {
+      margin-top: 0;
+    }
   }
 
   .warnings {

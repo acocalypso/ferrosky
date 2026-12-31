@@ -42,6 +42,7 @@ async fn capabilities(State(core): State<CoreHandle>) -> Json<SystemCapabilities
     let config = &core.config().api;
     Json(SystemCapabilitiesDto {
         simulator_enabled: core.sim_enabled(),
+        practice: core.practising(),
         alpaca_enabled: core.config().alpaca.is_some()
             || !core.profiles().active().settings.alpaca_hosts.is_empty(),
         ascom_enabled: core.config().ascom.enabled,

@@ -258,6 +258,8 @@ fn flat_prerequisites_follow_the_selected_mode_and_filter() {
 
 fn devices() -> DevicesSummaryDto {
     let summary = |kind, connected| DeviceSummaryDto {
+        display_name: None,
+        renamed: false,
         kind,
         connected,
         device_id: None,

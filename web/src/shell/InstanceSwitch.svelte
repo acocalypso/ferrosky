@@ -54,7 +54,7 @@
 {#snippet label()}{name}{#if host}<span class="host">{` · ${host}`}</span>{/if}{/snippet}
 
 {#if choice}
-  <button type="button" class="switch" aria-haspopup="dialog" aria-label={t("shell.instance.switch", { name })} onclick={show}>
+  <button type="button" class="switch" aria-haspopup="dialog" aria-label={t("shell.instance.switch", { name: host ? `${name} · ${host}` : name })} onclick={show}>
     <span class="name">{@render label()}</span>
     <Icon name="chevron-down" size={18} />
   </button>

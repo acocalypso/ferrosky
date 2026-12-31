@@ -158,10 +158,13 @@ const DOME: Sheet = Sheet {
             "profile-dome-safety",
             &[
                 "/domeSafety/closeOnUnsafe",
+                "/domeSafety/reopenAfterUnsafe",
+                "/domeSafety/reopenDelayMin",
                 "/domeSafety/requireSafetyMonitor",
                 "/domeSafety/parkMountBeforeClosing",
                 "/domeSafety/requireParkedMount",
                 "/domeSafety/requireOpenToUnpark",
+                "/domeSafety/stayOpenWithReadOnlyMount",
             ],
         ),
         titled(
@@ -317,6 +320,8 @@ pub(crate) const IMAGES: Sheet = Sheet {
             "profile-section-writing",
             &[
                 "/imaging/saveQueueLength",
+                "/imaging/stopBelowFreeGb",
+                "/imaging/syncToDisk",
                 "/imaging/xisf/shuffle",
                 "/imaging/xisf/checksum",
             ],
@@ -526,8 +531,8 @@ pub(crate) const PLANETARIUM: Sheet = Sheet {
 
 /// Settings > Safety: safety monitors and weather stations combined to one device.
 pub(crate) const COMBINED: Sheet = Sheet {
-    main: &[],
-    more: &[plain(&["/hubs"])],
+    main: &[titled("profile-hubs", &["/hubs"])],
+    more: &[],
 };
 
 /// Settings > Help: how much Ferrosky logs.

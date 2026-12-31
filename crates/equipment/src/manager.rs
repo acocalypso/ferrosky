@@ -20,6 +20,7 @@ use crate::actor::{ActorCtx, J2000Fn, default_to_j2000};
 use crate::claims::{ClaimConfig, DeviceClaim, DeviceClaimConflict};
 use crate::descriptor::{DeviceDescriptor, DeviceSummary, DisconnectReason};
 use crate::event::EquipmentEvent;
+use crate::explain::explain;
 use crate::handle::{
     AnyHandle, CameraHandle, DomeHandle, FilterWheelHandle, FlatDeviceHandle, FocuserHandle,
     MountHandle, RotatorHandle, SafetyMonitorHandle, SwitchHandle, WeatherHandle,
@@ -212,6 +213,23 @@ impl DeviceManager {
             .iter()
             .find(|provider| provider.backend() == descriptor.backend)
             .cloned()
+    }
+
+    /// The physical identity behind a device id, as its backend claims it: equal keys mean the
+    /// same hardware. `None` for devices that several programs may use at once. Contacts nothing.
+    #[must_use]
+    pub fn claim_key(&self, kind: DeviceKind, id: &str) -> Option<String> {
+        let known = self.available(kind).into_iter().find(|d| d.id == id);
+        let descriptor = known
+            .or_else(|| {
+                let providers = self.inner.providers.read();
+                providers.iter().find_map(|p| p.resolve(kind, id))
+            })
+            .unwrap_or_else(|| {
+                let backend = id.split(':').next().unwrap_or_default();
+                DeviceDescriptor::new(id, id, backend, kind)
+            });
+        self.provider(&descriptor)?.claim_key(&descriptor)
     }
 
     fn claim_config(&self) -> DeviceResult<ClaimConfig> {
@@ -564,7 +582,10 @@ impl DeviceManager {
             kind,
             completed: false,
         };
-        let device = self.connect_inner(kind, &id, existing, &token).await?;
+        let device = self
+            .connect_inner(kind, &id, existing, &token)
+            .await
+            .map_err(explain)?;
         let mut slots = self.inner.slots.lock();
         if token.is_cancelled() {
             device.shutdown.cancel();
@@ -637,6 +658,12 @@ impl DeviceManager {
         let provider = self.provider(&desc).ok_or_else(|| {
             DeviceError::new(
                 ErrorKind::NotFound,
+                format!("no provider for backend {}", desc.backend),
+            )
+            .with_reason("device-driver-missing")
+            .with_arg("driver", &desc.backend)
+            .with_arg(
+                "detail",
                 format!("no provider for backend {}", desc.backend),
             )
         })?;
@@ -754,6 +781,7 @@ impl DeviceManager {
         })
         .await
         .map_err(blocking_error)?
+        .map_err(explain)
     }
 
     async fn acquire_claim(
@@ -852,7 +880,7 @@ impl DeviceManager {
                 }
             }
         }
-        let device = self.open_device(kind, id, ct).await?;
+        let device = self.open_device(kind, id, ct).await.map_err(explain)?;
         Ok(DetachedDevice {
             handle: device.handle,
             shutdown: device.shutdown,

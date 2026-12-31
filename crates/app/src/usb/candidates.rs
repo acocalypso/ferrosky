@@ -125,6 +125,47 @@ const DSLR: Drivers = Drivers {
     ascom: &["dslr", "canon", "nikon"],
     vendor: "https://www.indilib.org/",
 };
+/// A cable straight to the motor controller of a Sky-Watcher or Orion mount.
+const EQDIR: Drivers = Drivers {
+    brand: "Sky-Watcher EQDIR",
+    role: "Telescope",
+    native: None,
+    indi: EQMOD,
+    package: EQMOD_PACKAGE,
+    ascom: &["eqmod", "eqascom", "greenswamp", "skywatcher"],
+    vendor: "https://eq-mod.sourceforge.net/",
+};
+
+/// INDI's driver for Sky-Watcher and Orion mounts on an EQDIR cable, and its package.
+pub(crate) const EQMOD: &str = "indi_eqmod_telescope";
+pub(crate) const EQMOD_PACKAGE: &str = "indi-eqmod";
+
+/// INDI drivers of common equipment that is connected through a generic USB serial chip: mounts on
+/// an EQDIR cable, `OnStep`, the hand controllers of Sky-Watcher and Celestron, and focusers with
+/// the protocols of `MoonLite` and myFocuserPro2. See the device pages of indilib.org.
+pub(crate) const BEHIND_ADAPTERS: &[&str] = &[
+    EQMOD,
+    "indi_lx200_OnStep",
+    "indi_synscan_telescope",
+    "indi_celestron_gps",
+    "indi_moonlite_focus",
+    "indi_myfocuserpro2_focus",
+];
+
+/// Whether `device` is a generic USB serial adapter that does not tell what it is connected to.
+pub(crate) fn is_adapter(device: &UsbDeviceDto) -> bool {
+    matches!(
+        match_device(&UsbDevice {
+            id: device.id.clone(),
+            vendor_id: device.vendor_id,
+            product_id: device.product_id,
+            manufacturer: device.manufacturer.clone(),
+            product: device.product.clone(),
+            serial_number: device.serial_number.clone(),
+        }),
+        Some(Hardware::Serial(..))
+    )
+}
 
 enum Hardware {
     Instrument(Drivers),
@@ -148,6 +189,10 @@ fn match_device(device: &UsbDevice) -> Option<Hardware> {
         )
     }) {
         return Some(Hardware::FlatPanel(model));
+    }
+    let cables = ["eqdir", "eqmod", "sky-watcher", "skywatcher"];
+    if cables.iter().any(|cable| name.contains(cable)) {
+        return Some(Hardware::Instrument(EQDIR));
     }
     let drivers = match (device.vendor_id, device.product_id) {
         (0x03c3, _) if name.contains("eaf") => Drivers {
@@ -587,6 +632,22 @@ mod tests {
             }))
         ));
         assert!(match_device(&camera(0x10c4, 0xabcd, "unrelated USB device")).is_none());
+    }
+
+    #[test]
+    fn an_eqdir_cable_leads_to_the_eqmod_driver() {
+        let items = map(
+            vec![
+                camera(0x0403, 0x6001, "EQDIR Stick"),
+                camera(0x0403, 0x6001, "FT232R USB UART"),
+            ],
+            &SdkConfig::default(),
+        );
+        let indi = &items[0].candidates[0];
+        assert_eq!(indi.driver.as_deref(), Some("indi_eqmod_telescope"));
+        assert_eq!(indi.install_args["package"], "indi-eqmod");
+        assert!(!is_adapter(&items[0]));
+        assert!(is_adapter(&items[1]));
     }
 
     #[test]

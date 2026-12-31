@@ -88,11 +88,8 @@ impl Address {
 
 fn open_serial(path: &str) -> DeviceResult<Port> {
     let failed = |error: serialport::Error| {
-        let kind = match error.kind() {
-            serialport::ErrorKind::NoDevice => ErrorKind::NotFound,
-            _ => ErrorKind::Io,
-        };
-        DeviceError::new(kind, format!("cannot open serial port {path}: {error}"))
+        let missing = error.kind() == serialport::ErrorKind::NoDevice;
+        DeviceError::serial_port(path, missing, error)
     };
     let mut writer = serialport::new(path, BAUD_RATE)
         .data_bits(serialport::DataBits::Eight)

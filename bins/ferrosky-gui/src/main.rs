@@ -30,6 +30,7 @@ mod i18n;
 mod incidents;
 mod launch;
 mod network;
+mod nights;
 mod nina_import;
 mod observatory_open;
 mod path_picker;

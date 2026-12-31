@@ -141,6 +141,13 @@ pub struct ImagingSettings {
     pub save_queue_length: u8,
     /// File name templates.
     pub name_templates: NameTemplates,
+    /// A sequence ends before its next light frame when the disk of the pictures has less free
+    /// space than this (GB, 0 = never).
+    #[schema(minimum = 0, maximum = 1000)]
+    pub stop_below_free_gb: f64,
+    /// Wait until the disk has really written each picture. A power cut then costs no finished
+    /// picture, but saving takes longer, above all on SD cards.
+    pub sync_to_disk: bool,
 }
 
 impl Default for ImagingSettings {
@@ -152,6 +159,8 @@ impl Default for ImagingSettings {
             xisf: XisfSettings::default(),
             save_queue_length: 2,
             name_templates: NameTemplates::default(),
+            stop_below_free_gb: 1.0,
+            sync_to_disk: false,
         }
     }
 }
@@ -165,6 +174,14 @@ impl ImagingSettings {
             f64::from(self.save_queue_length),
             1.0,
             16.0,
+        );
+        check_range(
+            out,
+            p,
+            "stopBelowFreeGb",
+            self.stop_below_free_gb,
+            0.0,
+            1000.0,
         );
         let t = &self.name_templates;
         for (k, v) in [

@@ -70,11 +70,8 @@ impl SerialPortLink {
             .timeout(settings.timeout)
             .open()
             .map_err(|error| {
-                let kind = match error.kind() {
-                    serialport::ErrorKind::NoDevice => ErrorKind::NotFound,
-                    _ => ErrorKind::Io,
-                };
-                DeviceError::new(kind, format!("cannot open serial port {path}: {error}"))
+                let missing = error.kind() == serialport::ErrorKind::NoDevice;
+                DeviceError::serial_port(path, missing, error)
             })?;
         let mut link = Self {
             port,

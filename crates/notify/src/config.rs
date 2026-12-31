@@ -49,11 +49,19 @@ pub enum ChannelKind {
     Discord,
     /// A generic JSON webhook.
     Webhook,
+    /// Email through an SMTP server.
+    Email,
 }
 
 impl ChannelKind {
     /// Every kind this build can send to.
-    pub const ALL: [Self; 4] = [Self::Ntfy, Self::Pushover, Self::Discord, Self::Webhook];
+    pub const ALL: [Self; 5] = [
+        Self::Ntfy,
+        Self::Pushover,
+        Self::Discord,
+        Self::Webhook,
+        Self::Email,
+    ];
 
     /// Wire name.
     #[must_use]
@@ -63,6 +71,7 @@ impl ChannelKind {
             Self::Pushover => "pushover",
             Self::Discord => "discord",
             Self::Webhook => "webhook",
+            Self::Email => "email",
         }
     }
 }
@@ -142,6 +151,57 @@ pub struct WebhookConfig {
     pub token: Option<Secret>,
 }
 
+/// Protection of the connection to a mail server.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EmailSecurity {
+    /// TLS from the first byte.
+    #[default]
+    Tls,
+    /// Clear text that must switch to TLS before the sign-in.
+    StartTls,
+    /// No encryption.
+    None,
+}
+
+impl EmailSecurity {
+    /// The usual port.
+    #[must_use]
+    pub fn port(self) -> u16 {
+        match self {
+            Self::Tls => 465,
+            Self::StartTls => 587,
+            Self::None => 25,
+        }
+    }
+}
+
+/// Email settings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmailConfig {
+    /// Host name of the SMTP server.
+    pub server: String,
+    /// Port.
+    pub port: u16,
+    /// Protection of the connection.
+    #[serde(default)]
+    pub security: EmailSecurity,
+    /// User name; without one there is no sign-in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    /// Password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<Secret>,
+    /// Sender address.
+    pub from: String,
+    /// Recipients.
+    pub to: Vec<String>,
+}
+
+/// Most recipients of an email channel.
+const RECIPIENTS_MAX: usize = 10;
+
 /// Settings of one channel.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -154,12 +214,52 @@ pub enum ChannelConfig {
     Discord(DiscordConfig),
     /// Generic webhook.
     Webhook(WebhookConfig),
+    /// Email.
+    Email(EmailConfig),
 }
 
 fn url_problem(pointer: &str, value: &str, out: &mut Vec<Violation>) {
     match reqwest::Url::parse(value.trim()) {
         Ok(url) if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() => {}
         _ => out.push(Violation::new(pointer, "must be an http or https URL")),
+    }
+}
+
+impl EmailConfig {
+    fn problems(&self, out: &mut Vec<Violation>) {
+        let server = self.server.trim();
+        if server.is_empty()
+            || server.len() > 253
+            || server
+                .chars()
+                .any(|ch| ch.is_whitespace() || matches!(ch, '/' | '@' | '?' | '#'))
+        {
+            out.push(Violation::new(
+                "/server",
+                "the host name of the mail server, without a protocol",
+            ));
+        }
+        if self.port == 0 {
+            out.push(Violation::new("/port", "1 to 65535"));
+        }
+        let address = |text: &str| text.trim().parse::<lettre::Address>().is_ok();
+        if !address(&self.from) {
+            out.push(Violation::new("/from", "must be an email address"));
+        }
+        if self.to.is_empty() || self.to.len() > RECIPIENTS_MAX {
+            out.push(Violation::new("/to", "1 to 10 recipients"));
+        }
+        for (index, to) in self.to.iter().enumerate() {
+            if !address(to) {
+                out.push(Violation::new(
+                    &format!("/to/{index}"),
+                    "must be an email address",
+                ));
+            }
+        }
+        if self.username.is_some() && self.password.as_ref().is_none_or(Secret::is_empty) {
+            out.push(Violation::new("/password", "the password is required"));
+        }
     }
 }
 
@@ -172,6 +272,7 @@ impl ChannelConfig {
             Self::Pushover(_) => ChannelKind::Pushover,
             Self::Discord(_) => ChannelKind::Discord,
             Self::Webhook(_) => ChannelKind::Webhook,
+            Self::Email(_) => ChannelKind::Email,
         }
     }
 
@@ -221,6 +322,7 @@ impl ChannelConfig {
                     url_problem("/url", c.url.expose(), &mut out);
                 }
             }
+            Self::Email(c) => c.problems(&mut out),
         }
         out
     }
@@ -233,6 +335,7 @@ impl ChannelConfig {
             Self::Pushover(c) => c.api_url.as_str(),
             Self::Discord(c) => c.webhook_url.expose(),
             Self::Webhook(c) => c.url.expose(),
+            Self::Email(c) => return format!("{}:{}", c.server.trim(), c.port),
         };
         reqwest::Url::parse(raw.trim())
             .ok()
@@ -275,6 +378,31 @@ mod tests {
         });
         assert_eq!(good.validate(), Vec::new());
         assert_eq!(good.target(), "127.0.0.1:8080");
+    }
+
+    #[test]
+    fn email_settings_are_checked_field_by_field() {
+        let good = EmailConfig {
+            server: "mail.example.org".into(),
+            port: 465,
+            security: EmailSecurity::Tls,
+            username: Some("astro@example.org".into()),
+            password: Some(Secret::new("pw")),
+            from: "astro@example.org".into(),
+            to: vec!["me@example.org".into()],
+        };
+        let config = ChannelConfig::Email(good.clone());
+        assert_eq!(config.validate(), Vec::new());
+        assert_eq!(config.target(), "mail.example.org:465");
+        let bad = ChannelConfig::Email(EmailConfig {
+            server: "https://mail.example.org".into(),
+            password: None,
+            from: "astro".into(),
+            to: vec!["me@example.org".into(), "you".into()],
+            ..good
+        });
+        let pointers: Vec<_> = bad.validate().into_iter().map(|v| v.pointer).collect();
+        assert_eq!(pointers, ["/server", "/from", "/to/1", "/password"]);
     }
 
     #[test]

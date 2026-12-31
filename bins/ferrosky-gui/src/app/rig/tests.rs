@@ -49,7 +49,7 @@ fn a_disconnected_device_is_named_by_its_server() {
         ("alpaca:5f3c", "Alpaca"),
         ("indi:EQMod Mount", "indi:EQMod Mount"),
     ] {
-        assert_eq!(super::readable(id), name);
+        assert_eq!(equipment::readable(id), name);
     }
 }
 

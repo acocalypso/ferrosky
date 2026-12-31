@@ -13,7 +13,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const STARTUP: Duration = Duration::from_secs(20);
-const REQUEST: Duration = Duration::from_millis(300);
+/// Time to connect. Where nothing listens, Windows would try for two seconds.
+const CONNECT: Duration = Duration::from_millis(300);
+/// Time for an answer. A slow or busy computer builds the description of the API for longer than
+/// a moment, and a daemon that is missed here is started a second time.
+const REQUEST: Duration = Duration::from_secs(3);
 /// How long a daemon of this user may answer without having published its endpoint.
 const OWN_ENDPOINT: Duration = Duration::from_secs(5);
 
@@ -123,6 +127,7 @@ impl Plan {
 fn transport() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .no_proxy()
+        .connect_timeout(CONNECT)
         .redirect(reqwest::redirect::Policy::none())
 }
 

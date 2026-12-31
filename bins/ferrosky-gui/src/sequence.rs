@@ -9,6 +9,7 @@
 //! definition. While a run is active, edits follow the daemon's live-edit rules: running nodes
 //! cannot be changed, other edits are validated like a start and refused with a reason.
 
+mod advice;
 mod documents;
 mod history;
 mod inspector;
@@ -34,6 +35,7 @@ use ferrosky_client::VersionedSequence;
 use ferrosky_proto::Uuid;
 use ferrosky_sequencer::{
     Node, SequenceDoc,
+    advice::Advice,
     build::TargetSpec,
     editor::{Destination, Edit, NodePatch},
     registry::{Availability, ItemType, LintIssue},
@@ -137,6 +139,7 @@ enum Pane {
 )]
 pub(super) struct Panel {
     pub(super) night: crate::scheduler::Panel,
+    pub(super) reports: crate::nights::Panel,
     active: Option<State>,
     tree: Option<Box<VersionedSequence<SequenceDoc>>>,
     library: Option<Library>,
@@ -185,6 +188,8 @@ pub(super) struct Panel {
     /// Catalogue findings of the loaded definition by node (wrong list, unknown or missing
     /// parameters), checked locally with the daemon's registry.
     lint: HashMap<Uuid, Vec<LintIssue>>,
+    /// Likely mistakes in the loaded sequence, from the daemon.
+    advice: Vec<Advice>,
     scroll_to: Option<usize>,
 }
 
@@ -193,6 +198,7 @@ impl Default for Panel {
         let now = Instant::now();
         Self {
             night: crate::scheduler::Panel::default(),
+            reports: crate::nights::Panel::default(),
             active: None,
             tree: None,
             library: None,
@@ -232,6 +238,7 @@ impl Default for Panel {
             documents: documents::Dialog::default(),
             wizard: wizard::Wizard::default(),
             lint: HashMap::new(),
+            advice: Vec::new(),
             scroll_to: None,
         }
     }
@@ -289,6 +296,7 @@ impl Panel {
     pub(super) fn apply(&mut self, update: Update) {
         match update {
             Update::Night(result) => self.night.apply(result),
+            Update::Reports(reply) => self.reports.apply(reply),
             Update::Refresh { active, library } => self.apply_refresh(active, library),
             Update::Command(result) => {
                 self.commanding = false;
@@ -367,6 +375,7 @@ impl Panel {
             Ok(active) => {
                 self.refresh_error = None;
                 self.resume.offer = active.resume;
+                self.advice = active.advice;
                 let previous = self.active.as_ref().map(|state| state.status);
                 if active.state.status == RunStatus::Running && previous != Some(RunStatus::Running)
                 {
@@ -874,19 +883,53 @@ impl Panel {
                 (Pane::Inspector, language.t("sequence-item-settings")),
             ] {
                 if (compact || pane == Pane::Tree)
-                    && crate::theme::tab(ui, theme, !self.night.open && self.pane == pane, label)
-                        .clicked()
+                    && crate::theme::tab(
+                        ui,
+                        theme,
+                        !self.night.open && !self.reports.open && self.pane == pane,
+                        label,
+                    )
+                    .clicked()
                 {
                     self.pane = pane;
                     self.night.open = false;
+                    self.reports.open = false;
                 }
             }
             if crate::theme::tab(ui, theme, self.night.open, language.t("scheduler-title"))
                 .clicked()
             {
                 self.night.open = true;
+                self.reports.open = false;
+            }
+            if crate::theme::tab(ui, theme, self.reports.open, language.t("nights-title")).clicked()
+            {
+                self.reports.open = true;
+                self.night.open = false;
             }
         });
+    }
+
+    /// The night plan in place of the tree.
+    fn night_view(&mut self, ui: &mut egui::Ui, language: Language) -> Option<Request> {
+        let etag = self
+            .can_replace()
+            .ok()
+            .and_then(|()| self.current_tree())
+            .map(|tree| tree.etag.clone());
+        let request = self.night.show(ui, language, etag)?;
+        if matches!(request, Request::LoadNight { .. }) {
+            self.commanding = true;
+            self.action_error = None;
+            self.night.open = false;
+        }
+        Some(request)
+    }
+
+    /// The regular refresh while another view of the workspace is open.
+    fn due_refresh(&mut self) -> Option<Request> {
+        (!self.refreshing && !self.commanding && Instant::now() >= self.next_poll)
+            .then(|| self.refresh(false))
     }
 
     /// Render the workspace and return the operations to run.
@@ -902,27 +945,22 @@ impl Panel {
         let compact =
             connected && advanced && (ui.available_width() < 960. || ui.available_height() < 480.);
         self.tabs(ui, theme, compact, language);
+        if self.reports.open {
+            if connected {
+                requests.extend(self.reports.show(ui, theme, language).map(Request::Reports));
+                requests.extend(self.due_refresh());
+            } else {
+                ui.label(language.t("sequence-connect-ferrosky-daemon-build-run"));
+            }
+            return requests;
+        }
         if self.night.open {
             if !connected {
                 ui.label(language.t("sequence-connect-ferrosky-daemon-build-run"));
                 return requests;
             }
-            let etag = self
-                .can_replace()
-                .ok()
-                .and_then(|()| self.current_tree())
-                .map(|tree| tree.etag.clone());
-            if let Some(request) = self.night.show(ui, language, etag) {
-                if matches!(request, Request::LoadNight { .. }) {
-                    self.commanding = true;
-                    self.action_error = None;
-                    self.night.open = false;
-                }
-                requests.push(request);
-            }
-            if !self.refreshing && !self.commanding && Instant::now() >= self.next_poll {
-                requests.push(self.refresh(false));
-            }
+            requests.extend(self.night_view(ui, language));
+            requests.extend(self.due_refresh());
             return requests;
         }
         if !connected {
@@ -951,6 +989,7 @@ impl Panel {
                 requests.extend(self.resume_banner(ui, language));
                 requests.extend(self.toolbar(ui, language));
                 self.banners(ui, language);
+                self.advice_card(ui, language);
                 requests.extend(self.body(ui, theme, advanced && !compact, language));
             }
             Pane::Items => {

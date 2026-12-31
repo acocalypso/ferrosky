@@ -29,6 +29,7 @@ use crate::actor::rotator::RotatorCmd;
 use crate::actor::switch::SwitchCmd;
 use crate::descriptor::{DeviceDescriptor, DeviceSummary, DisconnectReason};
 use crate::event::SlewTarget;
+use crate::explain::explain;
 use crate::properties::DeviceProperty;
 use crate::state::{
     CameraCaps, CameraStatus, DeviceState, DomeCaps, DomeStatus, FilterWheelCaps,
@@ -89,7 +90,7 @@ where
     async fn request<T>(&self, make: impl FnOnce(Reply<T>) -> Cmd) -> DeviceResult<T> {
         let (reply, rx) = oneshot::channel();
         self.tx.send(make(reply)).await.map_err(|_| gone())?;
-        rx.await.map_err(|_| gone())?
+        rx.await.map_err(|_| gone())?.map_err(explain)
     }
 
     /// Slot this handle serves.

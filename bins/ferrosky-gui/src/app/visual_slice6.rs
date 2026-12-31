@@ -740,7 +740,7 @@ fn platform(h: &mut H<'_, '_>, walk: &mut Walk) {
     let ctx = h.ctx.clone();
     h.state_mut().features.set(capabilities(&json!({
         "livestackAvailable": true, "mcpEnabled": true,
-        "notificationChannels": ["ntfy", "pushover", "discord", "webhook"],
+        "notificationChannels": ["ntfy", "pushover", "discord", "webhook", "email"],
         "planetariumSources": ["stellarium", "cartesDuCiel"]
     })));
 
@@ -774,6 +774,16 @@ fn platform(h: &mut H<'_, '_>, walk: &mut Walk) {
         .notifications
         .set_test(Uuid::from_u128(1), "Phone", Some(Ok(())));
     stage(h, walk, "notify-tested", None);
+    h.state_mut().notifications.open_new(Kind::Email);
+    stage(
+        h,
+        walk,
+        "dialog-notify-email",
+        Some(DialogSpec::new(
+            "platform-notify-add-title",
+            "platform-cancel",
+        )),
+    );
     h.state_mut().notifications.open_new(Kind::Webhook);
     stage(
         h,
@@ -804,17 +814,6 @@ fn platform(h: &mut H<'_, '_>, walk: &mut Walk) {
             "platform-notify-keep",
         )),
     );
-    h.state_mut().notifications.set_opened(
-        Uuid::from_u128(9),
-        "# Session report\n\nTargets: M 42, NGC 7000\nImages: 240 (12 h)\n\n- 01:12 Sequence started\n- 03:12 Sequence finished",
-    );
-    stage(
-        h,
-        walk,
-        "dialog-notify-report",
-        Some(DialogSpec::new("platform-report-view", "shell-close")),
-    );
-
     // Settings > Site and time.
     h.state_mut().settings_tab = SettingsTab::SiteTime;
     h.state_mut().site_sync.set_loading();

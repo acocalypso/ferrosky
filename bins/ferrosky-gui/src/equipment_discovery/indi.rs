@@ -289,9 +289,12 @@ fn drivers_ui(
             "equipment-indi-suggested",
             device = devices.as_str()
         );
-        if driver_row(ui, &driver.name, &detail, driver.installed, language) {
+        if driver_row(ui, &driver.name, &detail, driver, language) {
             add = Some(driver.id.clone());
         }
+    }
+    if let Some(id) = possible_ui(ui, drivers, &draft.drivers, language) {
+        add = Some(id);
     }
     ui.label(language.t("equipment-indi-search"));
     ui.add(input(
@@ -311,7 +314,7 @@ fn drivers_ui(
                 ui.weak(&driver.id);
                 ui.weak(language.t("equipment-indi-already-chosen"));
             });
-        } else if driver_row(ui, title, &driver.id, driver.installed, language) {
+        } else if driver_row(ui, title, &driver.id, driver, language) {
             add = Some(driver.id.clone());
         }
     }
@@ -347,21 +350,59 @@ fn drivers_ui(
     }
 }
 
+/// The drivers of what may be connected through a generic USB serial adapter, as long as none of
+/// them is chosen; the one the user adds.
+fn possible_ui(
+    ui: &mut egui::Ui,
+    drivers: &[IndiDriverDto],
+    chosen: &[String],
+    language: Language,
+) -> Option<String> {
+    let possible: Vec<_> = drivers
+        .iter()
+        .filter(|driver| !driver.possible_for.is_empty())
+        .collect();
+    let devices = &possible.first()?.possible_for;
+    if possible.iter().any(|driver| chosen.contains(&driver.id)) {
+        return None;
+    }
+    let devices = devices.join(", ");
+    ui.label(tr!(
+        language,
+        "equipment-indi-possible",
+        device = devices.as_str()
+    ));
+    let mut add = None;
+    for driver in possible {
+        if driver_row(ui, &driver.name, &driver.id, driver, language) {
+            add = Some(driver.id.clone());
+        }
+    }
+    add
+}
+
 /// One driver to add; whether its button was clicked.
 fn driver_row(
     ui: &mut egui::Ui,
     title: &str,
     detail: &str,
-    installed: bool,
+    driver: &IndiDriverDto,
     language: Language,
 ) -> bool {
     ui.horizontal_wrapped(|ui| {
         ui.label(title);
         ui.weak(detail);
-        if installed {
+        if driver.installed {
             ui.button(language.t("equipment-alpaca-add")).clicked()
         } else {
-            ui.weak(language.t("equipment-indi-not-installed"));
+            match driver.package.as_deref() {
+                Some(package) => ui.weak(tr!(
+                    language,
+                    "equipment-indi-package-missing",
+                    package = package
+                )),
+                None => ui.weak(language.t("equipment-indi-not-installed")),
+            };
             false
         }
     })
@@ -419,6 +460,8 @@ mod tests {
             installed,
             models: models.iter().map(|&model| model.to_owned()).collect(),
             suggested_for: Vec::new(),
+            possible_for: Vec::new(),
+            package: None,
         };
         let drivers = [
             driver("indi_ieq_telescope", false, &["iOptron CEM25"]),

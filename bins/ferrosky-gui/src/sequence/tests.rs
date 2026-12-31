@@ -121,6 +121,7 @@ fn ready_panel(doc: &SequenceDoc) -> Panel {
             startup: Ok(net::Startup::default()),
             statuses: Vec::new(),
             resume: None,
+            advice: Vec::new(),
         }),
         library: Some(Ok(Library::new(
             Vec::new(),
@@ -492,6 +493,7 @@ fn external_changes_clear_undo_and_running_nodes_are_protected() {
             startup: Ok(net::Startup::default()),
             statuses: Vec::new(),
             resume: None,
+            advice: Vec::new(),
         }),
         library: None,
     });
@@ -527,6 +529,7 @@ fn external_changes_clear_undo_and_running_nodes_are_protected() {
             startup: Ok(net::Startup::default()),
             statuses: Vec::new(),
             resume: None,
+            advice: Vec::new(),
         }),
         library: None,
     });

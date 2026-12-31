@@ -129,6 +129,7 @@ pub(crate) fn notification_data(with_channels: bool) -> notifications::Data {
     let rules: Vec<Value> = [
         "sequenceFinished",
         "sequenceFailed",
+        "sequenceWarning",
         "jobFailed",
         "deviceLost",
         "safetyUnsafe",
@@ -158,15 +159,6 @@ pub(crate) fn notification_data(with_channels: bool) -> notifications::Data {
     } else {
         vec![]
     };
-    let reports = if with_channels {
-        vec![
-            json!({"id": Uuid::from_u128(9), "openedAt": timestamp("2026-12-20T18:00:00Z"),
-            "closedAt": timestamp("2026-12-21T03:12:00Z"), "closeReason": "sequenceFinished",
-            "images": 240, "exposureS": 43_200.0, "targets": ["M 42", "NGC 7000", "IC 1396"]}),
-        ]
-    } else {
-        vec![]
-    };
     notifications::Data {
         channels: serde_json::from_value(Value::Array(if with_channels {
             channels()
@@ -180,7 +172,7 @@ pub(crate) fn notification_data(with_channels: bool) -> notifications::Data {
             json!({"queued": 0, "delivered": 12, "failed": 3, "coalesced": 5, "dropped": 0}),
         )
         .unwrap(),
-        reports: serde_json::from_value(Value::Array(reports)).unwrap(),
+        reports: Some(ferrosky_proto::ReportSettings::default()),
     }
 }
 
@@ -229,15 +221,15 @@ fn notifications_loading_error_empty_and_data() {
         let h = notify_harness(theme, l, panel);
         assert!(shown(&h, l.t("platform-notify-no-channels")));
         assert!(shown(&h, l.t("platform-notify-no-deliveries")));
-        assert!(shown(&h, l.t("platform-report-none")));
+        assert!(shown(&h, l.t("platform-report-save-page")));
         inside(&h, "notifications empty");
-        // Channels, deliveries and reports.
+        // Channels and deliveries.
         let mut panel = notifications::Panel::default();
         panel.set_data(notification_data(true));
         let h = notify_harness(theme, l, panel);
         assert!(shown(&h, "Phone"));
         assert!(shown(&h, "connection refused"));
-        assert!(shown(&h, l.t("platform-report-send")));
+        assert!(shown(&h, l.t("platform-report-attach-page")));
         inside(&h, "notifications data");
         // Disconnected.
         let h = harness(
@@ -362,22 +354,6 @@ fn notification_editor_validates_keeps_secrets_and_confirms_deletes() {
             h.state().1.last(),
             Some(notifications::Action::Delete { id, .. }) if *id == Uuid::from_u128(1)
         ));
-    });
-}
-
-#[test]
-fn notification_report_opens_in_a_dialog() {
-    each(|theme, language| {
-        let mut panel = notifications::Panel::default();
-        panel.set_data(notification_data(true));
-        panel.set_opened(Uuid::from_u128(9), "# Session report\n\n- M 42: 120 frames");
-        let mut h = notify_harness(theme, language, panel);
-        assert!(shown(&h, language.t("platform-report-view")));
-        assert!(shown(&h, "# Session report"));
-        inside(&h, "report dialog");
-        h.key_press(egui::Key::Escape);
-        h.run_steps(4);
-        assert!(!shown(&h, "# Session report"));
     });
 }
 

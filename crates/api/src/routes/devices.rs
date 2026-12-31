@@ -12,12 +12,14 @@ use axum::extract::State;
 use axum::response::Response;
 use ferrosky_app::CoreHandle;
 use ferrosky_app::core::slot_name;
+use ferrosky_app::device_names::{MAX_LENGTH, NameError};
 use ferrosky_app::jobs::ResourceId;
 use ferrosky_core::{error::ErrorKind, kind::DeviceKind};
 use ferrosky_equipment::{AnyHandle, DeviceDescriptor};
 use ferrosky_proto::{
-    AnyJson, ConnectRequest, DeviceDescriptorDto, DevicePropertyDto, DeviceStateDto,
-    DevicesSummaryDto, GenericDeviceStateDto, Job, Page, Problem, ProblemCode, Scope,
+    AnyJson, ConnectRequest, DeviceDescriptorDto, DeviceNameRequest, DeviceNamesDto,
+    DevicePropertyDto, DeviceStateDto, DevicesSummaryDto, GenericDeviceStateDto, Job, Page,
+    Problem, ProblemCode, Scope,
 };
 use serde_json::{Map, Value};
 use std::time::Duration;
@@ -27,7 +29,7 @@ type PropertyPage = Page<DevicePropertyDto>;
 
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-fn slot(path: &str) -> ApiResult<DeviceKind> {
+pub(super) fn slot(path: &str) -> ApiResult<DeviceKind> {
     DeviceKind::from_api_path(path).ok_or_else(|| {
         ApiProblem::new(
             ProblemCode::DeviceNotFound,
@@ -55,8 +57,9 @@ fn connected(core: &CoreHandle, kind: DeviceKind) -> ApiResult<AnyHandle> {
         .ok_or_else(|| not_connected(kind))
 }
 
-fn descriptors(items: &[DeviceDescriptor]) -> Json<DescriptorPage> {
-    Json(Page::all(items.iter().map(devices::descriptor).collect()))
+fn descriptors(core: &CoreHandle, items: &[DeviceDescriptor]) -> Json<DescriptorPage> {
+    let items = items.iter().map(|item| devices::descriptor(core, item));
+    Json(Page::all(items.collect()))
 }
 
 fn requested_id(
@@ -128,6 +131,7 @@ async fn available(
     Path(path): Path<String>,
 ) -> ApiResult<Json<DescriptorPage>> {
     Ok(descriptors(
+        &core,
         &core.equipment().available_with_claims(slot(&path)?).await?,
     ))
 }
@@ -144,7 +148,54 @@ async fn rescan(
     State(core): State<CoreHandle>,
     Path(path): Path<String>,
 ) -> ApiResult<Json<DescriptorPage>> {
-    Ok(descriptors(&core.equipment().rescan(slot(&path)?).await?))
+    Ok(descriptors(
+        &core,
+        &core.equipment().rescan(slot(&path)?).await?,
+    ))
+}
+
+/// The names the user gave to devices of this computer.
+#[utoipa::path(get, path = "/devices/names", operation_id = "getDeviceNames", tag = "devices",
+    security(("bearer" = ["read"])),
+    responses((status = 200, description = "Own names by device id", body = DeviceNamesDto)))]
+async fn names(State(core): State<CoreHandle>) -> Json<DeviceNamesDto> {
+    Json(DeviceNamesDto {
+        names: (*core.device_names().all()).clone(),
+    })
+}
+
+/// Name a device, or go back to the name of its driver. The name holds in every instance on the
+/// computer. Drivers, image headers and file names keep the name of the driver.
+#[utoipa::path(put, path = "/devices/names", operation_id = "setDeviceName", tag = "devices",
+    security(("bearer" = ["control"])), request_body = DeviceNameRequest,
+    responses(
+        (status = 200, description = "Own names by device id", body = DeviceNamesDto),
+        (status = 422, description = "Invalid name or missing id", body = Problem, content_type = "application/problem+json")
+    ))]
+async fn set_name(
+    State(core): State<CoreHandle>,
+    Json(request): Json<DeviceNameRequest>,
+) -> ApiResult<Json<DeviceNamesDto>> {
+    let store = core.device_names().clone();
+    let DeviceNameRequest { device_id, name } = request;
+    let stored = tokio::task::spawn_blocking(move || store.set(&device_id, name.as_deref())).await;
+    match stored.map_err(|error| ApiProblem::new(ProblemCode::Internal, error.to_string()))? {
+        Ok(names) => Ok(Json(DeviceNamesDto {
+            names: (*names).clone(),
+        })),
+        Err(NameError::Io(error)) => {
+            tracing::error!(%error, "could not store the name of a device");
+            Err(ApiProblem::new(ProblemCode::Internal, "internal error"))
+        }
+        Err(error @ NameError::NoDevice) => {
+            Err(ApiProblem::validation_one("/deviceId", error.to_string())
+                .with_reason("no-device-selected", &[]))
+        }
+        Err(error @ NameError::Invalid) => {
+            Err(ApiProblem::validation_one("/name", error.to_string())
+                .with_reason("device-name-invalid", &[("max", MAX_LENGTH.to_string())]))
+        }
+    }
 }
 
 /// Connect a selected or explicitly named device.
@@ -349,6 +400,8 @@ async fn patch_properties(
 #[must_use]
 pub fn routes() -> RouteTable<CoreHandle> {
     let table = route!(RouteTable::new(), GET "/devices" => list, Scope::Read);
+    let table = route!(table, GET "/devices/names" => names, Scope::Read);
+    let table = route!(table, PUT "/devices/names" => set_name, Scope::Control);
     let table = route!(table, GET "/devices/{kind}" => get, Scope::Read);
     let table = route!(table, GET "/devices/{kind}/available" => available, Scope::Read);
     let table = route!(table, POST "/devices/{kind}/rescan" => rescan, Scope::Control);
@@ -365,6 +418,8 @@ pub fn routes() -> RouteTable<CoreHandle> {
 #[openapi(paths(
     list,
     get,
+    names,
+    set_name,
     available,
     rescan,
     connect,

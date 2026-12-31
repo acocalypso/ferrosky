@@ -7,6 +7,38 @@ use crate::theme::Theme;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
+fn rigs() -> serde_json::Value {
+    let camera = "zwo:sn:0123456789";
+    serde_json::json!([
+        {"instance": "default", "known": true, "assignable": true, "profile": "Refraktor",
+         "devices": [
+            {"kind": "mount", "deviceId": "onstep:serial:COM4", "name": "Montierung im Garten",
+             "connected": true, "sharedWith": []},
+            {"kind": "camera", "deviceId": camera, "name": "ZWO ASI2600MM Pro", "connected": false,
+             "sharedWith": ["kamera-2"]},
+            {"kind": "guider", "deviceId": "guider:internal", "connected": false, "sharedWith": []}
+         ]},
+        {"instance": "kamera-2", "known": true, "assignable": true, "profile": "Weitfeld",
+         "devices": [
+            {"kind": "camera", "deviceId": camera, "name": "ZWO ASI2600MM Pro", "connected": false,
+             "sharedWith": ["default"]}
+         ]},
+        {"instance": "kamera-mit-einem-sehr-langen-name", "known": true, "assignable": true,
+         "profile": "Standard", "devices": []}
+    ])
+}
+
+fn found() -> Vec<DeviceDescriptorDto> {
+    serde_json::from_value(serde_json::json!([
+        {"id": "zwo:sn:0123456789", "kind": "camera", "backend": "zwo", "name": "ZWO ASI2600MM Pro",
+         "displayName": "ZWO ASI2600MM Pro", "hasSetupDialog": false, "supportedActions": []},
+        {"id": "sim:camera", "kind": "camera", "backend": "sim", "name": "Simulator",
+         "displayName": "Meine Testkamera", "renamed": true, "hasSetupDialog": false,
+         "supportedActions": [], "claimedBy": {"instance": "kamera-2", "pid": 7}}
+    ]))
+    .unwrap()
+}
+
 fn reading(role: &str) -> Box<Reading> {
     let grouped = role != "standalone";
     let group = grouped.then_some("obs");
@@ -41,6 +73,7 @@ fn reading(role: &str) -> Box<Reading> {
             .unwrap(),
         ),
         live: None,
+        rigs: serde_json::from_value(rigs()).unwrap(),
     })
 }
 
@@ -71,7 +104,19 @@ pub(super) fn examples() -> Vec<(&'static str, Panel)> {
     ));
     let mut remove = loaded("standalone");
     remove.question = Some(Question::Remove("kamera-2".to_owned()));
+    let mut devices = loaded("standalone");
+    devices.opened = Some("default".to_owned());
+    let mut choosing = loaded("standalone");
+    choosing.opened = Some("kamera-2".to_owned());
+    choosing.choice = Some(devices::Choice {
+        instance: "kamera-2".to_owned(),
+        kind: DeviceKindDto::Camera,
+        current: Some("zwo:sn:0123456789".to_owned()),
+        found: Some(found()),
+    });
     vec![
+        ("instances-devices", devices),
+        ("instances-choose-device", choosing),
         ("instances-loading", Panel::default()),
         ("instances-too-old", old),
         ("instances-alone", loaded("standalone")),
@@ -204,6 +249,7 @@ fn opening_an_instance_leads_there() {
     let open = Action::Open {
         name: "kamera-2".to_owned(),
         main: false,
+        devices: false,
     };
     assert_eq!(h.state().1, [open]);
     let door = Door {
@@ -212,6 +258,7 @@ fn opening_an_instance_leads_there() {
             client: None,
         },
         main: false,
+        devices: false,
     };
     let door = h
         .state_mut()
@@ -233,7 +280,11 @@ fn the_top_bar_offers_the_running_instances() {
         .unwrap();
     assert_eq!(panel.open(1), None, "no such instance");
     let (port, name, main) = other;
-    let open = Action::Open { name, main };
+    let open = Action::Open {
+        name,
+        main,
+        devices: false,
+    };
     assert_eq!(panel.open(port), Some(open));
     assert_eq!(panel.open(port), None, "one at a time");
     assert_eq!(Panel::default().running().len(), 0);
@@ -263,4 +314,47 @@ fn a_blocked_button_says_why() {
     }
     let alone = Language::English.t("instances-group-alone");
     assert!(h.query_by_label(alone).is_some());
+}
+
+#[test]
+fn the_devices_of_another_instance_are_changed_from_here() {
+    let mut h = harness(loaded("standalone"), Language::German);
+    assert!(
+        h.query_all_by_label_contains("ist auch in kamera-2 gewählt")
+            .next()
+            .is_some(),
+        "the conflict is visible without a click"
+    );
+    click(&mut h, "Geräte von kamera-2");
+    click(&mut h, "Kamera von kamera-2 ändern");
+    assert_eq!(h.state().1, [Action::Search(DeviceKindDto::Camera)]);
+    h.state_mut().0.apply(
+        Update::Found(DeviceKindDto::Camera, Ok(found())),
+        Language::German,
+    );
+    h.run_steps(3);
+    // Another instance has it connected.
+    click(&mut h, "Meine Testkamera");
+    assert_eq!(h.state().1.len(), 1);
+    click(&mut h, "Kein Gerät");
+    assert_eq!(
+        h.state().1[1],
+        Action::Assign {
+            name: "kamera-2".to_owned(),
+            kind: DeviceKindDto::Camera,
+            device: None,
+        }
+    );
+    assert!(h.state().0.choice.is_none());
+}
+
+#[test]
+fn a_connected_device_has_no_change_button() {
+    let mut h = harness(loaded("standalone"), Language::German);
+    click(&mut h, "Geräte von default");
+    assert!(h.query_by_label("Montierung von default ändern").is_none());
+    let why = Language::German.t("instances-disconnect-first");
+    assert!(h.query_by_label(why).is_some());
+    click(&mut h, "Geräteseite von default öffnen");
+    assert_eq!(h.state().1, [Action::ShowDevices]);
 }

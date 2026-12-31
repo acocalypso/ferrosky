@@ -368,6 +368,10 @@ impl CoreHandle {
                     mount_parked = Some(true);
                 } else if self.mount_writable().is_err() {
                     steps.skipped("park_mount", "the mount is read-only on this instance");
+                    let rules = self.profiles().active().settings.dome_safety;
+                    if rules.stay_open_with_read_only_mount {
+                        mount_parked = Some(false);
+                    }
                 } else {
                     match mount.park(&ctx.token).await {
                         Ok(()) => {
@@ -392,6 +396,8 @@ impl CoreHandle {
             }
             Some(dome) => {
                 let caps = dome.state().capabilities.unwrap_or_default();
+                // Parking a roof closes it, so it must not follow a close that was refused.
+                let mut may_park = !caps.park_closes_shutter;
                 // A roof must not close on a telescope that did not park. A mount that is not
                 // connected leaves nothing to protect that the daemon knows of.
                 if mount_parked == Some(false) {
@@ -408,6 +414,7 @@ impl CoreHandle {
                                 .and_then(|status| status.shutter)
                                 .is_none_or(|shutter| shutter == ShutterState::Closed);
                             if closed {
+                                may_park = true;
                                 steps.done("close_dome", "the dome shutter is closed");
                             } else {
                                 steps.failed_by(
@@ -423,10 +430,16 @@ impl CoreHandle {
                         Err(error) => steps.failed_by("close_dome", &error),
                     }
                 } else {
+                    may_park = true;
                     steps.skipped("close_dome", "the dome has no shutter control");
                 }
                 check_cancelled(ctx)?;
-                if caps.can_park {
+                if caps.can_park && !may_park {
+                    steps.skipped(
+                        "park_dome",
+                        "parking would close the roof, which was not closed for safety",
+                    );
+                } else if caps.can_park {
                     match self.park_dome(&ctx.token).await {
                         Ok(()) => steps.done("park_dome", "the dome is parked"),
                         Err(error) => steps.failed_by("park_dome", &error),

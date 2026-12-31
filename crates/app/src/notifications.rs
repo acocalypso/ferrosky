@@ -12,9 +12,13 @@
 //!   session closes.
 //!
 //! Channels live in `<data>/notifications.toml` (owner-only, secrets write-only on the wire);
-//! reports in `<data>/reports/<uuid>.json`.
+//! reports in `<data>/reports/`. The open session is written to `<data>/session-open.json` while
+//! it grows, so a crash or a restart does not cost the night its report.
 
 mod delivery;
+mod keep;
+mod night;
+mod page;
 mod recorder;
 mod render;
 mod reports;
@@ -24,12 +28,13 @@ mod store;
 mod tests;
 
 pub use delivery::NotificationEvent;
-pub use render::{html as report_html, markdown as report_markdown};
+pub use night::{AltitudeFn, RigFn, StepFn};
+pub use render::markdown as report_markdown;
 pub use store::{ChannelRecord, MAX_CHANNELS};
 
 use crate::events::Event;
 use bytes::Bytes;
-use delivery::{Ledger, Worker, send_direct};
+use delivery::{Ledger, Worker, carries_files, send_direct};
 use ferrosky_core::CancellationToken;
 use ferrosky_core::bus::{EventBus, Stamped, Subscription};
 use ferrosky_core::clock::Clock;
@@ -37,9 +42,10 @@ use ferrosky_notify::{ChannelKind, Message, NotifyError, Severity, Violation};
 use ferrosky_proto::{
     NotificationChannelInput, NotificationCounters, NotificationDeliveryPage,
     NotificationJobFailure, NotificationJobResult, NotificationRule, NotificationRuleInfo,
-    ReportCloseReason, ReportPage, SessionReport,
+    ReportCloseReason, ReportLanguage, ReportPage, ReportSettings, SessionReport,
 };
 use futures::future::BoxFuture;
+use keep::{ReportDesk, SettingsStore};
 use recorder::{Applied, Recorder};
 use reports::ReportStore;
 use rules::{Candidate, Mapper};
@@ -76,8 +82,14 @@ pub struct NotificationOptions {
     pub dawn_check: Duration,
     /// Deliveries kept for `GET /notifications/deliveries` (200).
     pub history: usize,
-    /// Reports kept on disk (100).
+    /// Reports kept on disk (365).
     pub keep_reports: usize,
+    /// How often the open session is written to disk (60 s).
+    pub checkpoint: Duration,
+    /// The same after a saved frame (10 s).
+    pub checkpoint_frame: Duration,
+    /// An open session older than this is closed at the next start instead of continued (12 h).
+    pub resume_within: Duration,
 }
 
 impl Default for NotificationOptions {
@@ -93,7 +105,10 @@ impl Default for NotificationOptions {
             request_timeout: Duration::from_secs(10),
             dawn_check: Duration::from_secs(60),
             history: 200,
-            keep_reports: 100,
+            keep_reports: 365,
+            checkpoint: Duration::from_secs(60),
+            checkpoint_frame: Duration::from_secs(10),
+            resume_within: Duration::from_hours(12),
         }
     }
 }
@@ -118,6 +133,14 @@ pub struct NotificationDeps {
     pub flush: FlushFn,
     /// Sun altitude probe for the dawn rule.
     pub sun_altitude: SunFn,
+    /// Names of the steps of the running sequence.
+    pub step: StepFn,
+    /// Profile and connected devices for the report.
+    pub rig: RigFn,
+    /// Altitudes of a target and of the Moon.
+    pub altitude: AltitudeFn,
+    /// The picture folder; pages are saved below it.
+    pub images: PathBuf,
     /// Tunables.
     pub options: NotificationOptions,
 }
@@ -165,9 +188,12 @@ pub enum NotificationError {
     Stopping,
 }
 
+/// Most targets with a picture in a report.
+const PICTURES_MAX: usize = 24;
+
 struct Inner {
     store: Arc<ChannelStore>,
-    reports: Arc<ReportStore>,
+    desk: Arc<ReportDesk>,
     ledger: Arc<Ledger>,
     http: reqwest::Client,
     options: NotificationOptions,
@@ -199,11 +225,19 @@ impl NotificationService {
             preview,
             flush,
             sun_altitude,
+            step,
+            rig,
+            altitude,
+            images,
             options,
         } = deps;
         let store = Arc::new(ChannelStore::open(data.clone()).await?);
         let reports =
             Arc::new(ReportStore::open(data.join("reports"), options.keep_reports).await?);
+        let desk = Arc::new(ReportDesk {
+            reports,
+            settings: SettingsStore::open(&data).await?,
+        });
         let ledger = Arc::new(Ledger::new(options.history, bus.clone(), clock.clone()));
         let (queue_tx, queue_rx) = mpsc::channel(options.queue_capacity.max(1));
         let (session_tx, session_rx) = mpsc::channel(4);
@@ -220,6 +254,7 @@ impl NotificationService {
                 http: http.clone(),
                 options: options.clone(),
                 preview: preview.clone(),
+                desk: desk.clone(),
                 shutdown: shutdown.clone(),
             }
             .run(),
@@ -229,7 +264,7 @@ impl NotificationService {
                 rx: observer_rx,
                 mapper: Mapper::new(safety.clone()),
                 store: store.clone(),
-                reports: reports.clone(),
+                desk: desk.clone(),
                 ledger: ledger.clone(),
                 queue: queue_tx,
                 window: options.coalesce_window,
@@ -242,8 +277,20 @@ impl NotificationService {
             SessionTask {
                 rx: session_events,
                 commands: session_rx,
-                recorder: Recorder::new(safety),
-                reports: reports.clone(),
+                recorder: Recorder::new(safety, step),
+                desk: desk.clone(),
+                preview: preview.clone(),
+                picture_timeout: options.request_timeout,
+                rig,
+                altitude,
+                images,
+                open_file: keep::open_session_path(&data),
+                checkpoint: options.checkpoint,
+                checkpoint_frame: options.checkpoint_frame,
+                resume_within: options.resume_within,
+                next_checkpoint: None,
+                last_checkpoint: None,
+                kept: Vec::new(),
                 bus,
                 clock,
                 flush,
@@ -256,7 +303,7 @@ impl NotificationService {
         );
         Ok(Self(Arc::new(Inner {
             store,
-            reports,
+            desk,
             ledger,
             http,
             options,
@@ -359,24 +406,82 @@ impl NotificationService {
         limit: usize,
         cursor: Option<&str>,
     ) -> Result<ReportPage, NotificationError> {
-        self.0.reports.page(limit, cursor)
+        self.0.desk.reports.page(limit, cursor)
     }
 
-    /// One report.
+    /// One report without its details.
     ///
     /// # Errors
     /// [`NotificationError::ReportNotFound`].
     pub fn report(&self, id: Uuid) -> Result<Arc<SessionReport>, NotificationError> {
         self.0
+            .desk
             .reports
             .get(id)
             .ok_or(NotificationError::ReportNotFound(id))
     }
 
+    /// One report with its details, if it has any.
+    ///
+    /// # Errors
+    /// [`NotificationError::ReportNotFound`] or a store failure.
+    pub async fn report_details(&self, id: Uuid) -> Result<Arc<SessionReport>, NotificationError> {
+        self.0.desk.reports.full(id).await
+    }
+
+    /// The report as a page that needs nothing else, in the language of the settings by default.
+    ///
+    /// # Errors
+    /// [`NotificationError::ReportNotFound`] or a store failure.
+    pub async fn report_page(
+        &self,
+        id: Uuid,
+        language: Option<ReportLanguage>,
+    ) -> Result<String, NotificationError> {
+        self.0.desk.page(id, language).await.map(|(_, html)| html)
+    }
+
+    /// The picture of a target of a report (JPEG), `None` when there is none.
+    ///
+    /// # Errors
+    /// [`NotificationError::ReportNotFound`] or a store failure.
+    pub async fn report_picture(
+        &self,
+        id: Uuid,
+        index: usize,
+    ) -> Result<Option<Bytes>, NotificationError> {
+        self.0.desk.reports.picture(id, index).await
+    }
+
+    /// Delete a report. A page saved in the picture folder stays.
+    ///
+    /// # Errors
+    /// [`NotificationError::ReportNotFound`] or a store failure.
+    pub async fn delete_report(&self, id: Uuid) -> Result<(), NotificationError> {
+        self.0.desk.reports.remove(id).await
+    }
+
+    /// How reports are written.
+    #[must_use]
+    pub fn report_settings(&self) -> ReportSettings {
+        self.0.desk.settings.get()
+    }
+
+    /// Change how reports are written.
+    ///
+    /// # Errors
+    /// [`NotificationError::Store`].
+    pub async fn set_report_settings(
+        &self,
+        settings: ReportSettings,
+    ) -> Result<(), NotificationError> {
+        self.0.desk.settings.set(settings).await
+    }
+
     /// The newest report, if any.
     #[must_use]
     pub fn latest_report(&self) -> Option<Arc<SessionReport>> {
-        self.0.reports.latest()
+        self.0.desk.reports.latest()
     }
 
     /// Close the current session by hand and store its report.
@@ -431,7 +536,7 @@ impl NotificationService {
         id: Uuid,
         channels: Option<&[Uuid]>,
     ) -> Result<NotificationJobResult, NotificationError> {
-        let report = self.report(id)?;
+        let report = self.report_details(id).await?;
         let targets: Vec<ChannelRecord> = match channels {
             Some(ids) => ids
                 .iter()
@@ -439,7 +544,10 @@ impl NotificationService {
                 .collect::<Result<_, _>>()?,
             None => self.channels().into_iter().filter(|c| c.enabled).collect(),
         };
-        let message = self.report_message(&report).await;
+        let mut message = self.report_message(&report).await;
+        if targets.iter().any(carries_files) {
+            message.attachment = self.0.desk.attachment(id).await;
+        }
         let mut result = NotificationJobResult {
             delivered: Vec::new(),
             failed: Vec::new(),
@@ -476,9 +584,10 @@ impl NotificationService {
     }
 
     async fn report_message(&self, report: &SessionReport) -> Message {
+        let language = self.report_settings().language;
         let mut message = Message::new(
-            render::title(report),
-            render::brief(report),
+            render::title(report, language),
+            render::brief(report, language),
             Severity::Info,
             "sessionReport",
             report.closed_at.0,
@@ -499,7 +608,7 @@ struct Observer {
     rx: Subscription<Event>,
     mapper: Mapper,
     store: Arc<ChannelStore>,
-    reports: Arc<ReportStore>,
+    desk: Arc<ReportDesk>,
     ledger: Arc<Ledger>,
     queue: mpsc::Sender<Candidate>,
     window: Duration,
@@ -514,7 +623,7 @@ impl Observer {
             tokio::select! {
                 () = self.shutdown.cancelled() => break,
                 received = self.rx.recv() => match received {
-                    Ok(stamped) => self.handle(&stamped),
+                    Ok(stamped) => self.handle(&stamped).await,
                     Err(RecvError::Lagged(missed)) => {
                         self.ledger.dropped.fetch_add(missed, Ordering::Relaxed);
                         tracing::warn!(missed, "the notification observer missed bus events");
@@ -525,11 +634,11 @@ impl Observer {
         }
     }
 
-    fn handle(&mut self, stamped: &Stamped<Event>) {
+    async fn handle(&mut self, stamped: &Stamped<Event>) {
         let candidate = match &stamped.event {
             Event::Notification(event) => match event.as_ref() {
                 NotificationEvent::ReportCreated(summary) => {
-                    self.report_candidate(summary.id, stamped.at)
+                    self.report_candidate(summary.id, stamped.at).await
                 }
                 _ => None,
             },
@@ -568,16 +677,18 @@ impl Observer {
         }
     }
 
-    fn report_candidate(&self, id: Uuid, at: jiff::Timestamp) -> Option<Candidate> {
-        let report = self.reports.get(id)?;
+    async fn report_candidate(&self, id: Uuid, at: jiff::Timestamp) -> Option<Candidate> {
+        let report = self.desk.reports.full(id).await.ok()?;
+        let language = self.desk.settings.get().language;
         Some(Candidate {
             rule: NotificationRule::SessionReport,
             key: id.to_string(),
-            title: render::title(&report),
-            body: render::brief(&report),
+            title: render::title(&report, language),
+            body: render::brief(&report, language),
             severity: rules::severity(NotificationRule::SessionReport),
             at,
             image: report.last_image_id,
+            report: Some(id),
         })
     }
 }
@@ -587,7 +698,22 @@ struct SessionTask {
     rx: Subscription<Event>,
     commands: mpsc::Receiver<SessionCommand>,
     recorder: Recorder,
-    reports: Arc<ReportStore>,
+    desk: Arc<ReportDesk>,
+    preview: PreviewFn,
+    picture_timeout: Duration,
+    rig: RigFn,
+    altitude: AltitudeFn,
+    images: PathBuf,
+    open_file: PathBuf,
+    checkpoint: Duration,
+    checkpoint_frame: Duration,
+    resume_within: Duration,
+    /// When the open session is written next, `None` while nothing changed.
+    next_checkpoint: Option<tokio::time::Instant>,
+    /// When the open session was written last.
+    last_checkpoint: Option<tokio::time::Instant>,
+    /// The frame that was last tried as picture of each target, and whether its picture is kept.
+    kept: Vec<Option<(Uuid, bool)>>,
     bus: EventBus<Event>,
     clock: Arc<dyn Clock>,
     flush: FlushFn,
@@ -600,9 +726,11 @@ struct SessionTask {
 impl SessionTask {
     async fn run(mut self) {
         use broadcast::error::RecvError;
+        self.resume().await;
         let mut dawn = tokio::time::interval(self.dawn_check.max(Duration::from_millis(10)));
         dawn.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
+            let due = self.next_checkpoint;
             tokio::select! {
                 () = self.shutdown.cancelled() => break,
                 command = self.commands.recv() => match command {
@@ -617,12 +745,20 @@ impl SessionTask {
                     None => break,
                 },
                 _ = dawn.tick() => self.check_dawn().await,
+                () = async {
+                    match due {
+                        Some(due) => tokio::time::sleep_until(due).await,
+                        None => std::future::pending().await,
+                    }
+                } => self.keep().await,
                 received = self.rx.recv() => match received {
                     Ok(stamped) => {
-                        if let Applied::Close(reason) = self.recorder.apply(&stamped)
-                            && let Err(error) = self.close(reason).await
-                        {
-                            tracing::warn!(%error, "could not store the session report");
+                        if let Applied::Close(reason) = self.recorder.apply(&stamped) {
+                            if let Err(error) = self.close(reason).await {
+                                tracing::warn!(%error, "could not store the session report");
+                            }
+                        } else {
+                            self.schedule(&stamped.event);
                         }
                     }
                     Err(RecvError::Lagged(missed)) => {
@@ -631,6 +767,96 @@ impl SessionTask {
                     Err(RecvError::Closed) => break,
                 },
             }
+        }
+        // The next start continues the session.
+        self.keep().await;
+    }
+
+    /// Continue the session that was open when Ferrosky stopped, or store what there is of it.
+    async fn resume(&mut self) {
+        let Some(checkpoint) = keep::read_checkpoint(self.open_file.clone()).await else {
+            return;
+        };
+        let now = self.clock.now();
+        let gap = now.duration_since(checkpoint.at).as_secs_f64();
+        if gap < self.resume_within.as_secs_f64() {
+            tracing::info!(minutes = gap / 60.0, "continuing the open session");
+            self.was_dark = checkpoint.was_dark;
+            self.recorder.resume(checkpoint, now);
+            return;
+        }
+        let pictures = checkpoint.pictures();
+        let stored = match checkpoint.into_report(Uuid::now_v7()) {
+            Some(report) => self.store(report, pictures).await.map(|_| ()),
+            None => Ok(()),
+        };
+        match stored {
+            Ok(()) => keep::remove_checkpoint(self.open_file.clone()).await,
+            Err(error) => {
+                tracing::warn!(%error, "could not store the report of the interrupted session");
+            }
+        }
+    }
+
+    /// Decide when the open session is written next.
+    fn schedule(&mut self, event: &Event) {
+        if !self.recorder.has_content() {
+            return;
+        }
+        let now = tokio::time::Instant::now();
+        let due = match event {
+            // A frame is written at once, but quick frames together.
+            Event::Imaging(ferrosky_imaging::ImagingEvent::Saved(_)) | Event::SequenceState(_) => {
+                let soon = now + self.checkpoint_frame.min(Duration::from_millis(500));
+                self.last_checkpoint
+                    .map_or(soon, |last| soon.max(last + self.checkpoint_frame))
+            }
+            _ => now + self.checkpoint,
+        };
+        self.next_checkpoint = Some(self.next_checkpoint.map_or(due, |set| set.min(due)));
+    }
+
+    /// Write the open session.
+    async fn keep(&mut self) {
+        self.next_checkpoint = None;
+        self.note_rig();
+        if let Some(checkpoint) = self.recorder.checkpoint(self.clock.now(), self.was_dark) {
+            keep::write_checkpoint(self.open_file.clone(), checkpoint).await;
+            self.last_checkpoint = Some(tokio::time::Instant::now());
+            self.keep_pictures().await;
+        }
+    }
+
+    /// Keep the picture of every target whose sharpest frame changed. That becomes rare as a night
+    /// goes on.
+    async fn keep_pictures(&mut self) {
+        let frames = self.recorder.pictures();
+        self.kept.resize(frames.len(), None);
+        for (index, frame) in frames.into_iter().enumerate().take(PICTURES_MAX) {
+            let Some(id) = frame else { continue };
+            if self.kept[index].is_some_and(|(tried, _)| tried == id) {
+                continue;
+            }
+            let written = match self.preview(id).await {
+                Some(jpeg) => keep::write_picture(&self.open_file, index, jpeg).await,
+                None => false,
+            };
+            self.kept[index] = Some((id, written));
+        }
+    }
+
+    /// The preview of a frame. One that takes too long is left out.
+    async fn preview(&self, id: Uuid) -> Option<Bytes> {
+        tokio::time::timeout(self.picture_timeout, (self.preview)(id))
+            .await
+            .ok()
+            .flatten()
+    }
+
+    fn note_rig(&mut self) {
+        if self.recorder.is_open() {
+            let (profile, devices) = (self.rig)();
+            self.recorder.add_rig(profile, devices);
         }
     }
 
@@ -650,16 +876,113 @@ impl SessionTask {
                 Err(TryRecvError::Empty | TryRecvError::Closed) => break,
             }
         }
+        self.note_rig();
+        let pictures = self.recorder.pictures();
         let report = self
             .recorder
             .finish(Uuid::now_v7(), self.clock.now(), reason)
             .ok_or(NotificationError::NoSession)?;
-        let stored = self.reports.insert(report).await?;
+        let stored = self.store(report, pictures).await?;
+        self.next_checkpoint = None;
+        self.last_checkpoint = None;
+        self.kept.clear();
+        keep::remove_checkpoint(self.open_file.clone()).await;
         self.was_dark = None;
+        Ok(stored)
+    }
+
+    /// Complete the details, store the report and tell the clients.
+    async fn store(
+        &self,
+        mut report: SessionReport,
+        frames: Vec<Option<Uuid>>,
+    ) -> Result<Arc<SessionReport>, NotificationError> {
+        let pictures = self.pictures(frames).await;
+        if let Some(details) = report.details.take() {
+            let (opened, closed) = (report.opened_at.0, report.closed_at.0);
+            let mut details = self.altitudes(details, opened, closed).await?;
+            for (index, target) in details.targets.iter_mut().enumerate() {
+                target.picture = matches!(pictures.get(index), Some(Some(_)));
+            }
+            report.details = Some(details);
+        }
+        let stored = self.desk.reports.insert(report, pictures).await?;
+        if self.desk.settings.get().save_page {
+            self.save_page(stored.id).await;
+        }
         self.bus.emit(Event::Notification(Arc::new(
             NotificationEvent::ReportCreated(reports::summary(&stored)),
         )));
         Ok(stored)
+    }
+
+    /// The pictures of the targets: the kept one of the sharpest frame, a new one, or the kept one
+    /// of an earlier frame.
+    async fn pictures(&self, frames: Vec<Option<Uuid>>) -> Vec<Option<Bytes>> {
+        let mut out = Vec::with_capacity(frames.len());
+        for (index, frame) in frames.into_iter().take(PICTURES_MAX).enumerate() {
+            let Some(id) = frame else {
+                out.push(None);
+                continue;
+            };
+            let current = self.kept.get(index).copied().flatten() == Some((id, true));
+            let mut picture = None;
+            if !current {
+                picture = self.preview(id).await;
+            }
+            if picture.is_none() {
+                picture = keep::read_picture(&self.open_file, index).await;
+            }
+            out.push(picture);
+        }
+        out
+    }
+
+    async fn altitudes(
+        &self,
+        mut details: Box<ferrosky_proto::NightDetails>,
+        opened: jiff::Timestamp,
+        closed: jiff::Timestamp,
+    ) -> Result<Box<ferrosky_proto::NightDetails>, NotificationError> {
+        let altitude = self.altitude.clone();
+        tokio::task::spawn_blocking(move || {
+            let times = night::curve_times(opened, closed);
+            for target in &mut details.targets {
+                let (Some(ra), Some(dec)) = (target.ra_deg, target.dec_deg) else {
+                    continue;
+                };
+                target.altitude = altitude(ra, dec, &times)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .zip(&times)
+                    .map(
+                        |((target_deg, moon_deg), at)| ferrosky_proto::NightAltitude {
+                            at: ferrosky_proto::Timestamp(*at),
+                            target_deg,
+                            moon_deg,
+                        },
+                    )
+                    .collect();
+            }
+            details
+        })
+        .await
+        .map_err(|e| NotificationError::Store(e.to_string()))
+    }
+
+    async fn save_page(&self, id: Uuid) {
+        let saved = match self.desk.page(id, None).await {
+            Ok((report, html)) => {
+                keep::save_page(self.images.clone(), keep::page_name(&report), html)
+                    .await
+                    .map_err(|error| error.to_string())
+            }
+            Err(error) => Err(error.to_string()),
+        };
+        match saved {
+            Ok(path) => tracing::info!(file = %path.display(), "saved the night report"),
+            Err(error) => tracing::warn!(%error, "could not save the page of the night report"),
+        }
     }
 
     /// A session that was open while the Sun was below -18 degrees ends when it rises above.

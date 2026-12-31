@@ -1015,3 +1015,62 @@ async fn filter_list_selection_focus_offset_and_halt() {
     assert_eq!(compensated["status"]["temperatureCompensation"], true);
     rig.stop().await;
 }
+
+#[tokio::test]
+async fn an_own_name_shows_up_everywhere_but_not_as_the_name_of_the_driver() {
+    let rig = Rig::new().await;
+    let camera = "/devices/camera";
+    let rescan = format!("{camera}/rescan");
+    let found = rig.post(&rescan, Value::Null).await["items"][0].clone();
+    assert_eq!(found["displayName"], found["name"]);
+    assert!(found.get("renamed").is_none());
+
+    let name = |name: Value| json!({"deviceId": "sim:camera", "name": name});
+    let set = async |body: Value, status| {
+        rig.request(Method::PUT, "/devices/names", body, false, status)
+            .await
+    };
+    let names = set(name(json!(" Wide field ")), StatusCode::OK).await;
+    assert_eq!(names, json!({"names": {"sim:camera": "Wide field"}}));
+    assert_eq!(rig.get("/devices/names").await, names);
+    rig.connect("camera").await;
+    let available = rig.get("/devices/camera/available").await["items"][0].clone();
+    let state = rig.get(camera).await["device"].clone();
+    let summary = rig.get("/devices").await["camera"].clone();
+    for place in [available, state, summary] {
+        assert_eq!(place["displayName"], "Wide field", "{place}");
+        assert_eq!(place["name"], found["name"], "{place}");
+        assert_eq!(place["renamed"], true, "{place}");
+    }
+
+    let long = set(
+        name(json!("x".repeat(65))),
+        StatusCode::UNPROCESSABLE_ENTITY,
+    )
+    .await;
+    assert_eq!(long["reason"], "device-name-invalid");
+    assert_eq!(long["reasonArgs"]["max"], "64");
+    set(name(Value::Null), StatusCode::OK).await;
+    assert_eq!(
+        rig.get("/devices").await["camera"]["displayName"],
+        found["name"]
+    );
+    rig.stop().await;
+}
+
+#[tokio::test]
+async fn an_unknown_device_has_a_reason() {
+    let rig = Rig::new().await;
+    let job = rig
+        .request(
+            Method::PUT,
+            "/devices/mount/connection",
+            json!({"deviceId": "nothing:here"}),
+            true,
+            StatusCode::OK,
+        )
+        .await;
+    assert_eq!(job["state"], "failed", "{job}");
+    assert_eq!(job["error"]["reason"], "device-not-found", "{job}");
+    rig.stop().await;
+}

@@ -250,7 +250,14 @@ impl Adjuster {
     }
 
     /// The card on the page while no alignment runs.
-    pub(super) fn show(&mut self, ui: &mut egui::Ui, ready: bool, l: Language) -> Option<Request> {
+    /// `occupied` says why the axes have to stay where they are, such as a running sequence.
+    pub(super) fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        ready: bool,
+        occupied: Option<&'static str>,
+        l: Language,
+    ) -> Option<Request> {
         let dto = self.dto.take()?;
         let request = Card::new()
             .title(l.t("polar-adjuster-title"))
@@ -269,7 +276,7 @@ impl Adjuster {
                     }
                     None
                 } else {
-                    self.device(ui, &dto, ready, l)
+                    self.device(ui, &dto, ready, occupied, l)
                 }
             })
             .inner;
@@ -364,6 +371,7 @@ impl Adjuster {
         ui: &mut egui::Ui,
         dto: &PolarAdjusterDto,
         ready: bool,
+        occupied: Option<&'static str>,
         l: Language,
     ) -> Option<Request> {
         let name = option(dto, dto.kind).map_or("", |option| kind_name(option, l));
@@ -389,7 +397,10 @@ impl Adjuster {
         if let Some(warning) = dto.identity.as_ref().and_then(|id| id.warning.as_deref()) {
             Banner::new(Severity::Info, warning).show(ui);
         }
-        let free = ready && !self.busy;
+        if let Some(why) = occupied {
+            status_text(ui, Severity::Info, l.t(why));
+        }
+        let free = ready && !self.busy && occupied.is_none();
         let idle = free && dto.operation.is_none();
         ui.horizontal_wrapped(|ui| {
             let change = Button::secondary(l.t("polar-adjuster-change"));

@@ -129,6 +129,30 @@ impl DeviceError {
     pub fn invalid(msg: impl Into<String>) -> Self {
         Self::new(ErrorKind::InvalidArgument, msg)
     }
+    /// The serial port `path` could not be opened. `missing`: the system reports no such device,
+    /// which it also does for a port that another program holds (Linux, macOS and Windows).
+    #[must_use]
+    pub fn serial_port(path: &str, missing: bool, detail: impl std::fmt::Display) -> Self {
+        let text = format!("cannot open serial port {path}: {detail}");
+        let kind = if missing {
+            ErrorKind::NotFound
+        } else {
+            ErrorKind::Io
+        };
+        let reason = if text.to_lowercase().contains("permission denied") {
+            "device-port-denied"
+        } else if missing && !port_is_held(path) {
+            "device-port-missing"
+        } else if missing || text.to_lowercase().contains("busy") {
+            "device-port-busy"
+        } else {
+            return Self::new(kind, text);
+        };
+        Self::new(kind, text.as_str())
+            .with_reason(reason)
+            .with_arg("port", path)
+            .with_arg("detail", text)
+    }
     /// A write to a device that is only mirrored or opened read-only (`409 peer-read-only`).
     /// `leader` names the group leader the device belongs to, when there is one.
     #[must_use]
@@ -139,6 +163,17 @@ impl DeviceError {
         )
         .with_reason("peer-read-only")
         .with_arg("leader", leader.unwrap_or("-"))
+    }
+}
+
+/// Whether a port that could not be opened is there, so another program must hold it.
+fn port_is_held(path: &str) -> bool {
+    if cfg!(windows) {
+        // ERROR_ACCESS_DENIED. The text of the system is in its language and says nothing here.
+        let device = format!(r"\\.\{}", path.trim_start_matches(r"\\.\"));
+        std::fs::File::open(device).is_err_and(|error| error.raw_os_error() == Some(5))
+    } else {
+        std::path::Path::new(path).exists()
     }
 }
 
@@ -179,6 +214,33 @@ mod tests {
         let e = DeviceError::from(std::io::Error::other("boom"));
         assert_eq!(e.kind, ErrorKind::Io);
         assert!(std::error::Error::source(&e).is_some());
+    }
+
+    #[test]
+    fn a_serial_port_says_why_it_does_not_open() {
+        let reason = |error: &DeviceError| error.reason.as_ref().map(|r| r.id.to_string());
+        let gone = DeviceError::serial_port("no-such-port-77", true, "not there");
+        assert_eq!(gone.kind, ErrorKind::NotFound);
+        assert_eq!(reason(&gone).as_deref(), Some("device-port-missing"));
+        let args = gone.reason.unwrap().args;
+        assert_eq!(args["port"], "no-such-port-77");
+        assert_eq!(
+            args["detail"],
+            "cannot open serial port no-such-port-77: not there"
+        );
+        let denied = DeviceError::serial_port("/dev/ttyUSB0", false, "Permission denied");
+        assert_eq!(denied.kind, ErrorKind::Io);
+        assert_eq!(reason(&denied).as_deref(), Some("device-port-denied"));
+        let busy = DeviceError::serial_port("/dev/ttyUSB0", false, "Device or resource busy");
+        assert_eq!(reason(&busy).as_deref(), Some("device-port-busy"));
+        assert_eq!(reason(&DeviceError::serial_port("COM1", false, "?")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_device_that_exists_is_held_by_a_program() {
+        let error = DeviceError::serial_port("/dev/null", true, "busy");
+        assert_eq!(error.reason.unwrap().id, "device-port-busy");
     }
 
     #[test]

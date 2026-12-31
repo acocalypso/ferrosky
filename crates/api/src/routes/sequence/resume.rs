@@ -571,6 +571,27 @@ async fn restore_cameras(host: &AppHost, stored: &Stored, ctx: &JobCtx) {
     }
 }
 
+/// A dome that closes on its own in unsafe conditions may have done so before the restart.
+fn dome_closed(host: &AppHost) -> bool {
+    host.core
+        .profiles()
+        .active()
+        .settings
+        .dome_safety
+        .close_on_unsafe
+        && host
+            .core
+            .equipment()
+            .dome()
+            .filter(|dome| dome.is_connected())
+            .map(|dome| dome.state())
+            .is_some_and(|state| {
+                state.capabilities.is_some_and(|caps| caps.can_set_shutter)
+                    && state.status.and_then(|status| status.shutter)
+                        != Some(ferrosky_equipment::state::ShutterState::Open)
+            })
+}
+
 /// Slew to the target and center it.
 async fn point(
     host: &AppHost,
@@ -590,6 +611,12 @@ async fn point(
         return Err(Refusal::with_reason(
             "sequence-resume-parked",
             "the mount is parked: unpark it, then continue the sequence",
+        ));
+    }
+    if dome_closed(host) {
+        return Err(Refusal::with_reason(
+            "sequence-resume-dome-closed",
+            "the dome is not open: open it, then continue the sequence",
         ));
     }
     if ctx.token.is_cancelled() {

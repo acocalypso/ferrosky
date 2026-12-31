@@ -9,10 +9,11 @@ use std::time::Duration;
 use ferrosky_client::{Client, ClientConfig, ClientError};
 use ferrosky_proto::coord::{OnLeaderLostDto, PeerLink};
 use ferrosky_proto::instances::{
-    CreateInstanceRequest, GroupInviteRequest, GroupJoinRequest, GroupRequest, GroupRulesDto,
-    GroupSource, InstanceAccessRequest, LocalInstanceDto, LocalInstanceState,
+    CreateInstanceRequest, DevicesOfInstanceDto, GroupInviteRequest, GroupJoinRequest,
+    GroupRequest, GroupRulesDto, GroupSource, InstanceAccessRequest, LocalInstanceDto,
+    LocalInstanceState,
 };
-use ferrosky_proto::{AccessLoginRequest, InstanceRole};
+use ferrosky_proto::{AccessLoginRequest, DeviceKindDto, InstanceRole};
 use ferrosky_testkit::daemon::{self, Daemon, SpawnOptions};
 
 const WAIT: Duration = Duration::from_secs(60);
@@ -185,6 +186,73 @@ async fn instances_and_their_group_are_set_up_through_the_api() {
         )
         .await;
     }
+
+    // Two instances want one camera; the overview tells both.
+    let rigs = async || {
+        let overview = main.instance_devices().await.unwrap();
+        overview.instances
+    };
+    let camera = |rig: &DevicesOfInstanceDto| {
+        let camera = rig.devices.iter().find(|d| d.kind == DeviceKindDto::Camera);
+        camera.map(|d| (d.device_id.clone(), d.connected, d.shared_with.clone()))
+    };
+    let kind = DeviceKindDto::Camera;
+    let id = "alpaca:http://192.168.1.20:11111/camera/0";
+    for name in ["main", "rig-b"] {
+        main.assign_instance_device(name, kind, Some(id))
+            .await
+            .unwrap();
+    }
+    let seen = rigs().await;
+    assert!(seen.iter().all(|rig| rig.known && rig.assignable));
+    let shared = |with: &str| Some((id.to_owned(), false, vec![with.to_owned()]));
+    assert_eq!(camera(&seen[0]), shared("rig-b"));
+    assert_eq!(camera(&seen[1]), shared("main"));
+    let settings = b.active_profile().await.unwrap().settings.0;
+    assert_eq!(settings.pointer("/devices/camera/deviceId").unwrap(), id);
+    // The files of a stopped instance change as well, and it starts with them.
+    main.stop_instance("rig-c", false).await.unwrap();
+    instance(&main, "rig-c", |i| i.state == LocalInstanceState::Stopped).await;
+    main.assign_instance_device("rig-c", DeviceKindDto::Focuser, Some("sim:focuser"))
+        .await
+        .unwrap();
+    let stopped = rigs().await.pop().unwrap();
+    assert!(stopped.known && stopped.devices.iter().any(|d| d.device_id == "sim:focuser"));
+    main.start_instance("rig-c").await.unwrap();
+    instance(&main, "rig-c", runs).await;
+    let settings = until("c", || c.active_profile(), |_| true).await.settings.0;
+    assert_eq!(
+        settings.pointer("/devices/focuser/deviceId").unwrap(),
+        "sim:focuser"
+    );
+    // A connected device stays, whoever asks.
+    for name in ["main", "rig-b"] {
+        main.assign_instance_device(name, kind, None).await.unwrap();
+    }
+    main.assign_instance_device("rig-b", kind, Some("sim:camera"))
+        .await
+        .unwrap();
+    b.connect_and_wait(kind, None, WAIT).await.unwrap();
+    assert_eq!(
+        reason(main.assign_instance_device("rig-b", kind, None).await),
+        "instance-device-connected"
+    );
+    b.disconnect(kind).await.unwrap();
+    // A name given in one instance shows up in the others.
+    main.set_device_name("sim:camera", Some("Wide field"))
+        .await
+        .unwrap();
+    until(
+        "the name in rig-b",
+        || b.device_names(),
+        |names| {
+            names
+                .names
+                .get("sim:camera")
+                .is_some_and(|n| n == "Wide field")
+        },
+    )
+    .await;
 
     // A group without the main instance.
     let request = GroupRequest {

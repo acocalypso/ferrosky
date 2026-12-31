@@ -10,6 +10,8 @@
   import { altitudeMove, azimuthMove, type Move } from "./direction";
   import { turnsLeft } from "./knobs";
   import { ageS, type Stale, type View } from "./model";
+  import Target from "./Target.svelte";
+  import { angle } from "./target";
 
   interface Props {
     view: View;
@@ -21,8 +23,6 @@
   let { view, stale, now, motors = false }: Props = $props();
 
   const m = $derived(view.good?.m);
-  const arcmin = (value: number | null | undefined) =>
-    value == null ? "—" : `${formatNumber(Math.abs(value), 1)}′`;
   const age = $derived(Math.round(ageS(view, now)));
   const within = $derived(!stale && m?.totalErrorArcmin != null && m.totalErrorArcmin <= m.toleranceArcmin);
 
@@ -53,10 +53,13 @@
     {/if}
   </p>
   <p class="age tabular">{view.good ? t("polar.adjust.age", { seconds: age }) : " "}</p>
-  <p class="total tabular">
-    <span>{t("polar.adjust.total")}</span>
-    <strong>{arcmin(m?.totalErrorArcmin)}</strong>
-    <span>{m ? t("polar.adjust.tolerance", { value: formatNumber(m.toleranceArcmin) }) : ""}</span>
+  <div class="target"><Target {view} stale={stale !== null} {within} /></div>
+  <p class={["total", "tabular", { within }]}>
+    <strong>{angle(m?.totalErrorArcmin)}</strong>
+    <span>
+      {t("polar.adjust.total")}{#if m?.initialTotalErrorArcmin != null}, {t("polar.adjust.start", { value: angle(m.initialTotalErrorArcmin) })}{/if}
+    </span>
+    {#if m}<span class="aim">{t("polar.adjust.tolerance", { value: angle(m.toleranceArcmin) })}</span>{/if}
   </p>
   <div class="axes">
     {#each axes as item (item.axis)}
@@ -71,10 +74,10 @@
             <path d="M4 13l5 5L20 6" />
           {/if}
         </svg>
+        <span class="value tabular">{angle(item.value)}</span>
         <strong class="word">
           {stale ? t("polar.adjust.wait") : item.move ? words(item.move) : m ? t("polar.adjust.onTarget") : ""}
         </strong>
-        <span class="value tabular">{arcmin(item.value)}</span>
         {#if item.turns && !stale && !motors}
           <span class="turns tabular">
             {t(item.turns.clockwise ? "polar.adjust.clockwise" : "polar.adjust.counterclockwise", { turns: formatNumber(item.turns.amount, 2) })}
@@ -87,17 +90,14 @@
 
 <style>
   .readout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-section);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
     text-align: center;
-    justify-content: center;
   }
 
   .status {
-    flex-basis: 100%;
-    min-height: 2.8em;
+    min-height: 1.5em;
     display: grid;
     place-content: center;
     font-size: var(--text-title);
@@ -109,27 +109,30 @@
     color: var(--color-danger);
   }
 
-  .age {
-    flex-basis: 100%;
+  .age,
+  .total span {
     color: var(--color-ink-muted);
   }
 
   .total {
-    flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    align-items: baseline;
     column-gap: var(--space-3);
   }
 
   .total strong {
-    font-size: clamp(3rem, 14vw, 5.5rem);
+    flex-basis: 100%;
+    font-size: clamp(3rem, 15vw, 5.5rem);
     line-height: 1.1;
   }
 
+  .total.within strong,
+  .total .aim {
+    color: var(--color-success);
+  }
+
   .axes {
-    flex-basis: 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
@@ -137,12 +140,15 @@
 
   .axis {
     display: grid;
-    justify-items: center;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
     align-content: start;
-    padding: var(--space-2) var(--space-1);
+    column-gap: var(--space-2);
+    padding: var(--space-2);
     border: var(--stroke-emphasis) solid var(--color-line-subtle);
     border-radius: var(--radius-card);
     background: var(--color-surface);
+    text-align: left;
   }
 
   .stale .axis {
@@ -156,110 +162,131 @@
     text-decoration: line-through;
   }
 
-  svg {
-    width: clamp(3.5rem, 22vw, 8rem);
-    height: clamp(3.5rem, 22vw, 8rem);
+  .name,
+  .word,
+  .turns {
+    grid-column: 1 / -1;
+  }
+
+  .name {
+    color: var(--color-ink-muted);
+  }
+
+  .axis svg {
+    width: clamp(2.5rem, 12vw, 4.5rem);
+    height: clamp(2.5rem, 12vw, 4.5rem);
     fill: none;
     stroke: currentColor;
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
+    color: var(--color-accent);
+  }
+
+  .value {
+    font-size: clamp(1.375rem, 6.5vw, 2.75rem);
+    font-weight: var(--weight-strong);
+    line-height: 1.1;
   }
 
   .word {
-    min-height: 2.4em;
-    font-size: clamp(1.5rem, 7vw, 2.75rem);
-    line-height: 1.15;
+    font-size: clamp(1.125rem, 5vw, 1.75rem);
+    line-height: 1.2;
     overflow-wrap: anywhere;
     hyphens: auto;
   }
 
-  .value {
-    font-size: clamp(1.75rem, 9vw, 3.5rem);
-    font-weight: var(--weight-strong);
-  }
-
   .turns {
-    font-size: clamp(1.125rem, 4.5vw, 1.5rem);
-    line-height: 1.2;
     overflow-wrap: anywhere;
   }
 
-  .axes svg {
-    color: var(--color-accent);
-  }
-
-  /* Reserve the bottom of the portrait viewport for pause and stop. */
+  /* Keep pause and stop on a short phone. */
   @media (max-width: 559px) and (max-height: 740px) {
-    .status {
-      min-height: 1.5em;
+    .readout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-1);
+      align-items: center;
     }
 
-    .axis {
-      padding-block: var(--space-1);
+    .status,
+    .age,
+    .axes {
+      grid-column: 1 / -1;
+    }
+
+    .total {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .total strong {
+      flex-basis: auto;
     }
 
     .total strong {
       font-size: 2.25rem;
     }
 
-    svg {
-      width: 2.75rem;
-      height: 2.75rem;
+    .axis {
+      padding-block: var(--space-1);
     }
 
-    .word {
-      font-size: 1.25rem;
+    .axis svg {
+      width: 2rem;
+      height: 2rem;
     }
 
     .value {
-      font-size: 1.625rem;
+      font-size: 1.375rem;
     }
 
-    .turns {
-      font-size: 1rem;
+    .word {
+      font-size: 1.125rem;
     }
   }
 
-  /* Phone held sideways: everything in one row below the status. */
-  @media (max-height: 500px) and (min-width: 560px) {
-    .status {
-      flex-basis: 40%;
-      min-height: 2em;
+  /* With room at the side the target stands left of the numbers. */
+  @media (min-width: 700px), (max-height: 500px) and (min-width: 560px) {
+    .readout {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      column-gap: var(--space-section);
+      align-items: center;
     }
 
-    .age,
-    .total {
-      flex-basis: auto;
+    .status,
+    .age {
+      grid-column: 1 / -1;
+    }
+
+    .target {
+      grid-row: 3 / span 2;
+      align-self: center;
+    }
+  }
+
+  @media (max-height: 500px) and (min-width: 560px) {
+    .status,
+    .age {
+      grid-column: auto;
+      align-self: center;
+    }
+
+    .target {
+      grid-row: 2 / span 2;
     }
 
     .total strong {
       font-size: 2.5rem;
     }
 
-    .axis {
-      grid-template-columns: auto 1fr;
-      column-gap: var(--space-2);
-      align-items: center;
+    .axis svg {
+      width: 2.5rem;
+      height: 2.5rem;
     }
 
-    .name {
-      grid-column: 1 / -1;
-    }
-
-    svg {
-      grid-row: span 2;
-      width: 4rem;
-      height: 4rem;
-    }
-
+    .value,
     .word {
-      min-height: 1.2em;
-      font-size: 1.75rem;
-    }
-
-    .value {
-      font-size: 1.75rem;
+      font-size: 1.375rem;
     }
   }
 </style>

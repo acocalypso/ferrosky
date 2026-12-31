@@ -79,7 +79,7 @@ fn editor(pointer: &str, definition: &Value) -> &'static str {
         "/autofocus/backlash" => "backlash",
         "/imaging/directory" => "directory",
         "/site/horizon" => "horizon",
-        "/hubs" => "json",
+        "/hubs" => "hubs",
         _ if pointer.starts_with("/imaging/nameTemplates/") => "fileName",
         _ if definition["x-ferrosky-secret"] == true => "secret",
         _ if definition["type"] == "boolean" => "boolean",

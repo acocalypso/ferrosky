@@ -10,6 +10,66 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.56] - 2026-12-31
+
+### Added
+
+- Night report: at the end of a session Ferrosky shows what the time of the night went into, the frames per target and filter with the
+  sharpest one as a picture, the altitude curve, HFR, stars, background and guiding over the night, and earlier nights of the same target.
+  Frames that are blurred or have few stars compared with the others are listed. It is under Sequence, Night reports, in the desktop app and
+  the web interface.
+- The night report can be saved as one HTML page, in English or German, that opens in every browser and can be printed. Ferrosky also puts
+  it into the folder `Reports` of the picture folder. Both can be changed under Settings, Notifications.
+- Email as a channel for notifications. Emails and Discord messages carry the night report as an attached page.
+- Night reports can be deleted. The last 365 are kept, before it was 100.
+- Settings > Instances shows which device belongs to which instance, connected or not, and warns when two instances want the same device.
+  Devices can be assigned there without changing to the other instance, and a button opens the devices of an instance.
+- Every device can have a name of your own. It appears in all instances on the computer. The way back to the name of the driver is one
+  click. Image headers and file names keep the name of the driver, so that calibration images still match.
+- For an EQDIR cable Ferrosky suggests the INDI driver EQMod. For a general USB serial adapter such as the CH340 it lists the drivers of
+  devices that often have one.
+- Safety monitors, weather stations and switch boxes are combined in a list with a choice of the known devices, instead of a text field
+  with JSON.
+- Practising without a telescope: a switch under Equipment fills the empty slots with simulated devices and takes them out again, in the
+  browser, the app and the desktop app. Before, this needed the desktop app or a change in a file.
+- A sequence can go on by itself after bad weather: when conditions have been safe for a set time, Ferrosky opens the dome, unparks the
+  mount, centers the target and guides again. It only undoes what it closed and parked itself,
+  and leaves a dome alone that a person has closed. The setting is under Dome and is off.
+- When an instance may only read the mount and the mount is not parked, a new setting under Dome decides whether securing the observatory
+  leaves the dome open. As before, it closes unless that is switched on or the dome waits for a parked mount.
+- A sequence ends when the disk for the pictures has less free space than a limit (1 GB, can be changed), and warns well before that.
+- New setting: write every picture through to the disk before the next one, for computers whose power may fail. It is off.
+- Notifications for warnings of a running sequence: autofocus failed again, centering after a meridian flip failed, little disk space, dome
+  opened again.
+- Before a sequence starts, Ferrosky points out likely mistakes: pictures before the mount moves to the target, a loop without an end,
+  autofocus before every picture, a missing meridian flip, and a dome that closes without parking the mount. They do not block the start.
+- Frames of a sequence carry the coordinates of the target in the FITS header.
+
+### Changed
+
+- Polar alignment shows a target with rings and the tolerance in green. Every exposure adds a point, so the way to the pole is visible, and
+  at the end the error before and after stand side by side.
+- The sequence template "Single target, LRGB, park at end" has a meridian flip.
+- When a device fails, the message says what happened and what to do, in the language of the interface. The words of the driver follow it.
+- Serial ports are offered as "maybe OnStep" when nothing says that an OnStep mount is behind them.
+- Autofocus, polar alignment with its motors, flats and the guiding assistant cannot be started while a sequence or a flat run uses the
+  equipment. A line says why.
+
+### Fixed
+
+- After unsafe conditions a sequence no longer takes lights under a closed dome or with a parked mount.
+- A roof on INDI that closes when it is parked obeys the same rules as closing it, so it does not move over a mount that is not parked.
+- When an autofocus fails, the sequence no longer repeats it before every frame. It tries again after 5 frames or 30 minutes, or at once
+  with another filter.
+- A sequence ends when three pictures in a row cannot be saved. Before, it went on and lost them.
+- Flats of a colour camera in which one colour is saturated are not kept, and the message names the colour.
+- After a crash or a power failure the night report still contains the time before it.
+- The desktop app waits longer for the answer of a service that already runs. On a slow or busy computer it could overlook a service with a
+  password and try to start a second one.
+- Red light: the lines at the pointer in the charts of the desktop app are no longer white.
+- Web interface: the top bar shows the guider only while it does something.
+- The notice about the connection without HTTPS stays closed after a reload, for each Ferrosky it was closed for.
+
 ## [0.2.55] - 2026-12-30
 
 ### Fixed
@@ -848,6 +908,7 @@ GUI 1.0, the frozen REST and WebSocket API v1 and the integrations.
   - Secure daemon transport.
 
 [Unreleased]: https://github.com/acocalypso/ferrosky/compare/v0.2.55...HEAD
+[0.2.56]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.56
 [0.2.55]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.55
 [0.2.54]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.54
 [0.2.53]: https://github.com/acocalypso/ferrosky/releases/tag/v0.2.53

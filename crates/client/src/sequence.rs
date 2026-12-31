@@ -11,6 +11,7 @@ use ferrosky_nina_import::{
 use ferrosky_proto::{Coordinates, Job, SequenceResume, SequenceResumeOffer};
 use ferrosky_sequencer::{
     Node, SequenceDoc,
+    advice::Advice,
     build::{ExposurePlan, SequenceSpec},
     editor::{Destination, Edit},
     registry::ItemType,
@@ -98,6 +99,11 @@ impl Client {
     pub async fn sequencer_tree(&self) -> Result<VersionedSequence<SequenceDoc>, ClientError> {
         let request = self.req(Method::GET, "/sequencer/tree", Some(self.inner.timeout))?;
         self.versioned_sequence(request).await
+    }
+
+    /// Fetch the likely mistakes in the loaded sequence. They do not keep it from starting.
+    pub async fn sequencer_advice(&self) -> Result<Vec<Advice>, ClientError> {
+        self.get_json("/sequencer/advice").await
     }
 
     /// Fetch the statuses of all items the run has reached.

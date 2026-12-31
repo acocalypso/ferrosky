@@ -68,6 +68,12 @@ impl PortState {
             Some(_) => Err(DeviceError::new(
                 ErrorKind::Busy,
                 format!("serial port {port} is in use by another device"),
+            )
+            .with_reason("device-port-busy")
+            .with_arg("port", port)
+            .with_arg(
+                "detail",
+                format!("serial port {port} is in use by another device"),
             )),
         }
     }
@@ -98,7 +104,8 @@ pub(crate) fn unplugged(device: &str) -> DeviceError {
         ErrorKind::Disconnected,
         format!("lost the connection to the {device}"),
     )
-    .with_reason("device-not-connected")
+    .with_reason("device-connection-lost")
+    .with_arg("detail", format!("lost the connection to the {device}"))
 }
 
 #[cfg(test)]

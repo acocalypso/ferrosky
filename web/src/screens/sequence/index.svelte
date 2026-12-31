@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
-  /* Sequence: the running view, the tree, the library and the night plan. */
+  /* Sequence: the running view, the tree, the library, the night plan and the night reports. */
   import { t } from "$core/i18n.svelte";
   import { navigate, route } from "$core/router.svelte";
   import { Segmented } from "$ui";
@@ -9,6 +9,7 @@
   import Library from "./Library.svelte";
   import { createLive } from "./live.svelte";
   import Night from "./Night.svelte";
+  import Reports from "./Reports.svelte";
   import ResumeOffer from "./ResumeOffer.svelte";
   import Run from "./Run.svelte";
   import Tree from "./Tree.svelte";
@@ -23,7 +24,7 @@
     return () => wideQuery?.removeEventListener("change", change);
   });
 
-  const VIEWS = ["run", "tree", "library", "night"] as const;
+  const VIEWS = ["run", "tree", "library", "night", "reports"] as const;
   type View = (typeof VIEWS)[number];
   const view = $derived.by((): View => {
     const wanted = VIEWS.find((v) => v === route.segments[1]) ?? "run";
@@ -60,6 +61,8 @@
     <Library {live} onloaded={() => go("run")} />
   {:else if view === "night"}
     <Night {live} onloaded={() => go("run")} />
+  {:else if view === "reports"}
+    <Reports />
   {:else if wide}
     <div class={["columns", empty && "single"]}>
       <div class="column"><Run {live} onshow={show} onlibrary={() => go("library")} /></div>
@@ -86,7 +89,7 @@
   }
 
   .modes {
-    width: min(100%, 32rem);
+    width: min(100%, 42rem);
   }
 
   .columns.single {

@@ -92,6 +92,12 @@ pub const TOPICS: &[TopicDef] = &[
         "Attached USB hardware or its driver candidates changed",
     ),
     t(
+        "device.namesChanged",
+        S,
+        "EmptyEvent",
+        "A device got another name of its own (GET /devices/names)",
+    ),
+    t(
         "job.progress",
         S,
         "JobProgressEvent",
@@ -345,6 +351,12 @@ pub const TOPICS: &[TopicDef] = &[
         D,
         "SequenceNodeEvent",
         "Sequence node execution status changed",
+    ),
+    t(
+        "sequence.warning",
+        D,
+        "SequenceWarningEvent",
+        "A running sequence goes on, but needs attention",
     ),
     t(
         "autofocus.point",
@@ -625,6 +637,43 @@ pub struct ImageSaveFailedEvent {
     pub problem: Problem,
 }
 
+/// What needs attention while a sequence goes on.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SequenceWarningKind {
+    /// Autofocus failed several times in a row.
+    AutofocusRepeated,
+    /// The target could not be centered after a meridian flip.
+    RecenterFailed,
+    /// The disk of the pictures is getting full.
+    DiskLow,
+    /// The dome opened again after unsafe conditions.
+    DomeReopened,
+}
+
+impl SequenceWarningKind {
+    /// Wire name (camelCase).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::AutofocusRepeated => "autofocusRepeated",
+            Self::RecenterFailed => "recenterFailed",
+            Self::DiskLow => "diskLow",
+            Self::DomeReopened => "domeReopened",
+        }
+    }
+}
+
+/// `sequence.warning`.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SequenceWarningEvent {
+    /// What needs attention.
+    pub kind: SequenceWarningKind,
+    /// Explanation with the cause.
+    pub message: String,
+}
+
 /// `image.deleted`.
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -704,12 +753,13 @@ mod tests {
         // platesolve.solversChanged, five coord.* topics (M11), five scheduler.* topics (S1) and
         // the notification and report topics, gnss.state and two livestack topics (M14),
         // plugin.state and plugin.log (P1), sequence.changed, update.changed and three topics of the
-        // motorized polar adjuster (M15).
-        assert_eq!(TOPICS.len(), 84);
+        // motorized polar adjuster (M15), sequence.warning and device.namesChanged.
+        assert_eq!(TOPICS.len(), 86);
         for name in [
             "platesolve.solversChanged",
             "flats.frame",
             "device.usbChanged",
+            "device.namesChanged",
             "guider.coach",
             "guider.hint",
             "guider.incident",

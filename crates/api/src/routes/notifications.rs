@@ -6,18 +6,19 @@
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use ferrosky_app::notifications::{NotificationError, report_html, report_markdown};
+use ferrosky_app::notifications::{NotificationError, report_markdown};
 use ferrosky_app::{CoreHandle, NotificationJobError};
 use ferrosky_proto::{
     NotificationChannel, NotificationChannelInput, NotificationChannelList,
-    NotificationDeliveryPage, NotificationRuleList, PageQuery, Problem, ProblemCode, ReportPage,
-    ReportSendRequest, Scope, SessionReport, ValidationErrorItem,
+    NotificationDeliveryPage, NotificationRuleList, PageQuery, Problem, ProblemCode,
+    ReportLanguage, ReportPage, ReportSendRequest, ReportSettings, Scope, SessionReport,
+    ValidationErrorItem,
 };
 use serde::Deserialize;
-use std::sync::Arc;
 use utoipa::{IntoParams, OpenApi};
 use uuid::Uuid;
 
+use super::images::BinaryBody;
 use crate::extract::{IfMatch, Json, OptJson, Path, PreferWait, Query};
 use crate::server::{BASE_PATH, RouteTable, job_response};
 use crate::{ApiProblem, ApiResult, route};
@@ -36,6 +37,10 @@ use crate::{ApiProblem, ApiResult, route};
     list_reports,
     latest_report,
     get_report,
+    delete_report,
+    report_picture,
+    get_report_settings,
+    replace_report_settings,
     close_report,
     send_report
 ))]
@@ -56,6 +61,11 @@ pub fn routes() -> RouteTable<CoreHandle> {
     let t = route!(t, POST "/notifications/reports" => close_report, Scope::Control);
     let t = route!(t, GET "/notifications/reports/latest" => latest_report, Scope::Read);
     let t = route!(t, GET "/notifications/reports/{id}" => get_report, Scope::Read);
+    let t = route!(t, DELETE "/notifications/reports/{id}" => delete_report, Scope::Control);
+    let t = route!(t, GET "/notifications/reports/{id}/pictures/{index}" => report_picture, Scope::Read);
+    let t = route!(t, GET "/notifications/report-settings" => get_report_settings, Scope::Read);
+    let t =
+        route!(t, PUT "/notifications/report-settings" => replace_report_settings, Scope::Admin);
     route!(t, POST "/notifications/reports/{id}/send" => send_report, Scope::Control)
 }
 
@@ -292,7 +302,7 @@ async fn list_deliveries(
     security(("bearer" = ["read"])),
     params(("limit" = Option<u32>, Query, description = "Page size (default 50, max 500)"), ("cursor" = Option<String>, Query, description = "From nextCursor")),
     responses(
-        (status = 200, description = "Stored reports, newest first (the newest 100 are kept)", body = ReportPage),
+        (status = 200, description = "Stored reports, newest first (the newest 365 are kept)", body = ReportPage),
         (status = 400, description = "Invalid cursor (cursor-invalid)", body = Problem, content_type = "application/problem+json")
     )
 )]
@@ -306,29 +316,63 @@ async fn list_reports(
         .map_err(problem)
 }
 
-/// `?format=` of a report read.
+/// `?format=` and `?lang=` of a report read.
 #[derive(Deserialize, IntoParams)]
 #[serde(rename_all = "camelCase")]
 #[into_params(parameter_in = Query)]
 struct ReportFormat {
     /// `json` (default), `markdown` or `html`.
     format: Option<String>,
+    /// Language of the `html` page, `en` or `de` (default: the report settings).
+    lang: Option<String>,
+    /// Leave the details out of the `json` form with `false` (default: `true`).
+    details: Option<bool>,
 }
 
 /// The report in the requested format.
-fn render(report: &Arc<SessionReport>, format: Option<&str>) -> ApiResult<Response> {
-    match format.unwrap_or("json") {
-        "json" => Ok(Json(report.as_ref().clone()).into_response()),
-        "markdown" => Ok((
-            [(header::CONTENT_TYPE, "text/markdown; charset=utf-8")],
-            report_markdown(report),
-        )
-            .into_response()),
-        "html" => Ok((
-            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-            report_html(report),
-        )
-            .into_response()),
+async fn render(core: &CoreHandle, id: Uuid, query: &ReportFormat) -> ApiResult<Response> {
+    let language = match query.lang.as_deref() {
+        None => None,
+        Some("en") => Some(ReportLanguage::En),
+        Some("de") => Some(ReportLanguage::De),
+        Some(_) => {
+            return Err(ApiProblem::validation_one("/lang", "lang must be en or de"));
+        }
+    };
+    let service = core.notifications();
+    match query.format.as_deref().unwrap_or("json") {
+        "json" => {
+            let report = if query.details == Some(false) {
+                service.report(id)
+            } else {
+                service.report_details(id).await
+            }
+            .map_err(problem)?;
+            Ok(Json(report.as_ref().clone()).into_response())
+        }
+        "markdown" => {
+            let report = service.report_details(id).await.map_err(problem)?;
+            Ok((
+                [(header::CONTENT_TYPE, "text/markdown; charset=utf-8")],
+                report_markdown(&report),
+            )
+                .into_response())
+        }
+        "html" => {
+            let page = service.report_page(id, language).await.map_err(problem)?;
+            Ok((
+                [
+                    (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                    // The page has inline styles and pictures and nothing else.
+                    (
+                        header::CONTENT_SECURITY_POLICY,
+                        "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+                    ),
+                ],
+                page,
+            )
+                .into_response())
+        }
         _ => Err(ApiProblem::validation_one(
             "/format",
             "format must be json, markdown or html",
@@ -343,7 +387,7 @@ fn render(report: &Arc<SessionReport>, format: Option<&str>) -> ApiResult<Respon
     responses(
         (status = 200, description = "The newest report", body = SessionReport, content_type = "application/json"),
         (status = 404, description = "No report yet (notification-report-not-found)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Unknown format", body = Problem, content_type = "application/problem+json")
+        (status = 422, description = "Unknown format or language", body = Problem, content_type = "application/problem+json")
     )
 )]
 async fn latest_report(
@@ -356,7 +400,7 @@ async fn latest_report(
             &[("id", "latest".to_owned())],
         )
     })?;
-    render(&report, query.format.as_deref())
+    render(&core, report.id, &query).await
 }
 
 /// Summary report of one imaging session.
@@ -366,7 +410,7 @@ async fn latest_report(
     responses(
         (status = 200, description = "The report", body = SessionReport, content_type = "application/json"),
         (status = 404, description = "Unknown report (notification-report-not-found)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Unknown format", body = Problem, content_type = "application/problem+json")
+        (status = 422, description = "Unknown format or language", body = Problem, content_type = "application/problem+json")
     )
 )]
 async fn get_report(
@@ -374,8 +418,85 @@ async fn get_report(
     Path(id): Path<Uuid>,
     Query(query): Query<ReportFormat>,
 ) -> ApiResult<Response> {
-    let report = core.notifications().report(id).map_err(problem)?;
-    render(&report, query.format.as_deref())
+    render(&core, id, &query).await
+}
+
+/// Delete the report of an imaging session. Pictures and saved pages stay.
+#[utoipa::path(delete, path = "/notifications/reports/{id}", operation_id = "deleteSessionReport", tag = "notifications",
+    security(("bearer" = ["control"])),
+    params(("id" = Uuid, Path, description = "Report id")),
+    responses(
+        (status = 204, description = "Deleted"),
+        (status = 404, description = "Unknown report (notification-report-not-found)", body = Problem, content_type = "application/problem+json")
+    )
+)]
+async fn delete_report(
+    State(core): State<CoreHandle>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    core.notifications()
+        .delete_report(id)
+        .await
+        .map_err(problem)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Picture of a target in a session report: its sharpest frame.
+#[utoipa::path(get, path = "/notifications/reports/{id}/pictures/{index}", operation_id = "getSessionReportPicture", tag = "notifications",
+    security(("bearer" = ["read"])),
+    params(("id" = Uuid, Path, description = "Report id"), ("index" = u16, Path, description = "Index of the target in `targets`")),
+    responses(
+        (status = 200, description = "JPEG, at most 1024 px wide", body = BinaryBody, content_type = "image/jpeg"),
+        (status = 404, description = "Unknown report, or no picture for this target (notification-report-no-picture)", body = Problem, content_type = "application/problem+json")
+    )
+)]
+async fn report_picture(
+    State(core): State<CoreHandle>,
+    Path((id, index)): Path<(Uuid, u16)>,
+) -> ApiResult<Response> {
+    let jpeg = core
+        .notifications()
+        .report_picture(id, usize::from(index))
+        .await
+        .map_err(problem)?
+        .ok_or_else(|| {
+            ApiProblem::new(ProblemCode::NotFound, "the report has no picture there")
+                .with_reason("notification-report-no-picture", &[])
+        })?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/jpeg"),
+            (header::CACHE_CONTROL, "private, max-age=86400, immutable"),
+        ],
+        jpeg,
+    )
+        .into_response())
+}
+
+/// How session reports are written and sent.
+#[utoipa::path(get, path = "/notifications/report-settings", operation_id = "getReportSettings", tag = "notifications",
+    security(("bearer" = ["read"])),
+    responses((status = 200, description = "The settings", body = ReportSettings))
+)]
+async fn get_report_settings(State(core): State<CoreHandle>) -> Json<ReportSettings> {
+    Json(core.notifications().report_settings())
+}
+
+/// Change how session reports are written and sent.
+#[utoipa::path(put, path = "/notifications/report-settings", operation_id = "replaceReportSettings", tag = "notifications",
+    security(("bearer" = ["admin"])),
+    request_body = ReportSettings,
+    responses((status = 200, description = "The new settings; a field left out gets its default", body = ReportSettings))
+)]
+async fn replace_report_settings(
+    State(core): State<CoreHandle>,
+    Json(settings): Json<ReportSettings>,
+) -> ApiResult<Json<ReportSettings>> {
+    core.notifications()
+        .set_report_settings(settings)
+        .await
+        .map_err(problem)?;
+    Ok(Json(settings))
 }
 
 /// Close the current imaging session and create its report now.

@@ -5,9 +5,17 @@
   import { formatNumber } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { Badge, Card, Stat } from "$ui";
+  import { alertTexts } from "../guiding/texts";
   import DeviceSettings from "./DeviceSettings.svelte";
 
   let { state: guider }: { state: Schemas["GuiderStateDto"] } = $props();
+
+  const failure = $derived.by(() => {
+    if (!guider.lastError) return null;
+    const alert = guider.lastAlert;
+    if (alert?.title === guider.lastError) return { ...alertTexts(alert).title, detail: "" };
+    return { text: t("guiding.failed"), english: false, detail: guider.lastError };
+  });
 </script>
 
 <Card title={t("equipment.kind.guider")}>
@@ -16,7 +24,9 @@
     <Badge label={t(`equipment.guiderState.${guider.state}`)} tone={guider.state === "lostLock" || guider.state === "failed" ? "danger" : "neutral"} />
   </p>
   <Stat label={t("equipment.rms")} value={guider.rms ? formatNumber(guider.rms.totalArcsec, 2) : null} unit="″" missingText={t("equipment.noValue")} />
-  {#if guider.lastError}<p>{guider.lastError}</p>{/if}
+  {#if failure}
+    <p><span lang={failure.english ? "en" : undefined}>{failure.text}</span>{#if failure.detail} <small lang="en">{failure.detail}</small>{/if}</p>
+  {/if}
   <p><a href="#/guiding">{t("equipment.openGuiding")}</a></p>
   <DeviceSettings kind="guider" />
 </Card>

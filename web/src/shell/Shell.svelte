@@ -3,6 +3,7 @@
 <script lang="ts">
   /* Frame around every screen: status bar, navigation, banners and overlays. */
   import { tick, untrack } from "svelte";
+  import { daemonUrl } from "$core/daemon";
   import { problemText, t } from "$core/i18n.svelte";
   import { route } from "$core/router.svelte";
   import { session } from "$core/session.svelte";
@@ -10,6 +11,7 @@
   import { watchAlerts } from "./alerts";
   import ClockBanner from "./ClockBanner.svelte";
   import Nav from "./Nav.svelte";
+  import { closeInsecure, insecureSeen } from "./notices";
   import Prompts from "./Prompts.svelte";
   import { areaOf, FILLS, screen } from "./routes";
   import StatusBar from "./StatusBar.svelte";
@@ -19,9 +21,15 @@
   const fills = $derived(area !== null && FILLS.includes(area));
   const instance = $derived(session.info?.instance.name ?? "");
   let heading: HTMLHeadingElement | undefined = $state();
-  let insecureSeen = $state(false);
+  const address = daemonUrl();
+  let insecureClosed = $state(insecureSeen(address));
   let attempt = $state(0);
   let previous = untrack(() => route.path);
+
+  function closeNotice(): void {
+    insecureClosed = true;
+    closeInsecure(address);
+  }
 
   $effect(() => watchAlerts());
   $effect(() => {
@@ -46,11 +54,11 @@
         <Button onclick={() => void session.refresh()}>{t("shell.retry")}</Button>
       </div>
     {/if}
-    {#if session.insecure && !insecureSeen}
+    {#if session.insecure && !insecureClosed}
       <div class="banner">
         <Icon name="alert" />
         <p>{t("shell.insecure")}</p>
-        <IconButton icon="close" variant="ghost" label={t("shell.dismiss")} onclick={() => (insecureSeen = true)} />
+        <IconButton icon="close" variant="ghost" label={t("shell.dismiss")} onclick={closeNotice} />
       </div>
     {/if}
     {#if session.phase === "online" && session.can("admin")}<ClockBanner />{/if}

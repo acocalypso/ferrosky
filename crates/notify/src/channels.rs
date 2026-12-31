@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! The [`Channel`] trait and the four HTTP channels.
+//! The [`Channel`] trait with one implementation per service.
 
 mod discord;
+mod email;
 mod ntfy;
 mod pushover;
 mod webhook;
@@ -57,6 +58,7 @@ pub fn build_with_timeout(
         ChannelConfig::Pushover(c) => Arc::new(pushover::Pushover::new(c.clone(), http, timeout)),
         ChannelConfig::Discord(c) => Arc::new(discord::Discord::new(c.clone(), http, timeout)),
         ChannelConfig::Webhook(c) => Arc::new(webhook::Webhook::new(c.clone(), http, timeout)),
+        ChannelConfig::Email(c) => Arc::new(email::Email::new(c, timeout)?),
     })
 }
 

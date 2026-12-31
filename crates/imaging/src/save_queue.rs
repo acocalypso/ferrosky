@@ -142,6 +142,8 @@ pub struct SaveJob {
     pub fits_compression: Option<FitsCompression>,
     /// XISF options from the captured profile.
     pub xisf_options: XisfWriteOptions,
+    /// Wait until the disk has really written the file.
+    pub sync: bool,
     /// Held until the file is written (or the job is dropped).
     pub permit: SavePermit,
 }

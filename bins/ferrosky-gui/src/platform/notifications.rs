@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! Settings > Notifications: channels (ntfy, Pushover, Discord, webhook), the rules they listen
-//! to, a test that follows its job, the recent deliveries and the session reports.
+//! Settings > Notifications: channels (ntfy, Pushover, Discord, webhook, email), the rules they
+//! listen to, a test that follows its job, the recent deliveries and how night reports are written.
 //!
 //! Secrets are write-only. The daemon only says whether a secret is set, so a field stays empty
 //! (the stored value is kept), takes a new value, or is cleared with its check box.
 
-use super::{busy, card_gap, duration_text, muted, when};
+use super::{busy, card_gap, muted, when};
 use crate::i18n::tr;
 use crate::theme::components::Dialog;
 use crate::theme::components::{
@@ -16,12 +16,11 @@ use crate::theme::components::{
 };
 use crate::ui_preferences::Language;
 use eframe::egui::{self, RichText};
-use ferrosky_client::{Client, ReportFormat, job_result};
+use ferrosky_client::Client;
 use ferrosky_proto::{
-    ChannelSettingsInput, ChannelSettingsView, DeliveryOutcome, NotificationChannel,
-    NotificationChannelInput, NotificationCounters, NotificationDelivery, NotificationJobResult,
-    NotificationRule, NotificationRuleInfo, NotificationSecretInput, ReportCloseReason,
-    ReportSendRequest, ReportSummary, Uuid,
+    ChannelSettingsInput, ChannelSettingsView, DeliveryOutcome, EmailSecurity, NotificationChannel,
+    NotificationChannelInput, NotificationCounters, NotificationDelivery, NotificationRule,
+    NotificationRuleInfo, NotificationSecretInput, ReportLanguage, ReportSettings, Uuid,
 };
 use serde_json::json;
 
@@ -33,8 +32,6 @@ const WEBHOOK: &str = "Webhook";
 
 /// How many recent deliveries the page lists.
 const DELIVERY_ROWS: usize = 8;
-/// How many session reports the page lists.
-const REPORT_ROWS: usize = 6;
 
 /// A kind of channel the daemon can send to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,10 +40,17 @@ pub(crate) enum Kind {
     Pushover,
     Discord,
     Webhook,
+    Email,
 }
 
 impl Kind {
-    const ALL: [Self; 4] = [Self::Ntfy, Self::Pushover, Self::Discord, Self::Webhook];
+    const ALL: [Self; 5] = [
+        Self::Ntfy,
+        Self::Pushover,
+        Self::Discord,
+        Self::Webhook,
+        Self::Email,
+    ];
 
     fn api(self) -> &'static str {
         match self {
@@ -54,15 +58,17 @@ impl Kind {
             Self::Pushover => "pushover",
             Self::Discord => "discord",
             Self::Webhook => "webhook",
+            Self::Email => "email",
         }
     }
 
-    fn name(self) -> &'static str {
+    fn name(self, language: Language) -> &'static str {
         match self {
             Self::Ntfy => NTFY,
             Self::Pushover => PUSHOVER,
             Self::Discord => DISCORD,
             Self::Webhook => WEBHOOK,
+            Self::Email => language.t("platform-notify-email"),
         }
     }
 
@@ -72,6 +78,7 @@ impl Kind {
             ChannelSettingsView::Pushover { .. } => Self::Pushover,
             ChannelSettingsView::Discord { .. } => Self::Discord,
             ChannelSettingsView::Webhook { .. } => Self::Webhook,
+            ChannelSettingsView::Email { .. } => Self::Email,
         }
     }
 }
@@ -88,17 +95,8 @@ pub(crate) fn rule_label(rule: NotificationRule, language: Language) -> &'static
         NotificationRule::MeridianFlipFailed => language.t("platform-rule-flip-failed"),
         NotificationRule::PromptOpened => language.t("platform-rule-prompt-opened"),
         NotificationRule::ImageSaveFailed => language.t("platform-rule-save-failed"),
+        NotificationRule::SequenceWarning => language.t("platform-rule-sequence-warning"),
         NotificationRule::SessionReport => language.t("platform-rule-session-report"),
-    }
-}
-
-fn close_label(reason: ReportCloseReason, language: Language) -> &'static str {
-    match reason {
-        ReportCloseReason::SequenceFinished => language.t("platform-close-finished"),
-        ReportCloseReason::SequenceFailed => language.t("platform-close-failed"),
-        ReportCloseReason::SequenceStopped => language.t("platform-close-stopped"),
-        ReportCloseReason::Manual => language.t("platform-close-manual"),
-        ReportCloseReason::Dawn => language.t("platform-close-dawn"),
     }
 }
 
@@ -109,7 +107,8 @@ pub(crate) struct Data {
     pub(crate) rules: Vec<NotificationRuleInfo>,
     pub(crate) deliveries: Vec<NotificationDelivery>,
     pub(crate) counters: NotificationCounters,
-    pub(crate) reports: Vec<ReportSummary>,
+    /// How night reports are written; `None` when the daemon does not offer the choice.
+    pub(crate) reports: Option<ReportSettings>,
 }
 
 /// A secret field of the editor.
@@ -195,6 +194,14 @@ pub(crate) struct Editor {
     user_key: Secret,
     discord: Secret,
     url_secret: Secret,
+    security: EmailSecurity,
+    /// Empty for the usual port of the protection.
+    port: String,
+    username: String,
+    password: Secret,
+    from: String,
+    /// Addresses separated by commas.
+    to: String,
     /// Fields the user has left; errors show only for these or after a save attempt.
     attempted: bool,
     error: Option<String>,
@@ -229,6 +236,12 @@ impl Editor {
             user_key: Secret::default(),
             discord: Secret::default(),
             url_secret: Secret::default(),
+            security: EmailSecurity::Tls,
+            port: String::new(),
+            username: String::new(),
+            password: Secret::default(),
+            from: String::new(),
+            to: String::new(),
             attempted: false,
             error: None,
             refused: Vec::new(),
@@ -272,6 +285,25 @@ impl Editor {
                 editor.url_secret = Secret::stored(url.set);
                 editor.token = Secret::stored(token.set);
             }
+            ChannelSettingsView::Email {
+                server,
+                port,
+                security,
+                username,
+                password,
+                from,
+                to,
+            } => {
+                editor.server.clone_from(server);
+                editor.security = *security;
+                if *port != usual_port(*security) {
+                    editor.port = port.to_string();
+                }
+                editor.username = username.clone().unwrap_or_default();
+                editor.password = Secret::stored(password.set);
+                editor.from.clone_from(from);
+                editor.to = to.join(", ");
+            }
         }
         editor
     }
@@ -291,6 +323,52 @@ impl Editor {
             }
             Kind::Discord => (!self.discord.will_be_set()).then_some(message),
             Kind::Webhook => (!self.url_secret.will_be_set()).then_some(message),
+            Kind::Email => (self.server.trim().is_empty()
+                || self.recipients().is_empty()
+                || (self.username.trim().is_empty() && self.from.trim().is_empty()))
+            .then_some(message),
+        }
+    }
+
+    fn recipients(&self) -> Vec<String> {
+        self.to
+            .split([',', ';', '\n'])
+            .map(str::trim)
+            .filter(|address| !address.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn port_error(&self, language: Language) -> Option<&'static str> {
+        let port = self.port.trim();
+        (!port.is_empty() && port.parse::<u16>().map_or(true, |port| port == 0))
+            .then(|| language.t("platform-notify-port-invalid"))
+    }
+
+    /// The daemon needs a sender: its own field, or the user name when that is an address.
+    fn sender_error(&self, language: Language) -> Option<&'static str> {
+        let (from, username) = (self.from.trim(), self.username.trim());
+        if from.is_empty() && username.is_empty() {
+            Some(language.t("platform-notify-required"))
+        } else if from.is_empty() && !username.contains('@') {
+            Some(language.t("platform-notify-from-needed"))
+        } else if !from.is_empty() && !from.contains('@') {
+            Some(language.t("platform-notify-address-invalid"))
+        } else {
+            None
+        }
+    }
+
+    fn to_error(&self, language: Language) -> Option<&'static str> {
+        let to = self.recipients();
+        if to.is_empty() {
+            Some(language.t("platform-notify-required"))
+        } else if to.len() > 10 {
+            Some(language.t("platform-notify-too-many"))
+        } else if to.iter().any(|address| !address.contains('@')) {
+            Some(language.t("platform-notify-address-invalid"))
+        } else {
+            None
         }
     }
 
@@ -321,6 +399,10 @@ impl Editor {
             Kind::Pushover => Self::url_error(&self.api_url, language),
             Kind::Discord => Self::url_error(&self.discord.value, language),
             Kind::Webhook => Self::url_error(&self.url_secret.value, language),
+            Kind::Email => self
+                .port_error(language)
+                .or_else(|| self.sender_error(language))
+                .or_else(|| self.to_error(language)),
         }
     }
 
@@ -354,6 +436,15 @@ impl Editor {
                 url: self.url_secret.input(),
                 token: self.token.input(),
             },
+            Kind::Email => ChannelSettingsInput::Email {
+                server: self.server.trim().to_owned(),
+                port: self.port.trim().parse().ok(),
+                security: Some(self.security),
+                username: text(&self.username),
+                password: self.password.input(),
+                from: text(&self.from),
+                to: self.recipients(),
+            },
         };
         NotificationChannelInput {
             name: self.name.trim().to_owned(),
@@ -367,6 +458,15 @@ impl Editor {
             ),
             settings,
         }
+    }
+}
+
+/// The port the daemon takes when none is given.
+fn usual_port(security: EmailSecurity) -> u16 {
+    match security {
+        EmailSecurity::Tls => 465,
+        EmailSecurity::StartTls => 587,
+        EmailSecurity::None => 25,
     }
 }
 
@@ -388,20 +488,6 @@ struct Test {
     outcome: Option<Result<(), String>>,
 }
 
-/// A result line below the report list.
-#[derive(Clone, Debug)]
-enum Note {
-    Sent(Result<(u32, u32), String>),
-    Closed(Result<(), String>),
-}
-
-/// A report opened as Markdown.
-#[derive(Clone, Debug)]
-struct Opened {
-    id: Uuid,
-    text: String,
-}
-
 /// A request to run against the daemon.
 #[derive(Clone, Debug)]
 pub(crate) enum Action {
@@ -416,9 +502,7 @@ pub(crate) enum Action {
         etag: String,
     },
     Test(Uuid),
-    Send(Uuid),
-    Open(Uuid),
-    CloseSession,
+    Reports(ReportSettings),
 }
 
 /// The result of an [`Action`].
@@ -428,9 +512,7 @@ pub(crate) enum Update {
     Saved(Result<(), Refused>),
     Deleted(Result<(), String>),
     Tested(Uuid, Result<(), String>),
-    Sent(Result<(u32, u32), String>),
-    Opened(Result<(Uuid, String), String>),
-    Closed(Result<(), String>),
+    Reports(Result<ReportSettings, String>),
 }
 
 fn text(error: &ferrosky_client::ClientError) -> String {
@@ -470,35 +552,10 @@ impl Action {
                     .map(|_| ())
                     .map_err(|e| text(&e)),
             ),
-            Self::Send(id) => Update::Sent(
+            Self::Reports(settings) => Update::Reports(
                 client
-                    .run_job(
-                        &format!("/notifications/reports/{id}/send"),
-                        &ReportSendRequest { channel_ids: None },
-                        super::JOB_WAIT,
-                    )
+                    .replace_report_settings(&settings)
                     .await
-                    .and_then(|job| job_result::<NotificationJobResult>(&job))
-                    .map(|result| {
-                        (
-                            u32::try_from(result.delivered.len()).unwrap_or(u32::MAX),
-                            u32::try_from(result.failed.len()).unwrap_or(u32::MAX),
-                        )
-                    })
-                    .map_err(|e| text(&e)),
-            ),
-            Self::Open(id) => Update::Opened(
-                client
-                    .session_report_text(&id.to_string(), ReportFormat::Markdown)
-                    .await
-                    .map(|body| (id, body))
-                    .map_err(|e| text(&e)),
-            ),
-            Self::CloseSession => Update::Closed(
-                client
-                    .close_session_report()
-                    .await
-                    .map(|_| ())
                     .map_err(|e| text(&e)),
             ),
         }
@@ -506,18 +563,19 @@ impl Action {
 }
 
 async fn load(client: &Client) -> Result<Data, ferrosky_client::ClientError> {
-    let (channels, rules, deliveries, reports) = tokio::try_join!(
+    let (channels, rules, deliveries) = tokio::try_join!(
         client.notification_channels(),
         client.notification_rules(),
         client.notification_deliveries(Some(20), None),
-        client.session_reports(Some(10), None),
     )?;
+    // A daemon before 0.2.56 has no such settings; the rest of the page still works with it.
+    let reports = client.report_settings().await.ok();
     Ok(Data {
         channels: channels.items,
         rules: rules.items,
         deliveries: deliveries.items,
         counters: deliveries.counters,
-        reports: reports.items,
+        reports,
     })
 }
 
@@ -528,11 +586,7 @@ pub(crate) struct Panel {
     editor: Option<Editor>,
     confirm: Option<(Uuid, String, String)>,
     test: Option<Test>,
-    note: Option<Note>,
-    opened: Option<Opened>,
     open_error: Option<String>,
-    /// The question before the session is closed.
-    closing: bool,
     pending: bool,
     stale: bool,
 }
@@ -619,15 +673,6 @@ impl Panel {
         });
     }
 
-    /// Show an opened report (tests and the walkthrough).
-    #[cfg(test)]
-    pub(crate) fn set_opened(&mut self, id: Uuid, text: &str) {
-        self.opened = Some(Opened {
-            id,
-            text: text.to_owned(),
-        });
-    }
-
     /// Whether the editor dialog is open.
     #[cfg(test)]
     pub(crate) fn editing(&self) -> bool {
@@ -674,18 +719,14 @@ impl Panel {
                 }
                 self.stale = true;
             }
-            Update::Sent(result) => self.note = Some(Note::Sent(result)),
-            Update::Opened(result) => match result {
-                Ok((id, text)) => {
-                    self.open_error = None;
-                    self.opened = Some(Opened { id, text });
+            Update::Reports(result) => match result {
+                Ok(settings) => {
+                    if let Load::Ready(data) = &mut self.load {
+                        data.reports = Some(settings);
+                    }
                 }
                 Err(error) => self.open_error = Some(error),
             },
-            Update::Closed(result) => {
-                self.stale = result.is_ok();
-                self.note = Some(Note::Closed(result));
-            }
         }
     }
 
@@ -744,8 +785,10 @@ impl Panel {
                         Self::rules(ui, language, &data);
                         card_gap(ui);
                         Self::deliveries(ui, language, &data);
-                        card_gap(ui);
-                        self.reports(ui, language, &data, &mut actions);
+                        if let Some(settings) = data.reports {
+                            card_gap(ui);
+                            self.reports(ui, language, settings, &mut actions);
+                        }
                     }
                 }
                 if let Some(error) = &self.open_error {
@@ -811,7 +854,11 @@ impl Panel {
             ui.add(Chip::new(status, words));
             muted(
                 ui,
-                format!("{} {}", Kind::of(&channel.settings).name(), channel.target),
+                format!(
+                    "{} {}",
+                    Kind::of(&channel.settings).name(language),
+                    channel.target
+                ),
             );
         });
         ui.horizontal_wrapped(|ui| {
@@ -949,92 +996,48 @@ impl Panel {
             });
     }
 
+    /// How night reports are written. A change is saved at once.
     fn reports(
         &mut self,
         ui: &mut egui::Ui,
         language: Language,
-        data: &Data,
+        settings: ReportSettings,
         actions: &mut Vec<Action>,
     ) {
+        let mut edited = settings;
         Card::new()
-            .title(language.t("platform-report-title"))
+            .title(language.t("nights-title"))
             .fill_width()
             .show(ui, |ui| {
                 muted(ui, language.t("platform-report-hint"));
-                if ui
-                    .add(Button::secondary(language.t("platform-report-close")))
-                    .on_hover_text(language.t("platform-report-close-hint"))
-                    .clicked()
-                {
-                    self.closing = true;
-                }
-                match &self.note {
-                    Some(Note::Sent(Ok((delivered, failed)))) => {
-                        status_text(
-                            ui,
-                            if *failed == 0 {
-                                Severity::Success
-                            } else {
-                                Severity::Warning
-                            },
-                            tr!(
-                                language,
-                                "platform-report-sent",
-                                delivered = u64::from(*delivered),
-                                failed = u64::from(*failed)
-                            ),
-                        );
-                    }
-                    Some(Note::Closed(Ok(()))) => {
-                        status_text(ui, Severity::Success, language.t("platform-report-closed"));
-                    }
-                    Some(Note::Sent(Err(error)) | Note::Closed(Err(error))) => {
-                        status_text(ui, Severity::Danger, error.as_str());
-                    }
-                    None => {}
-                }
-                if data.reports.is_empty() {
-                    muted(ui, language.t("platform-report-none"));
-                } else if data.channels.is_empty() {
-                    status_text(ui, Severity::Info, language.t("platform-report-send-needs"));
-                }
-                for report in data.reports.iter().take(REPORT_ROWS) {
-                    ui.separator();
-                    ui.label(RichText::new(when(report.closed_at)).strong());
-                    muted(
+                ui.add_enabled_ui(!self.pending, |ui| {
+                    Field::new(language.t("platform-report-language")).choice(
                         ui,
-                        tr!(
-                            language,
-                            "platform-report-line",
-                            images = u64::from(report.images),
-                            exposure = duration_text(report.exposure_s),
-                            reason = close_label(report.close_reason, language),
-                            targets = report.targets.join(", ")
-                        ),
+                        &mut edited.language,
+                        &[
+                            (ReportLanguage::En, "English"),
+                            (ReportLanguage::De, "Deutsch"),
+                        ],
                     );
-                    ui.horizontal_wrapped(|ui| {
-                        if ui
-                            .add(Button::secondary(language.t("platform-report-open")))
-                            .clicked()
-                        {
-                            self.open_error = None;
-                            actions.push(Action::Open(report.id));
-                        }
-                        let sending = self.pending;
-                        if ui
-                            .add_enabled(
-                                !sending && !data.channels.is_empty(),
-                                Button::secondary(language.t("platform-report-send")),
-                            )
-                            .on_hover_text(language.t("platform-report-send-hint"))
-                            .clicked()
-                        {
-                            self.note = None;
-                            actions.push(Action::Send(report.id));
-                        }
-                    });
-                }
+                    ui.add(Check::new(
+                        &mut edited.save_page,
+                        language.t("platform-report-save-page"),
+                    ));
+                    ui.add(Check::new(
+                        &mut edited.attach_page,
+                        language.t("platform-report-attach-page"),
+                    ));
+                });
             });
+        if edited != settings {
+            // The page shows the choice at once and the stored one after the answer.
+            if let Load::Ready(data) = &mut self.load {
+                data.reports = Some(edited);
+            }
+            self.pending = true;
+            self.stale = true;
+            actions.push(Action::Reports(edited));
+        }
         if self.pending && !matches!(self.load, Load::Loading) {
             busy(ui, language.t("platform-working"));
         }
@@ -1047,20 +1050,6 @@ impl Panel {
         allowed: &[Kind],
         actions: &mut Vec<Action>,
     ) {
-        if let Some(opened) = self.opened.clone() {
-            let dialog = Dialog::new(
-                "report-view",
-                DialogSize::Large,
-                language.t("platform-report-view"),
-            )
-            .form(ctx, language.t("shell-close"), |ui| {
-                muted(ui, opened.id.to_string());
-                ui.add(egui::Label::new(RichText::new(&opened.text).monospace()).wrap());
-            });
-            if dialog.close_requested {
-                self.opened = None;
-            }
-        }
         if let Some((id, name, etag)) = self.confirm.clone() {
             let mut keep = false;
             let mut delete = false;
@@ -1091,39 +1080,7 @@ impl Panel {
                 self.confirm = None;
             }
         }
-        self.close_dialog(ctx, language, actions);
         self.editor_dialog(ctx, language, allowed, actions);
-    }
-
-    /// The question before the running session is closed.
-    fn close_dialog(&mut self, ctx: &egui::Context, language: Language, actions: &mut Vec<Action>) {
-        if !self.closing {
-            return;
-        }
-        let (mut close, mut keep) = (false, false);
-        let dialog = Dialog::new(
-            "session-close",
-            DialogSize::Small,
-            language.t("platform-report-close-ask"),
-        )
-        .show(ctx, |ui, first| {
-            ui.label(language.t("platform-report-close-hint"));
-            let buttons = dialog_actions(
-                ui,
-                Button::danger(language.t("platform-report-close")),
-                Button::secondary(language.t("platform-report-keep-open")),
-                first,
-            );
-            close = buttons.commit.clicked();
-            keep = buttons.safe.clicked();
-        });
-        if close {
-            self.closing = false;
-            self.note = None;
-            actions.push(Action::CloseSession);
-        } else if keep || dialog.close_requested {
-            self.closing = false;
-        }
     }
 
     fn editor_dialog(
@@ -1269,6 +1226,83 @@ fn pushover_fields(
         .text(ui, &mut editor.device);
 }
 
+/// The fields of an email channel.
+fn email_fields(
+    ui: &mut egui::Ui,
+    language: Language,
+    editor: &mut Editor,
+    refused: &dyn Fn(&str) -> Option<String>,
+) {
+    let attempted = editor.attempted;
+    let required = language.t("platform-notify-required");
+    let said = refused("/settings/server");
+    let error = (attempted && editor.server.trim().is_empty()).then_some(required);
+    Field::new(language.t("platform-notify-mail-server"))
+        .width(FieldWidth::Wide)
+        .hint("smtp.example.org")
+        .error(error.or(said.as_deref()))
+        .text(ui, &mut editor.server);
+    Field::new(language.t("platform-notify-security")).choice(
+        ui,
+        &mut editor.security,
+        &[
+            (
+                EmailSecurity::Tls,
+                language.t("platform-notify-security-tls"),
+            ),
+            (
+                EmailSecurity::StartTls,
+                language.t("platform-notify-security-starttls"),
+            ),
+            (
+                EmailSecurity::None,
+                language.t("platform-notify-security-none"),
+            ),
+        ],
+    );
+    let said = refused("/settings/port");
+    let error = attempted.then(|| editor.port_error(language)).flatten();
+    let usual = usual_port(editor.security).to_string();
+    Field::new(language.t("platform-notify-port"))
+        .width(FieldWidth::Narrow)
+        .hint(&usual)
+        .error(error.or(said.as_deref()))
+        .text(ui, &mut editor.port);
+    let said = refused("/settings/username");
+    Field::new(language.t("platform-notify-username"))
+        .width(FieldWidth::Wide)
+        .error(said.as_deref())
+        .text(ui, &mut editor.username);
+    secret_field(
+        ui,
+        language,
+        language.t("platform-notify-password"),
+        &mut editor.password,
+        attempted,
+        &Needs {
+            required: false,
+            address: false,
+            refused: refused("/settings/password"),
+        },
+    );
+    muted(ui, language.t("platform-notify-password-hint"));
+    let said = refused("/settings/from");
+    let error = attempted.then(|| editor.sender_error(language)).flatten();
+    Field::new(language.t("platform-notify-from"))
+        .width(FieldWidth::Wide)
+        .hint(editor.username.trim())
+        .error(error.or(said.as_deref()))
+        .text(ui, &mut editor.from);
+    let said = refused("/settings/to")
+        .or_else(|| (0..10).find_map(|n| refused(&format!("/settings/to/{n}"))));
+    let error = attempted.then(|| editor.to_error(language)).flatten();
+    Field::new(language.t("platform-notify-to"))
+        .width(FieldWidth::Wide)
+        .help(language.t("platform-notify-to-help"))
+        .error(error.or(said.as_deref()))
+        .text(ui, &mut editor.to);
+}
+
 /// The fields of the chosen service; `refused` gives the daemon's words for a field.
 fn kind_fields(
     ui: &mut egui::Ui,
@@ -1312,6 +1346,7 @@ fn kind_fields(
             );
         }
         Kind::Pushover => pushover_fields(ui, language, editor, refused),
+        Kind::Email => email_fields(ui, language, editor, refused),
         Kind::Discord => {
             secret_field(
                 ui,
@@ -1376,12 +1411,15 @@ fn editor_fields(ui: &mut egui::Ui, language: Language, editor: &mut Editor, all
         )
         .text_options(ui, &mut editor.name, 64, false);
     if editor.id.is_none() {
-        let options: Vec<(Kind, &str)> = allowed.iter().map(|kind| (*kind, kind.name())).collect();
+        let options: Vec<(Kind, &str)> = allowed
+            .iter()
+            .map(|kind| (*kind, kind.name(language)))
+            .collect();
         Field::new(language.t("platform-notify-kind")).choice(ui, &mut editor.kind, &options);
     } else {
         ui.horizontal_wrapped(|ui| {
             ui.label(language.t("platform-notify-kind"));
-            ui.label(RichText::new(editor.kind.name()).strong());
+            ui.label(RichText::new(editor.kind.name(language)).strong());
         });
     }
     kind_fields(ui, language, editor, &refused);
@@ -1449,26 +1487,56 @@ mod tests {
             rules: Vec::new(),
             deliveries: Vec::new(),
             counters: NotificationCounters::default(),
-            reports: Vec::new(),
+            reports: Some(ReportSettings::default()),
         });
         panel
     }
 
     #[test]
-    fn closing_the_session_asks_first_and_old_errors_go() {
+    fn report_settings_are_saved_at_once_and_old_errors_go() {
         let mut panel = empty();
         panel.open_error = Some("It did not work".to_owned());
         let mut h = harness(panel);
-        let close = Language::English.t("platform-report-close");
-        h.get_by_label(close).click();
-        h.run_steps(4);
-        assert!(h.state().1.is_empty(), "nothing is sent yet");
-        assert!(h.state().0.open_error.is_some());
-        // The dialog's button is the last one with this name.
-        h.get_all_by_label(close).last().unwrap().click();
-        h.run_steps(4);
-        assert!(matches!(h.state().1[..], [Action::CloseSession]));
+        press(&mut h, Language::English.t("platform-report-save-page"));
+        let [Action::Reports(sent)] = h.state().1[..] else {
+            panic!("{:?}", h.state().1);
+        };
+        assert!(!sent.save_page && sent.attach_page);
         assert!(h.state().0.open_error.is_none());
+        h.state_mut().0.apply(Update::Reports(Ok(sent)));
+        assert_eq!(h.state().0.data().unwrap().reports, Some(sent));
+    }
+
+    #[test]
+    fn a_mail_channel_needs_a_server_a_sender_and_recipients() {
+        let l = Language::English;
+        let mut panel = empty();
+        panel.open_new(Kind::Email);
+        panel.editor.as_mut().unwrap().name = "Mail".to_owned();
+        let mut h = harness(panel);
+        let save = l.t("platform-notify-save");
+        press(&mut h, save);
+        assert!(h.state().1.is_empty(), "nothing is sent yet");
+        let editor = h.state_mut().0.editor.as_mut().unwrap();
+        editor.server = "smtp.example.org".to_owned();
+        editor.username = "me@example.org".to_owned();
+        editor.to = "me@example.org; you@example.org,".to_owned();
+        editor.port = "70000".to_owned();
+        assert_eq!(
+            editor.format_error(l),
+            Some(l.t("platform-notify-port-invalid"))
+        );
+        editor.port.clear();
+        h.run_steps(3);
+        press(&mut h, save);
+        let [Action::Save { input, .. }] = &h.state().1[..] else {
+            panic!("{:?}", h.state().1);
+        };
+        let ChannelSettingsInput::Email { to, port, from, .. } = &input.settings else {
+            panic!("{input:?}");
+        };
+        assert_eq!(to, &["me@example.org", "you@example.org"]);
+        assert_eq!((port, from), (&None, &None));
     }
 
     #[test]

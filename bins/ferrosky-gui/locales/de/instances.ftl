@@ -1,7 +1,7 @@
 ## instances
 
 instances-title = Instanzen auf diesem Rechner
-instances-intro = Für mehrere Kameras an einer Montierung bekommt jede Kamera eine eigene Instanz mit eigenem Filterrad, Fokussierer und eigener Sequenz.
+instances-intro = Eine Instanz steuert ein Teleskop oder eine Kamera mit eigenen Geräten, eigenem Profil und eigener Sequenz. Mit Geräte siehst du bei jeder Instanz, was zu ihr gehört, und kannst es ändern.
 instances-unsupported = Dieses Ferrosky kann keine weiteren Instanzen starten.
 instances-here = Diese Instanz
 instances-main = Hauptinstanz
@@ -82,3 +82,25 @@ instances-name-missing = Gib zuerst einen Namen ein.
 instances-group-name-missing = Gib zuerst einen Namen für die Gruppe ein.
 instances-group-code-missing = Füge zuerst den Code ein.
 instances-group-alone = Keine weitere Instanz ist angehakt. Hake eine an, oder richte die Gruppe ein und lade danach einen anderen Rechner ein.
+instances-devices = Geräte von { $name }
+instances-short-devices = Geräte
+instances-no-devices = Noch keine Geräte gewählt.
+instances-devices-unknown = Welche Geräte diese Instanz nutzt, ist gerade nicht lesbar.
+instances-profile = Profil { $profile }
+instances-connected = Verbunden
+instances-shared = { $device } ist auch in { $instances } gewählt. Nur eine Instanz kann es verbinden.
+instances-change = Ändern
+instances-change-named = { $kind } von { $name } ändern
+instances-add-device = Weiteres Gerät wählen
+instances-disconnect-first = Ein verbundenes Gerät lässt sich erst ändern, wenn du es in seiner Instanz trennst.
+instances-devices-foreign = Diese Instanz wurde nicht von Ferrosky gestartet. Öffne sie, um ihre Geräte zu ändern.
+instances-devices-wait = Ändern geht, sobald die Instanz läuft oder gestoppt ist.
+instances-drivers-own = INDI- und Alpaca-Server stellst du in jeder Instanz selbst ein.
+instances-open-devices = Geräteseite öffnen
+instances-open-devices-named = Geräteseite von { $name } öffnen
+instances-choose-for = { $kind } für { $name }
+instances-choose-search = Erneut suchen
+instances-choose-searching = Geräte werden gesucht
+instances-choose-none = Kein Gerät dieser Art gefunden. Prüfe Strom und Kabel und suche erneut.
+instances-choose-clear = Kein Gerät
+instances-in-use = Verbunden in { $instance }

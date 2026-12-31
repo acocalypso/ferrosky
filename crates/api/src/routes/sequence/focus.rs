@@ -262,6 +262,11 @@ struct SelectedFilter {
     name: Option<String>,
 }
 
+/// Slot of the filter a capture asks for, or of the present one.
+pub(super) fn selected_slot(core: &CoreHandle, requested: Option<&str>) -> Option<u16> {
+    selected_filter(core, requested).map(|filter| filter.slot)
+}
+
 fn selected_filter(core: &CoreHandle, requested: Option<&str>) -> Option<SelectedFilter> {
     let wheel = core.equipment().filter_wheel()?.state();
     if !wheel.connected {

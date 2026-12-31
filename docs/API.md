@@ -262,8 +262,9 @@ additive: they are omitted when empty, and a client that ignores them keeps work
   reason has no message or a message no reason, and a ratchet test
   (`crates/api/tests/reason_ratchet.rs`) fails for a new `DeviceError::new/invalid/busy/not_supported`
   in `ferrosky-app` or `ferrosky-api`, or a new non-`Internal` `ApiProblem::new` in `ferrosky-api`,
-  without a reason. Driver crates pass vendor text through
-  without a reason.
+  without a reason. Driver crates may pass vendor text through
+  without a reason: `ferrosky-equipment` then adds a general one that fits the kind of the error, such as
+  `device-no-answer`, and hands the text of the driver on in the argument `detail`.
 
 Reason ids (arguments in braces):
 
@@ -271,6 +272,8 @@ Reason ids (arguments in braces):
 |---|---|
 | Mount | `slew-below-horizon` {altitudeDeg, horizonDeg}, `mount-busy` {job}, `mount-polar-alignment-active`, `mount-parked`, `mount-stop-guiding-first`, `mount-jog-rate-invalid`, `mount-tracking-offset-range` {max}, `mount-tracking-offset-unsupported`, `mount-tracking-refused` {detail}, `mount-tilt-equatorial`, `mount-tilt-range` {min}, `mount-tilt-unknown`, `mount-tilt-horizon`, `mount-tilt-too-few` {solved}, `mount-tilt-too-close`, `mount-tilt-no-fit`, `mount-tilt-no-position` |
 | Connect / generic | `device-not-connected`, `no-device-connected` {device}, `no-device-selected`, `device-already-open` {device, slot}, `device-setup-needs-disconnect`, `operation-cancelled`, `resource-busy` {resource, job}, `daemon-shutting-down`, `device-driver-stopped` |
+| Device errors, with the words of the driver or system in `detail` | `device-error` {detail}, `device-no-answer` {detail}, `device-connection-lost` {detail}, `device-connection-refused` {detail}, `device-unreachable` {detail}, `device-missing` {detail}, `device-busy` {detail}, `device-function-unsupported` {detail}, `device-port-busy` {port, detail}, `device-port-denied` {port, detail}, `device-port-missing` {port, detail}, `device-driver-missing` {driver, detail}, `device-driver-unusable` {driver, detail}, `device-claimed` {instance} |
+| Device names and instances | `device-name-invalid` {max}, `instance-device-connected` {instance}, `instance-not-managed` {instance} |
 | Vendor libraries | `vendor-library-crashed` {library}, `vendor-library-hung` {library}, `vendor-library-paused` {library, seconds}, `vendor-library-not-started` {library} |
 | Camera / capture | `camera-disconnected`, `camera-not-exposing`, `camera-usb-claimed`, `camera-mode-not-manual`, `camera-needs-bulb`, `camera-raw-decoder-missing`, `camera-raw-format-unavailable`, `camera-shutter-stuck`, `capture-filter-wheel-missing` |
 | Guiding | `guiding-stopped-before-dither`, `guider-not-connected`, `guider-busy`, `guider-cancelled`, `guider-invalid-state` {detail}, `guider-unsupported` {detail}, `guider-timeout` {detail}, `guider-failed` {detail}, `guider-entry-not-found`, `coach-busy`, `coach-near-pole` {declination, max}, `coach-not-started` {detail} |
@@ -281,7 +284,7 @@ Reason ids (arguments in braces):
 | Polar adjuster: calibration | `polar-adjuster-cannot-calibrate`, `polar-adjuster-calibration`, `polar-adjuster-calibration-equipment`, `polar-adjuster-calibration-failed` {detail}, `polar-adjuster-calibration-field`, `polar-adjuster-calibration-frame`, `polar-adjuster-calibration-solve` {detail}, `polar-adjuster-calibration-steps` {limit} |
 | Plate solving | `platesolve-no-solver`, `platesolve-needs-fits` {image} |
 | Autofocus | `autofocus-device-missing`, `autofocus-focuser-busy`, `autofocus-preview-unavailable`, `autofocus-wrong-camera`, `focuser-position-range` {max} |
-| Flats / sequence | `flat-device-power-unsupported`, `flat-safety-disconnected`, `flat-safety-unsafe`, `flat-safety-no-status`, `flat-run-not-found` {id}, `flat-exposure-not-found` {id}, `sequence-running`, `sequence-definition-locked`, `recovery-camera-selection-changed`, `recovery-camera-wrong-device`, `recovery-focuser-no-temperature`, `recovery-focuser-move-overflow`, `recovery-focuser-move-range` |
+| Flats / sequence | `flat-device-power-unsupported`, `flat-safety-disconnected`, `flat-safety-unsafe`, `flat-safety-no-status`, `flat-red-clipped`, `flat-green-clipped`, `flat-blue-clipped`, `flat-run-not-found` {id}, `flat-exposure-not-found` {id}, `sequence-running`, `sequence-definition-locked`, `recovery-camera-selection-changed`, `recovery-camera-wrong-device`, `recovery-focuser-no-temperature`, `recovery-focuser-move-overflow`, `recovery-focuser-move-range` |
 | Access / pairing | `auth-required`, `auth-token-required`, `auth-token-invalid`, `auth-address-not-allowed`, `auth-read-only`, `auth-scope-required` {scope}, `access-password-rules`, `access-setup-closed`, `access-no-password`, `access-wrong-password`, `access-rate-limited` {seconds}, `pairing-code-invalid`, `pairing-rate-limited` {seconds}, `pairing-revoke-not-paired`, `token-name-taken` {name}, `token-last-admin`, `token-unknown` {name} |
 | Request handling | `request-body-unreadable`, `request-body-invalid`, `request-patch-not-object`, `request-content-type-invalid`, `request-header-invalid`, `request-wait-invalid`, `request-if-match-invalid`, `request-path-invalid`, `etag-mismatch`, `cursor-invalid`, `route-not-found`, `ws-message-invalid`, `ws-binary-unsupported` |
 | Profiles / data / sequences | `profile-not-found`, `profile-active-delete`, `alpaca-profile-changed`, `client-data-key-invalid`, `client-data-not-found`, `sequence-inactive`, `sequence-item-type-unknown`, `sequence-node-unknown` {id}, `sequence-plugin-missing` {plugin}, `sequence-plugin-unavailable` {plugin}, `sequence-store-not-found`, `sequence-store-changed`, `sequence-store-read-only`, `favorite-target-unknown`, `catalog-object-unknown`, `catalog-layer-unknown`, `visibility-unavailable`, `night-window-invalid`, `night-unavailable` |
@@ -879,7 +882,7 @@ topocentric for the active profile's site.
   scheduler/              status, projects, priorities, preview, saved plans, pin and skip; §13
   plugins/                list, catalog, install, {id} (update, rollback, enable, disable, start, stop, logs, ui),
                           {id}/api/... (the plugin's own routes); §22
-  notifications/          channels (ntfy/Pushover/Discord/webhook), test, session report
+  notifications/          channels (ntfy/Pushover/Discord/webhook/email), test, night reports
   mcp (outside /api/v1: /mcp)
   /  (outside /api/v1)    the optional web client, switched at `system/web` (section 2.1)
 ```
@@ -1087,7 +1090,7 @@ broker.
 | `PUT /devices/alpaca/hosts` | `admin` | Store explicit Alpaca servers for the specified active profile |
 | `POST /profiles/active/equipment/connect` | `control` | Connect saved slots in dependency order and report a job. The error of a failed job has the device it stopped at in `slot`, for example `filterwheel` |
 | `POST /profiles/active/equipment/disconnect` | `control` | Disconnect the rig in reverse dependency order and report a job |
-| `GET /indi/drivers` | `read` | Installed and described drivers, those of other makers too: family, manufacturer, version, all `models`, whether the program is installed, and `suggestedFor` with the attached USB devices that need it |
+| `GET /indi/drivers` | `read` | Installed and described drivers, those of other makers too: family, manufacturer, version, all `models`, whether the program is installed, `suggestedFor` with the attached USB devices that need it, `possibleFor` with attached serial adapters it may belong to (the user has to choose), and `package` with the package of the distribution when it is known and missing |
 | `GET /indi/server` | `read` | Configured endpoint, active session and managed server support; `setup` says whether `indiserver` is installed, how to install it, whether another server answers on port 7624, which running drivers found no device (`silentDrivers`) and which settings fit |
 | `PUT /indi/server` | `admin` | Save the endpoint, the drivers and optional serial `ports` per driver in the active profile |
 | `POST /indi/server/start` | `control` | Open the saved endpoint |
@@ -1167,7 +1170,8 @@ later edit to avoid overwriting concurrent changes.
 
 `POST /sequencer/start` returns a daemon job. Run and node status changes are published as
 `sequence.state` and `sequence.node`. `sequence.changed` (`structureRevision`) reports that a
-sequence was loaded or edited, also by another client. Skipping an active node or stopping the run cancels
+sequence was loaded or edited, also by another client. `sequence.warning` (`kind`, `message`) reports what does not stop the run:
+`autofocusRepeated` (failed twice in a row and every fifth time), `recenterFailed` (after a meridian flip), `diskLow` and `domeReopened`. Skipping an active node or stopping the run cancels
 its participant jobs. A node uses the parameters it received when it started. Tree edits
 are visible to nodes that have yet to start. An empty tree can be edited before saving.
 
@@ -1416,6 +1420,7 @@ daemon and a crash leave it.
 
 | Method Path | Scope | Notes |
 |---|---|---|
+| GET `/sequencer/advice` | read | Likely mistakes in the loaded sequence, `[{node, kind}]`. They do not keep it from starting. `kind`: `lights-before-slew`, `endless-loop`, `autofocus-every-light`, `no-meridian-flip`, `flip-without-window`, `dome-closes-over-mount` |
 | GET `/sequencer/resume` | read | `{offer: null}` or the interrupted run: `startedAt`, `savedAt`, `earlierNight`, `done` and `total` items, `next` (`id`, `kind`, `completed`, `count?`), `targetName?`, `movesMount`, `needsAdmin`, `jobId?` while it is being continued and `error?` of the last attempt |
 | POST `/sequencer/resume` | control | 202 `sequence.run` `Job` (`Prefer: wait`); 404 `sequence-resume-none`; 409 `sequence-running`, `sequence-resume-profile`. Needs admin when the sequence switches profiles |
 | DELETE `/sequencer/resume` | control | 204: forget the run |
@@ -1425,7 +1430,7 @@ daemon and a crash leave it.
 - **Continuing** connects the devices of the run, waits for a safe reading of its safety monitor,
   restores cooling, lets the dome follow again, slews to the target, centers it (best effort), starts
   guiding if it ran and goes on with the interrupted item. A step that fails ends the job with a
-  reason, and the offer stays: `sequence-resume-device`, `-unsafe`, `-dome`, `-parked`,
+  reason, and the offer stays: `sequence-resume-device`, `-unsafe`, `-dome`, `-dome-closed`, `-parked`,
   `-target-set`, `-slew`, `-guiding`. The dome shutter is not opened and a parked mount is never
   unparked: that needs a person or a step of the sequence.
 - **What goes on:** done items stay done, loops keep their iteration and running time (without the
@@ -1568,6 +1573,7 @@ All paths are relative to `/api/v1`. The scope is shown in brackets.
 | GET, PUT `/system/update` | read, admin | The installed and a newer version, see [Updates](#updates) |
 | POST `/system/update/check` | control | Look for a new version now; the same answer as `GET` |
 | POST `/system/update/install` `{"version":"0.3.0"}` | admin | `202` job `update.install` |
+| PUT `/system/practice` `{"enabled":true}` | admin | `202`; the daemon restarts with simulated devices in the empty slots, or without any. `practice` and `simulatorEnabled` in `/system/capabilities` report the state. `409` `practice-sequence-running`, `practice-not-saved` |
 | POST `/system/shutdown` | admin | `202` |
 
 ```json
@@ -1684,7 +1690,7 @@ Settings = {
               "coolingDurationS": 300.0, "warmingDurationS": 300.0, "downloadTimeoutS": 60.0, "bayerOverride": null },
   "guideCamera": { ...same shape... },
   "filters": [ {"id":"...","name":"L","slot":0,"focusOffsetSteps":0}, {"id":"...","name":"Ha","slot":4,"focusOffsetSteps":35} ],
-  "imaging": { "directory": "/var/lib/ferrosky/images", "fileFormat": "fits", "fits": { "compression": "none" }, "saveQueueLength": 2,
+  "imaging": { "directory": "/var/lib/ferrosky/images", "fileFormat": "fits", "fits": { "compression": "none" }, "saveQueueLength": 2, "stopBelowFreeGb": 1.0, "syncToDisk": false,
                "nameTemplates": { "light": "{date12}/{type}/{datetime}_{filter}_{sensorTempC}_{exposureS}s_{frame:04}",
                                   "dark": "...", "flat": "...", "bias": "...", "snapshot": "..." } },
   "preview": { "stretch": { "targetMedian": 0.2, "shadowClipMad": -2.8, "linked": true }, "debayer": true },
@@ -1721,18 +1727,27 @@ See [file name templates](#file-name-templates) for placeholders and time conven
 | POST `/devices/{kind}/rescan` | control | 200 `{items:[DeviceDescriptor]}` (synchronous; discovery has a 5 s timeout) |
 | PUT `/devices/{kind}/connection` `{"deviceId":"sim:camera"}` | control | 202 Job `device.connect`; `deviceId` omitted → the selected device from settings; 409 `already-connected` when a different device is connected |
 | DELETE `/devices/{kind}/connection` | control | 200 `DeviceState` (disconnect completes within the request, 10 s cap) |
+| GET `/devices/names` | read | `{"names":{"<device id>":"Main camera"}}`: the user's own names |
+| PUT `/devices/names` `{"deviceId":"sim:camera","name":"Main camera"}` | control | 200 with all names; `"name": null` goes back to the name of the driver; 422 `device-name-invalid` |
 | GET `/devices/{kind}/properties` | read | `{items:[DeviceProperty]}` driver-specific properties |
 | PATCH `/devices/{kind}/properties` `{"fanSpeed":2}` | control | 200 `{items:[DeviceProperty]}`; 422 for unknown or invalid values |
 
 Kinds without a backend (rotator, dome, flat-device, guider, safety-monitor, switch, weather) return `available: []` and a disconnected state.
+
+A device can have a name of the user's own. All instances on the computer share these names. `displayName` is this name, and
+`renamed` is `true` then; without one `displayName` comes from the driver. `name` is always the name the driver reports, and only that
+goes into image headers (`INSTRUME`, `TELESCOP`), file names and logs, because calibration programs match images by it.
+
+`unverified: true` marks a serial port that is offered because the device could be behind it. Nothing is known about it until it is
+connected, and clients say so.
 
 Available device descriptors include `claimedBy: {instance, pid}` while a daemon holds the physical device and `null` otherwise. Connect returns `409 device-claimed` for known contention. When contention is discovered by an asynchronous connect job, the failed job contains the same problem.
 
 ```json
 DeviceDescriptor = { "id":"sim:camera", "kind":"camera", "backend":"sim", "name":"Simulator Camera", "displayName":"Simulator Camera",
                      "description":"Synthetic star field", "driverInfo":"ferrosky-dev-sim", "driverVersion":"0.1.0",
-                     "hasSetupDialog":false, "supportedActions":[], "claimedBy":null }
-DeviceSummary = { "kind":"camera", "connected":true, "deviceId":"sim:camera", "name":"Simulator Camera", "state":"idle", "faulted":false }
+                     "hasSetupDialog":false, "supportedActions":[], "claimedBy":null, "renamed":true?, "unverified":true? }
+DeviceSummary = { "kind":"camera", "connected":true, "deviceId":"sim:camera", "name":"Simulator Camera", "displayName":"Main camera", "renamed":true?, "state":"idle", "faulted":false }
 DeviceProperty = { "name":"fanSpeed", "label":"Fan speed", "type":"integer", "value":2, "writable":true, "min":0, "max":3, "step":1, "choices":null, "unit":null }
 ```
 
@@ -1858,6 +1873,7 @@ the select endpoint.
 | `device.faulted` | discrete | `{kind, deviceId, problem}` |
 | `device.state` | state (key = kind) | `{kind, connected, status}` (the same `status` object as `GET /devices/{kind}`) |
 | `device.availableChanged` | discrete | `{kind, items: [DeviceDescriptor]}` |
+| `device.namesChanged` | discrete | `{}`; `GET /devices/names` and the device lists have the new names |
 | `job.created` | discrete | `Job` |
 | `job.progress` | state (key = job id) | `{id, kind, progress}` |
 | `job.finished` | discrete | `Job` |
@@ -1936,6 +1952,21 @@ the profile's `settings.domeSafety`, all off by default:
 | `requireOpenToUnpark` | Unpark the mount only while the shutter reports open. |
 | `parkDomeBeforeShutter` | Park the dome before the shutter moves; following ends. |
 | `homeBeforeParking` | Find the home position before parking the dome. |
+| `reopenAfterUnsafe` | A sequence goes on by itself after `closeOnUnsafe` closed the dome: see below. |
+| `reopenDelayMin` | Minutes that conditions must stay safe before that, 0 to 240 (10). |
+| `stayOpenWithReadOnlyMount` | `observatory.secure` leaves the dome open when the mount is not parked and this instance may only read it. Without it the dome closes, as long as `requireParkedMount` allows it. |
+
+A dome that only opens and closes, such as a roll-off roof on INDI, closes when it is parked
+(`capabilities.parkClosesShutter`). Parking such a roof therefore obeys the same interlocks as closing it, and `observatory.secure`
+does not park it after closing was refused or failed.
+
+**Lights after unsafe conditions.** Once conditions were unsafe during a run, a sequence takes no light frame while the dome is closed
+or moving, the dome has disconnected or the mount is parked. It then goes to its end area, whatever the error behavior of the item is.
+A sequence that opens the dome and unparks the mount in its own steps goes on. Without a dome nothing changes. With `reopenAfterUnsafe`
+the daemon waits until it has been safe for `reopenDelayMin`, opens the dome, unparks the mount, restores tracking, dome following
+and the pointing, centers the target and guides again, as far as each was on before. It undoes only what it closed and parked itself:
+a dome that a person closed stays closed, also when `POST /devices/dome/shutter/close` comes after the
+daemon closed it. If a step fails, it closes the dome again and the sequence ends.
 
 A mount that is not connected counts as not parked. Reasons of a refusal: `dome-open-unsafe`,
 `dome-open-without-safety-monitor`, `dome-mount-not-connected`, `dome-mount-not-parked`,
@@ -2104,7 +2135,7 @@ any more.
 
 ### 12.0 Instances and group setup
 
-All routes need `admin`; the two `GET`s need `read`. They give the same answer on every instance the main one started. Actions
+All routes need `admin`; the `GET`s need `read`. They give the same answer on every instance the main one started. Actions
 answer `202` and take effect shortly after the answer, because the instance that answers may restart. `?force=true` interrupts an
 instance that is working; without it the answer is `409` reason `instance-busy` with `reasonArgs.instance`.
 
@@ -2115,6 +2146,8 @@ instance that is working; without it the answer is `409` reason `instance-busy` 
 | `POST /system/instances/{name}/start`, `/stop` | Start or stop it. It stays that way after a restart of the main instance. `409 instance-main`. |
 | `DELETE /system/instances/{name}` | Stop it and take it off the list. Its files stay. `409 instance-in-group`. |
 | `POST /system/instances/{name}/access` | `{ "clientName": "..." }` gives `200 { port, client? }` with a credential of that instance for this device. `client` is absent for an instance Ferrosky did not start. |
+| `GET /system/instance-devices` | `200 { instances: [{ instance, known, assignable, profile?, devices: [{ kind, deviceId, name?, connected, sharedWith? }] }] }`: the devices in the active profile of every instance, connected or not. `sharedWith` names other instances that are set up for the same hardware. |
+| `PUT /system/instances/{name}/devices/{kind}` | `{ "deviceId": "sim:camera" }` chooses the device of a slot in the active profile of that instance, `null` chooses none. `204`; it applies at once and does not connect. `409 instance-device-connected` while another device is connected in the slot, `409 instance-not-managed` for an instance Ferrosky did not start. |
 | `GET /system/group` | `200 { source, name?, role, leaderUrl?, followers: [{ name, remote }], rules }`. `source` is `none`, `file` (`[peers]`) or `api`. |
 | `PUT /system/group` | `{ name, leader, followers, remote, rules: { maxWaitS, onLeaderLost, followTarget, followGroupSequence } }` forms or changes the group of this computer. `remote` keeps members on other computers. The instances restart. |
 | `DELETE /system/group` | Dissolve the group on this computer. A follower of another computer leaves it. |
@@ -2453,12 +2486,12 @@ failed conversion keeps the previous pack. To add a local data pack, place
 a complete sheet in `surveys/landscapes/{id}.png` under the shared data
 root. Reserve `touchnstars` and `custom` for the supplied and imported packs.
 
-## 17. Notifications and session reports
+## 17. Notifications and night reports
 
 All routes are relative to `/api/v1`. Additive to v1. The daemon sends short messages to
-ntfy, Pushover, Discord and generic JSON webhooks, and builds one report per session.
+ntfy, Pushover, Discord, generic JSON webhooks and email, and builds one report per session.
 `GET /system/capabilities` lists the channel kinds the build supports in `notificationChannels`
-(`ntfy`, `pushover`, `discord`, `webhook`; `email` is not built).
+(`ntfy`, `pushover`, `discord`, `webhook`, `email`).
 
 | Method | Path | Scope | Result |
 | --- | --- | --- | --- |
@@ -2473,21 +2506,30 @@ ntfy, Pushover, Discord and generic JSON webhooks, and builds one report per ses
 | GET | `/notifications/reports` | read | `200 {items: ReportSummary[], nextCursor}`, newest first; `limit`, `cursor` |
 | POST | `/notifications/reports` | control | `201 SessionReport` with `Location`: closes the open session by hand; `409` reason `notification-report-no-session` when none is open |
 | GET | `/notifications/reports/latest` | read | the newest report; `404` reason `notification-report-not-found` |
-| GET | `/notifications/reports/{id}` | read | `SessionReport`; `?format=json` (default), `markdown` or `html` (self-contained, text escaped); another value is `422` pointer `/format` |
+| GET | `/notifications/reports/{id}` | read | `SessionReport`; `?format=json` (default), `markdown` or `html` (one page without scripts or external resources; `?lang=en\|de` picks its language, default from the report settings); another value is `422` pointer `/format` or `/lang` |
+| DELETE | `/notifications/reports/{id}` | control | `204`; the pictures of the night and saved pages stay |
+| GET | `/notifications/reports/{id}/pictures/{index}` | read | `image/jpeg`, at most 1024 px wide: the sharpest frame of target `index`; `404` reason `notification-report-no-picture` when there is none |
+| GET | `/notifications/report-settings` | read | `200 ReportSettings` `{language, savePage, attachPage}` |
+| PUT | `/notifications/report-settings` | admin | `200 ReportSettings`; a field left out gets its default (`en`, `true`, `true`) |
 | POST | `/notifications/reports/{id}/send` | control | `202` job `notifications.send-report`; optional body `{channelIds}` (default: every enabled channel); it fails with reason `notification-delivery-failed` only when no channel accepted the message |
 
 **Channels.** A channel has `name` (1 to 64 characters, unique), `enabled` (default `true`),
 `rules` (default: the rules marked `defaultEnabled`) and `settings`, tagged by `kind`:
 `ntfy {server, topic, token}`, `pushover {apiUrl, appToken, userKey, device}`,
-`discord {webhookUrl}` and `webhook {url, token}`. URLs must be `http` or `https`. Fields that
-are secrets (`token`, `appToken`, `userKey`, `webhookUrl`, webhook `url`) are **write-only**:
+`discord {webhookUrl}`, `webhook {url, token}` and
+`email {server, port, security, username, password, from, to[]}`. `security` is `tls` (default,
+port 465), `startTls` (587) or `none` (25, for a mail server in the own network); `from` defaults
+to the user name, `to` has 1 to 10 addresses. A stored password belongs to its `server`: a request
+that names another server must send the password again. URLs must be `http` or `https`. Fields that
+are secrets (`token`, `appToken`, `userKey`, `webhookUrl`, webhook `url`, `password`) are **write-only**:
 a response, an event, a log line and a diagnostics bundle show `{set: true|false}` only, and
 `target` shows host and port without path or credentials. In a request, a string sets the
 secret, `""` clears it, and `{set: true}` or leaving it out keeps the stored value. The `etag`
 field of a channel equals its `ETag` header.
 
 **Rules.** `sequenceFinished`, `sequenceFailed`, `jobFailed`, `deviceLost`, `safetyUnsafe`,
-`guidingLost`, `meridianFlipFailed`, `promptOpened`, `imageSaveFailed`, `sessionReport`. All
+`guidingLost`, `meridianFlipFailed`, `promptOpened`, `imageSaveFailed`, `sequenceWarning`,
+`sessionReport`. All
 except `jobFailed` and `promptOpened` are on by default. `jobFailed` ignores sequence jobs,
 meridian flips and notification tests.
 
@@ -2498,15 +2540,42 @@ retried after 2, 8 and 30 s (at most 4 attempts); other `4xx` answers fail at on
 request has a 10 s timeout and redirects are not followed. `errorClass` is `timeout`,
 `connect`, `rejected`, `rateLimited`, `unavailable` or `invalid`.
 
-**Session report.** A session starts with the first light frame or sequence run and ends when
+**Night report.** A session starts with the first light frame or sequence run and ends when
 the sequence finishes, fails or stops (`closeReason` `sequenceFinished`, `sequenceFailed`,
 `sequenceStopped`), when you close it by hand (`manual`) or at astronomical dawn (`dawn`; the
 sun altitude comes from the active profile site). The report holds counts and exposure per
 target and filter, median HFR and star count, guiding RMS and star-lost count, autofocus runs,
-flips, faults and a timeline of at most 200 moments. It is stored in `<data>/reports/<uuid>.json`
-(the newest 100 are kept) and survives a restart; an open session does not. When the save
-queue is drained, the `sessionReport` rule sends a short summary with a JPEG of the last image
-to every channel that has the rule.
+flips, faults and a timeline of at most 200 moments.
+
+`details` (since 0.2.56, missing in older reports) adds:
+
+- `profile`, `devices` and `utcOffsetMin`, the offset for local times;
+- `time`: seconds and count per use (`exposure`, `unsafe`, `offline`, `flip`, `autofocus`,
+  `centering`, `guiding`, `calibration`, `devices`, `waiting`, `other`). Steps overlap, so each
+  instant counts for the first use in this order; the sum is the length of the session;
+- `yieldShare`: exposure as a share of the time that was neither `unsafe` nor `offline`;
+- `spans`: the same as a course without gaps, with the target of each exposure;
+- `frames`: every light frame (at most 3000) with HFR, FWHM, eccentricity, stars, background,
+  guiding error, altitude, temperatures and focuser position. `blurred` marks an HFR above 1.3
+  times the median of the same target and filter, `fewStars` a star count below half of it, with
+  at least four frames to compare;
+- `autofocus` and `quality` (minimum, maximum, median and variation of each measurement);
+- `targets`, in the order of the report: first and last frame, coordinates, position angle,
+  quality, altitude curve of the target and the Moon, whether a picture is stored, earlier
+  sessions with the same target name, and the exposure of all sessions per filter.
+
+`GET /notifications/reports/latest` and `/{id}` return the details (`?details=false` leaves them out), `ReportSummary` has none.
+
+A report lives in `<data>/reports/<uuid>.json`, its details and pictures in the folder
+`<data>/reports/<uuid>/`; the newest 365 are kept. The open session is written to
+`<data>/session-open.json` 10 s after a frame and otherwise every minute. After a crash or a
+restart the session continues, the gap counts as `offline` and the timeline has an `interrupted`
+entry. A session older than 12 h is closed instead.
+
+When the save queue is drained, the `sessionReport` rule sends a short summary with a JPEG of
+the last image to every channel that has the rule. With `attachPage`, email and Discord channels
+get the page as a file (Discord up to 9 MB). With `savePage`, the page is also saved as
+`Reports/night-<date>-<time>.html` in the picture folder.
 
 **Topics.** `notification.delivered` and `notification.failed` (payload `NotificationDelivery`:
 `id`, `at`, `channelId`, `channelName`, `rule`, `title`, `outcome`, `attempts`, `error`,

@@ -87,6 +87,7 @@
   const blocked = $derived(scope ?? offline);
 
   const name = (item: Item) => kindName(item.kind, live.displayNames);
+  const adviceName = (item: Item) => summary(item.node) || name(item);
   const reason = (id: string) => (live.issue?.id === id ? live.issue.reason : null);
   const issueItem = $derived(live.issue?.id ? tree?.byId.get(live.issue.id) : undefined);
 
@@ -186,6 +187,25 @@
           {#if issueItem}
             <Button onclick={() => issueItem && onshow(issueItem.id)}>{t("sequence.showItem")}</Button>
           {/if}
+        </div>
+      </div>
+    {/if}
+    {#if !live.running && !empty && live.advice.data?.length}
+      <div class="alert advice" role="note">
+        <Icon name="info" />
+        <div>
+          <p class="strong">{t("sequence.advice.title")}</p>
+          <ul>
+            {#each live.advice.data as item (`${item.node} ${item.kind}`)}
+              {const about = $derived(tree.byId.get(item.node))}
+              <li>
+                {#if about && about.depth > 0}
+                  <button class="link" type="button" onclick={() => onshow(item.node)}>{adviceName(about)}</button>
+                {/if}
+                <p>{t(`sequence.advice.${item.kind}`)}</p>
+              </li>
+            {/each}
+          </ul>
         </div>
       </div>
     {/if}
@@ -320,6 +340,17 @@
     padding: var(--space-3);
     border: var(--stroke-focus) solid var(--color-danger);
     border-radius: var(--radius-card);
+  }
+
+  .advice {
+    border: var(--stroke-line) solid var(--color-line);
+  }
+
+  .advice ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    list-style: none;
   }
 
   .alert div {

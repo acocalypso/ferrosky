@@ -13,7 +13,7 @@ use ferrosky_proto::{
 };
 use serde_json::Value;
 
-use crate::indi;
+use crate::{indi, usb::candidates};
 
 use super::{
     CoreHandle, DeviceKind, ErrorKind, IndiServerAction, JobError, JobSnapshot, Preemption,
@@ -23,8 +23,48 @@ use super::{
 /// The usual port of an INDI server.
 const INDI_PORT: u16 = 7624;
 
-/// Mark the drivers for `device`, unless another driver for it is installed.
-fn suggest(drivers: &mut [IndiDriverDto], device: &UsbDeviceDto) {
+/// The `EQMod` driver is a package of its own, so INDI's own catalogue lacks it until then.
+fn missing_eqmod() -> IndiDriverDto {
+    IndiDriverDto {
+        id: candidates::EQMOD.to_owned(),
+        name: "EQMod Mount".to_owned(),
+        family: "Telescopes".to_owned(),
+        manufacturer: Some("Sky-Watcher".to_owned()),
+        version: None,
+        installed: false,
+        models: Vec::new(),
+        suggested_for: Vec::new(),
+        possible_for: Vec::new(),
+        package: Some(candidates::EQMOD_PACKAGE.to_owned()),
+    }
+}
+
+/// Mark the drivers for `device`, unless another driver for it is installed. For a generic serial
+/// adapter, mark the drivers of what is usually connected through one.
+fn suggest(drivers: &mut Vec<IndiDriverDto>, device: &UsbDeviceDto) {
+    let adapter = candidates::is_adapter(device);
+    let eqmod = |id: &str| id == candidates::EQMOD;
+    let wanted = adapter
+        || device
+            .candidates
+            .iter()
+            .any(|c| c.driver.as_deref().is_some_and(eqmod));
+    // An empty catalogue means that this computer has no INDI at all.
+    if wanted && !drivers.is_empty() && !drivers.iter().any(|driver| eqmod(&driver.id)) {
+        drivers.push(missing_eqmod());
+    }
+    if adapter {
+        let name = device.product.as_ref().or(device.manufacturer.as_ref());
+        let name = name.map_or("USB serial", String::as_str);
+        for id in candidates::BEHIND_ADAPTERS {
+            if let Some(driver) = drivers.iter_mut().find(|driver| driver.id == *id)
+                && !driver.possible_for.iter().any(|known| known == name)
+            {
+                driver.possible_for.push(name.to_owned());
+            }
+        }
+        return;
+    }
     let other = |candidate: &ferrosky_proto::usb::UsbDriverCandidateDto| {
         candidate.installed && candidate.backend != UsbDriverBackend::Indi
     };
@@ -213,6 +253,8 @@ mod tests {
             installed: true,
             models: Vec::new(),
             suggested_for: Vec::new(),
+            possible_for: Vec::new(),
+            package: None,
         }];
         suggest(&mut drivers, &device);
         assert_eq!(drivers[0].suggested_for, ["ASI585MC"]);
@@ -220,5 +262,52 @@ mod tests {
         drivers[0].suggested_for.clear();
         suggest(&mut drivers, &device);
         assert_eq!(drivers[0].suggested_for, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_generic_adapter_gets_a_choice_and_an_eqdir_cable_its_driver() {
+        let driver = |id: &str| IndiDriverDto {
+            id: id.to_owned(),
+            installed: true,
+            package: None,
+            ..missing_eqmod()
+        };
+        let device = |product: &str, driver: Option<&str>| UsbDeviceDto {
+            id: "1-3".to_owned(),
+            vendor_id: 0x1a86,
+            product_id: 0x7523,
+            manufacturer: None,
+            product: Some(product.to_owned()),
+            serial_number: None,
+            candidates: vec![UsbDriverCandidateDto {
+                name: product.to_owned(),
+                backend: UsbDriverBackend::Native,
+                installed: true,
+                install: String::new(),
+                install_reason: None,
+                install_args: BTreeMap::new(),
+                driver: driver.map(str::to_owned),
+            }],
+        };
+        let mut drivers = vec![driver("indi_lx200_OnStep"), driver("indi_asi_ccd")];
+        suggest(&mut drivers, &device("USB Serial", None));
+        suggest(&mut drivers, &device("USB Serial", None));
+        assert_eq!(drivers[0].possible_for, ["USB Serial"]);
+        assert_eq!(drivers[0].suggested_for, Vec::<String>::new());
+        assert_eq!(drivers[1].possible_for, Vec::<String>::new());
+        let eqmod = &drivers[2];
+        assert_eq!(eqmod.package.as_deref(), Some("indi-eqmod"));
+        assert!(!eqmod.installed && eqmod.possible_for == ["USB Serial"]);
+
+        let mut drivers = vec![driver("indi_lx200_OnStep"), driver(candidates::EQMOD)];
+        let mut cable = device("EQDIR Stick", Some(candidates::EQMOD));
+        cable.candidates[0].backend = UsbDriverBackend::Indi;
+        suggest(&mut drivers, &cable);
+        assert_eq!(drivers[1].suggested_for, ["EQDIR Stick"]);
+        assert_eq!(drivers[0].possible_for, Vec::<String>::new());
+
+        let mut nothing = Vec::new();
+        suggest(&mut nothing, &cable);
+        assert_eq!(nothing, [] as [ferrosky_proto::IndiDriverDto; 0]);
     }
 }

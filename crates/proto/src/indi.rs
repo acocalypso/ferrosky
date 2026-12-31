@@ -92,6 +92,13 @@ pub struct IndiDriverDto {
     /// Attached USB devices that need this driver: no other driver for them is installed.
     #[serde(default)]
     pub suggested_for: Vec<String>,
+    /// Attached USB serial adapters that this driver may belong to. The adapter does not say what
+    /// it is connected to, so the user has to choose.
+    #[serde(default)]
+    pub possible_for: Vec<String>,
+    /// Package of the distribution that installs the driver, where it is known and missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
 }
 
 /// Who owns the INDI server process.

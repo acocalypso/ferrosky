@@ -4,6 +4,8 @@
   import { t } from "$core/i18n.svelte";
   import { Button, Field, NumberInput, Select, Switch, TextInput } from "$ui";
   import Filters, { type Filter } from "./Filters.svelte";
+  import type { Hub } from "./hubs";
+  import Hubs from "./Hubs.svelte";
   import type { ProfileSettings } from "./profile.svelte";
   import { at, blocks, exampleName, parseHorizon, rows, type CameraCaps, type Choice, type HorizonPoint, type Row } from "./sheets";
 
@@ -63,26 +65,12 @@
   }
   const text = (next: string) => profile.set(pointer, next.trim() === "" && row.nullable ? null : next.trim());
 
-  const lines = $derived(
-    row.editor === "horizon"
-      ? ((value as HorizonPoint[] | null) ?? []).map((p) => `${p.azimuthDeg} ${p.altitudeDeg}`).join("\n")
-      : value === null
-        ? ""
-        : JSON.stringify(value, null, 2),
-  );
-  function block(typed: string) {
+  const lines = $derived(((value as HorizonPoint[] | null) ?? []).map((p) => `${p.azimuthDeg} ${p.altitudeDeg}`).join("\n"));
+  function horizon(typed: string) {
     if (typed === lines) return;
-    if (row.editor === "horizon") {
-      const points = parseHorizon(typed);
-      if (typeof points === "number") profile.refuse(pointer, t("profile.horizon-line", { line: points }));
-      else profile.set(pointer, points);
-      return;
-    }
-    try {
-      profile.set(pointer, typed.trim() === "" && row.nullable ? null : JSON.parse(typed));
-    } catch (failure) {
-      profile.refuse(pointer, t("core.json-invalid", { detail: failure instanceof Error ? failure.message : String(failure) }));
-    }
+    const points = parseHorizon(typed);
+    if (typeof points === "number") profile.refuse(pointer, t("profile.horizon-line", { line: points }));
+    else profile.set(pointer, points);
   }
 
   function append(piece: string) {
@@ -166,6 +154,8 @@
   </div>
 {:else if row.editor === "filters"}
   <Filters filters={(value as Filter[] | null) ?? []} {error} {disabled} onchange={(next) => profile.set(pointer, next)} />
+{:else if row.editor === "hubs"}
+  <Hubs hubs={(value as Hub[] | null) ?? []} {help} {error} {disabled} onchange={(next) => profile.set(pointer, next)} />
 {:else if row.editor === "backlash"}
   {@render select(
     label,
@@ -201,7 +191,7 @@
       (approach) => profile.set(pointer, { ...backlash, approach }),
     )}
   {/if}
-{:else if row.editor === "horizon" || row.editor === "json"}
+{:else if row.editor === "horizon"}
   <Field {label} {help} {error}>
     {#snippet control({ id, describedby, invalid })}
       <textarea
@@ -213,7 +203,7 @@
         {disabled}
         aria-describedby={describedby}
         aria-invalid={invalid}
-        onchange={(event) => block(event.currentTarget.value)}
+        onchange={(event) => horizon(event.currentTarget.value)}
       ></textarea>
     {/snippet}
   </Field>

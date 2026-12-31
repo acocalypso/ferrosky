@@ -10,6 +10,7 @@
 //!
 //! [`group`] holds the group a user has set up through the API.
 
+mod devices;
 pub mod group;
 mod link;
 mod main;
@@ -17,9 +18,10 @@ mod main;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use ferrosky_core::kind::DeviceKind;
 use ferrosky_proto::instances::{
-    CreateInstanceRequest, GroupRequest, InstanceAccessDto, InstancesDto, LocalInstanceDto,
-    LocalInstanceState,
+    CreateInstanceRequest, GroupRequest, InstanceAccessDto, InstanceDevicesDto, InstancesDto,
+    LocalInstanceDto, LocalInstanceState,
 };
 use ferrosky_proto::{PairedClientDto, ProblemCode};
 use futures::future::BoxFuture;
@@ -29,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::core::{CoreHandle, WeakCore};
+use devices::Rig;
 use link::{Line, Question, Shared, Side, Status};
 use main::Main;
 pub use main::{Launcher, Ports};
@@ -105,6 +108,15 @@ impl Refusal {
         .with("instance", name)
     }
 
+    fn not_running(name: &str) -> Self {
+        Self::new(
+            ProblemCode::InvalidState,
+            "instance-not-running",
+            format!("the instance {name} is not running"),
+        )
+        .with("instance", name)
+    }
+
     fn busy(name: &str) -> Self {
         Self::new(
             ProblemCode::ResourceBusy,
@@ -126,13 +138,37 @@ impl Refusal {
 enum Command {
     List,
     Create(CreateInstanceRequest),
-    Start { name: String },
-    Stop { name: String, force: bool },
-    Remove { name: String, force: bool },
-    Access { name: String, client: String },
-    Form { request: GroupRequest, force: bool },
-    Dissolve { force: bool },
-    Password { hash: String },
+    Start {
+        name: String,
+    },
+    Stop {
+        name: String,
+        force: bool,
+    },
+    Remove {
+        name: String,
+        force: bool,
+    },
+    Access {
+        name: String,
+        client: String,
+    },
+    Devices,
+    Assign {
+        name: String,
+        kind: DeviceKind,
+        device: Option<String>,
+    },
+    Form {
+        request: GroupRequest,
+        force: bool,
+    },
+    Dissolve {
+        force: bool,
+    },
+    Password {
+        hash: String,
+    },
 }
 
 enum Role {
@@ -319,6 +355,40 @@ impl Instances {
         self.run(core, Command::Access { name, client }).await
     }
 
+    /// Which device belongs to which instance on this computer.
+    ///
+    /// # Errors
+    /// The main instance does not answer.
+    pub async fn devices(&self, core: &CoreHandle) -> Result<InstanceDevicesDto, Refusal> {
+        if matches!(self.role, Role::Alone) {
+            let own = (core.instance().name.clone(), true, Some(Rig::of(core)));
+            return Ok(InstanceDevicesDto {
+                instances: devices::overview(core, vec![own]),
+            });
+        }
+        self.run(core, Command::Devices).await
+    }
+
+    /// Choose the device of a slot in the active profile of an instance on this computer.
+    ///
+    /// # Errors
+    /// The instance is unknown or not managed here, or has a device connected in the slot.
+    pub async fn assign(
+        &self,
+        core: &CoreHandle,
+        name: String,
+        kind: DeviceKind,
+        device: Option<String>,
+    ) -> Result<(), Refusal> {
+        if name == core.instance().name {
+            return devices::assign(core, kind, device.as_deref());
+        }
+        if matches!(self.role, Role::Alone) {
+            return Err(Refusal::unknown(&name));
+        }
+        self.run(core, Command::Assign { name, kind, device }).await
+    }
+
     /// Form or change a group of instances on this computer. They restart shortly after.
     ///
     /// # Errors
@@ -420,6 +490,12 @@ impl Side for ChildSide {
                 Question::Access { client } => {
                     let client = admit(&core, client).await?;
                     serde_json::to_value(client).map_err(Refusal::internal)
+                }
+                Question::Devices => {
+                    serde_json::to_value(Rig::of(&core)).map_err(Refusal::internal)
+                }
+                Question::Assign { kind, device } => {
+                    devices::assign(&core, kind, device.as_deref()).map(|()| Value::Null)
                 }
                 Question::Main { .. } => Err(Refusal::unsupported()),
             }

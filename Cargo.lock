@@ -123,7 +123,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -246,7 +245,7 @@ version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -257,7 +256,7 @@ checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -291,7 +290,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot 0.12.5",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -1495,7 +1494,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -1733,6 +1732,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
+name = "email-encoding"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b"
+dependencies = [
+ "base64 0.23.1",
+ "memchr",
+]
+
+[[package]]
 name = "email_address"
 version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1740,6 +1749,12 @@ checksum = "5ab6bbd053d3cdc62ba3de82aae11530a97bbd5b3a572fbdbcd0f0e545e3ff21"
 dependencies = [
  "serde",
 ]
+
+[[package]]
+name = "email_address"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ac312ad587ffc81c0295a636520aff8b16a5f925c2a9f6a6b2f40453c25b1bc"
 
 [[package]]
 name = "emath"
@@ -1842,7 +1857,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1942,7 +1957,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1978,7 +1993,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-api"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "axum",
@@ -2042,7 +2057,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-app"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2137,7 +2152,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-ascom"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "bytemuck",
  "ferrosky-ascom-model",
@@ -2156,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-ascom-model"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "thiserror 2.0.24",
@@ -2164,7 +2179,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-astrometry"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "jiff",
@@ -2173,7 +2188,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-atlas"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2190,7 +2205,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-autofocus"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "criterion",
  "ferrosky-core",
@@ -2205,7 +2220,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-catalog"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "criterion",
  "hex",
@@ -2221,7 +2236,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-client"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "axum",
  "bytes",
@@ -2246,7 +2261,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-coord"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "axum",
  "ferrosky-client",
@@ -2266,7 +2281,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-core"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "jiff",
  "parking_lot 0.13.0",
@@ -2282,7 +2297,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-alpaca"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "axum",
  "bytes",
@@ -2306,7 +2321,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-gphoto"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2324,7 +2339,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-hub"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2337,7 +2352,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-mgen"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2353,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-onstep"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2370,7 +2385,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-peer"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-client",
  "ferrosky-coord",
@@ -2389,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-serial"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2403,7 +2418,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-sim"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2420,7 +2435,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-dev-weather"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -2434,7 +2449,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-devhost"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-ascom",
  "ferrosky-core",
@@ -2445,7 +2460,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-e2e"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2474,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-equipment"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2494,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-example-plugin-hello"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-plugin",
  "ferrosky-plugin-meta",
@@ -2505,7 +2520,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-expr"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "jiff",
  "libm",
@@ -2518,7 +2533,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-files"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "cap-std",
  "ferrosky-core",
@@ -2530,7 +2545,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-framering"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "criterion",
  "libc",
@@ -2540,7 +2555,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-gnss"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-dev-serial",
  "jiff",
@@ -2553,7 +2568,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-gui"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "bytemuck",
  "eframe",
@@ -2600,7 +2615,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-guide-engine"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "criterion",
  "flate2",
@@ -2616,7 +2631,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-guiding"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "fancy-regex 0.22.0",
  "ferrosky-core",
@@ -2641,7 +2656,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-hips"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "tempfile",
@@ -2650,7 +2665,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-image"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "bytes",
  "criterion",
@@ -2668,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-imageio"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "base64 0.23.1",
  "criterion",
@@ -2687,7 +2702,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-imaging"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "bytes",
  "ferrosky-astrometry",
@@ -2708,7 +2723,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-indi"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -2730,7 +2745,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-livestack"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "bytes",
  "criterion",
@@ -2744,7 +2759,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-mcp"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "axum",
@@ -2776,7 +2791,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-nina-import"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-autofocus",
  "ferrosky-profile",
@@ -2792,13 +2807,14 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-notify"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "axum",
  "base64 0.23.1",
  "bytes",
  "futures",
  "jiff",
+ "lettre",
  "reqwest",
  "serde",
  "serde_json",
@@ -2810,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-planetarium"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2823,7 +2839,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-platesolve"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "bytes",
  "ferrosky-core",
@@ -2847,7 +2863,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-plugin"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "axum",
  "axum-server",
@@ -2868,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-plugin-meta"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "flate2",
  "hex",
@@ -2887,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-polar"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2903,7 +2919,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-polar-adjust"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-astrometry",
  "ferrosky-core",
@@ -2920,7 +2936,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-profile"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-autofocus",
  "ferrosky-core",
@@ -2939,7 +2955,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-proto"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "hex",
  "jiff",
@@ -2952,7 +2968,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-raw"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "jiff",
@@ -2961,7 +2977,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-rust-example"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "ferrosky-client",
@@ -2973,7 +2989,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-scheduler"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "criterion",
  "ferrosky-astrometry",
@@ -2994,7 +3010,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-asi"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3007,7 +3023,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-atik"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3022,7 +3038,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-canon"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3040,7 +3056,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-fli"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3054,7 +3070,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-host"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ciborium",
  "ferrosky-core",
@@ -3078,7 +3094,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-moravian"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3092,7 +3108,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-oasis"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3106,7 +3122,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-player-one"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3117,7 +3133,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-qhy"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3131,7 +3147,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-sbig"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3145,7 +3161,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-svbony"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3156,7 +3172,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-touptek"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3170,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sdk-zwo"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-core",
  "ferrosky-equipment",
@@ -3183,7 +3199,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-sequencer"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "futures",
  "hex",
@@ -3201,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-testkit"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "ferrosky-app",
@@ -3215,7 +3231,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-usb"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "core-foundation 0.10.1",
  "io-kit-sys",
@@ -3225,7 +3241,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosky-win-service"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "tokio-util",
@@ -3234,7 +3250,7 @@ dependencies = [
 
 [[package]]
 name = "ferroskyd"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "anyhow",
  "clap",
@@ -3417,7 +3433,7 @@ checksum = "7faf4684e58845f735514afb09ff7404ab7c26faf9f4d84dbc783a691256ee07"
 dependencies = [
  "io-lifetimes 2.0.4",
  "rustix 1.1.7",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4154,7 +4170,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "174362052ac8354d7e0c8be593872c476f204f83e6c4987d9ba760a3d801de26"
 dependencies = [
  "io-lifetimes 3.0.2",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4384,7 +4400,7 @@ dependencies = [
  "ahash",
  "bytecount",
  "data-encoding",
- "email_address",
+ "email_address 0.2.10",
  "fancy-regex 0.21.0",
  "itoa",
  "jsonschema-graph",
@@ -4492,6 +4508,33 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
+
+[[package]]
+name = "lettre"
+version = "0.11.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e02758b223b0a40f9f399e745bd9c63a2b93efd7900bf2724e5d004ed67d1fd7"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "email-encoding",
+ "email_address 0.3.1",
+ "futures-io",
+ "futures-util",
+ "getrandom 0.4.4",
+ "httpdate",
+ "idna",
+ "mime",
+ "nom 8.0.0",
+ "percent-encoding",
+ "quoted_printable",
+ "rustls",
+ "rustls-platform-verifier",
+ "socket2",
+ "tokio",
+ "tokio-rustls",
+ "url",
+]
 
 [[package]]
 name = "libc"
@@ -4985,7 +5028,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5482,7 +5525,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -5986,7 +6029,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5997,6 +6040,12 @@ checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
 ]
+
+[[package]]
+name = "quoted_printable"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "478e0585659a122aa407eb7e3c0e1fa51b1d8a870038bd29f0cf4a8551eea972"
 
 [[package]]
 name = "r-efi"
@@ -6476,7 +6525,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -6496,6 +6545,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
  "aws-lc-rs",
+ "log",
  "once_cell",
  "rustls-pki-types",
  "rustls-webpki",
@@ -6543,7 +6593,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7245,10 +7295,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.7",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8487,7 +8537,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8909,7 +8959,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8928,7 +8978,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "18e241e21bf0690cf99541caedf959c02c24f36f0bafec8f142ed4e6505ba774"
 dependencies = [
  "bitflags 2.13.2",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -9044,7 +9094,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.2.55"
+version = "0.2.56"
 dependencies = [
  "ferrosky-api",
  "ferrosky-catalog",

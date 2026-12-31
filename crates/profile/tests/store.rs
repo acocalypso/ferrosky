@@ -505,3 +505,16 @@ fn plugin_settings_are_stored_apart_from_the_settings_and_never_debugged() {
     assert_eq!(p.plugin_settings["demo"].values["key"], "s3cret");
     assert_eq!(p.settings.site.latitude_deg, 12.0);
 }
+
+#[test]
+fn the_active_profile_is_read_without_opening_the_store() {
+    let d = tempfile::tempdir().unwrap();
+    assert!(ferrosky_profile::read_active(d.path()).is_none());
+    assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0);
+    let c = clock();
+    let s = open(d.path(), &c);
+    let active = s.active();
+    drop(s);
+    let read = ferrosky_profile::read_active(d.path()).unwrap();
+    assert_eq!((read.id, &read.name), (active.id, &active.name));
+}

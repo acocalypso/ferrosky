@@ -546,6 +546,7 @@ fn dome_caps(view: View<'_>) -> DomeCaps {
         can_park: supports(view, PARK, VectorKind::Switch),
         can_find_home: home_target(view).is_some(),
         can_halt: supports(view, DOME_ABORT, VectorKind::Switch),
+        park_closes_shutter: is_roof(view),
     }
 }
 

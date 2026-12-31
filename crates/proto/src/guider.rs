@@ -250,7 +250,7 @@ pub struct GuiderStateDto {
     pub state: GuiderStateKind,
     /// Connected.
     pub connected: bool,
-    /// Guide camera or PHD2 equipment name.
+    /// Guide camera (with the user's own name for it) or PHD2 equipment name.
     pub camera_name: Option<String>,
     /// Guide exposure, seconds.
     pub exposure_s: Option<f64>,

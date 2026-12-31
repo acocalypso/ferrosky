@@ -180,6 +180,7 @@ impl DomeDriver for Dome {
             can_park: true,
             can_find_home: true,
             can_halt: false,
+            ..DomeCaps::default()
         }))
     }
 

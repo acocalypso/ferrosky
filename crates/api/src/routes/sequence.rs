@@ -8,6 +8,7 @@ mod drift;
 mod flats;
 mod flip;
 mod focus;
+mod gate;
 mod host;
 mod library;
 mod observatory;
@@ -36,6 +37,7 @@ use ferrosky_core::error::ErrorKind;
 use ferrosky_proto::{InstanceRole, Job, Problem, ProblemCode, Scope, coord::CoordKind};
 use ferrosky_sequencer::{
     Node, SequenceDoc,
+    advice::{self, Advice},
     editor::{ChildList, Destination, Edit, EditError, NodePatch},
     registry::{ItemType, Registry},
     runtime::{Error, NodeState, RunStatus, SequenceNodeEvent, Sequencer, State},
@@ -225,6 +227,45 @@ async fn get_tree(Extension(api): Extension<SequenceApi>) -> Response {
     // The revision is cached with the shared definition: no copy or hash per request.
     let (tree, revision) = api.0.runner.definition();
     tagged(Json(&*tree), &revision)
+}
+
+/// Likely mistakes in the loaded sequence. They do not keep it from starting.
+#[utoipa::path(get, path = "/sequencer/advice", operation_id = "getSequenceAdvice", tag = "sequencer",
+    security(("bearer" = ["read"])),
+    responses((status = 200, description = "What to look at before the start", body = Vec<Advice>)))]
+async fn get_advice(
+    CoreState(core): CoreState<CoreHandle>,
+    Extension(api): Extension<SequenceApi>,
+) -> Json<Vec<Advice>> {
+    let (tree, _) = api.0.runner.definition();
+    Json(advice::advise(&tree.root, advice_facts(&core)))
+}
+
+fn advice_facts(core: &CoreHandle) -> advice::Facts {
+    use ferrosky_equipment::AlignmentMode;
+    let profile = core.profiles().active();
+    let settings = &profile.settings;
+    let mount = core
+        .equipment()
+        .mount()
+        .filter(|mount| mount.is_connected())
+        .map(|mount| mount.state());
+    let german = mount.as_ref().is_some_and(|state| {
+        state
+            .capabilities
+            .as_ref()
+            .is_some_and(|caps| caps.alignment_mode == AlignmentMode::GermanPolar)
+    });
+    advice::Facts {
+        // The leader of a group flips the mount for its followers.
+        flips: german && core.coord().role() != InstanceRole::Follower,
+        flip_window: mount.is_some_and(|state| state.device.backend == "sim")
+            || (settings.telescope.flip_earliest_minutes.is_some()
+                && settings.telescope.flip_latest_minutes.is_some()),
+        dome_closes_over_mount: settings.devices.dome.device_id.is_some()
+            && settings.dome_safety.close_on_unsafe
+            && !settings.dome_safety.park_mount_before_closing,
+    }
 }
 
 /// Load a definition and resolve its linked templates from the library.
@@ -854,6 +895,7 @@ pub(super) fn routes() -> RouteTable<CoreHandle> {
     let table = RouteTable::new();
     let table = route!(table, GET "/sequencer/state" => get_state, Scope::Read);
     let table = route!(table, GET "/sequencer/tree" => get_tree, Scope::Read);
+    let table = route!(table, GET "/sequencer/advice" => get_advice, Scope::Read);
     let table = route!(table, POST "/sequencer/load" => load, Scope::Control);
     let table = route!(table, POST "/sequencer/start" => start, Scope::Control);
     let table = route!(table, POST "/sequencer/stop" => stop, Scope::Control);
@@ -882,6 +924,7 @@ pub(super) fn routes() -> RouteTable<CoreHandle> {
 #[openapi(paths(
     get_state,
     get_tree,
+    get_advice,
     load,
     start,
     stop,

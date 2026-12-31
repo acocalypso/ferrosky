@@ -99,6 +99,12 @@ impl Activity {
         self.0.out.lock().add(topic, text);
     }
 
+    /// Kind and name of an item of the sequence that was started last.
+    #[must_use]
+    pub fn step(&self, id: Uuid) -> Option<String> {
+        self.0.nodes.lock().get(&id).cloned()
+    }
+
     /// Remember the items of a sequence that starts and keep a copy of it for the diagnostics.
     pub fn sequence_started(&self, document: &Arc<SequenceDoc>) {
         let mut names = HashMap::new();
@@ -298,6 +304,7 @@ fn describe(event: &Event, nodes: &HashMap<Uuid, String>) -> Option<(&'static st
             }
             ("sequence", text)
         }
+        Event::SequenceWarning(warning) => ("sequence", format!("warning: {}", warning.message)),
         Event::AutofocusPoint(point) => ("focus", format!("{point:?}")),
         Event::AutofocusFit(fit) => ("focus", format!("{fit:?}")),
         Event::FlatFrame(frame) => ("flats", format!("{frame:?}")),
@@ -305,6 +312,7 @@ fn describe(event: &Event, nodes: &HashMap<Uuid, String>) -> Option<(&'static st
         Event::Prompt(event) => ("prompt", format!("{event:?}")),
         Event::Profile(event) => ("profile", format!("{event:?}")),
         Event::UsbInventoryChanged => ("usb", "devices changed".into()),
+        Event::DeviceNamesChanged => ("device", "names changed".into()),
         Event::PlateSolve {
             job_id,
             result: Some(result),

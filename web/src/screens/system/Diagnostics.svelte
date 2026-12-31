@@ -3,7 +3,7 @@
 <script lang="ts">
   /* Report a problem: a zip with everything that helps to find its cause. */
   import { api, diagnosticsBundle, unwrap } from "$core/api";
-  import { IN_APP } from "$core/daemon";
+  import { canSave, saveFile } from "$core/file";
   import { formatBytes } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { resource } from "$core/resource.svelte";
@@ -24,27 +24,16 @@
     unwrap(api.GET("/system/diagnostics/preview", { params: { query: options }, signal })),
   );
 
-  /* The web view of Android neither downloads nor shares a file that a page made. */
-  const zip = (name: string, content: Blob[]) => new File(content, name, { type: "application/zip" });
-  const shares = IN_APP && navigator.canShare?.({ files: [zip("a.zip", [])] }) === true;
+  const saves = canSave("a.zip", "application/zip");
 
   async function create(): Promise<void> {
     creating = true;
     try {
       const name = preview.data?.fileName ?? "ferrosky-diagnostics.zip";
-      const file = zip(name, [await diagnosticsBundle(options)]);
-      if (shares) {
-        await navigator.share({ files: [file] });
-        return;
-      }
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      done(t("system.diagnostics.saved"));
+      const file = new File([await diagnosticsBundle(options)], name, { type: "application/zip" });
+      if (await saveFile(file)) done(t("system.diagnostics.saved"));
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) fail(error);
+      fail(error);
     } finally {
       creating = false;
     }
@@ -75,7 +64,7 @@
         </ul>
       </details>
     {/if}
-    {#if IN_APP && !shares}
+    {#if !saves}
       <p>{t("system.diagnostics.inApp")}</p>
     {:else}
       <div class="actions">

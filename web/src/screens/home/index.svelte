@@ -15,7 +15,7 @@
   import { ICONS, type Area } from "../../shell/routes";
 
   const devices = resource((signal) => unwrap(api.GET("/devices", { signal })), {
-    topics: ["device.connected", "device.disconnected", "device.faulted"],
+    topics: ["device.connected", "device.disconnected", "device.faulted", "device.namesChanged"],
   });
   const sequence = resource((signal) => unwrap(api.GET("/sequencer/state", { signal })), {
     topics: ["sequence.state"],
@@ -241,12 +241,12 @@
           <strong>{connected.length}</strong>
         </div>
         {#if faulted.length > 0}
-          <Stat label={t("shell.home.faulted")} value={faulted.map((d) => d.name ?? d.kind).join(", ")} tone="danger" />
+          <Stat label={t("shell.home.faulted")} value={faulted.map((d) => d.displayName ?? d.name ?? d.kind).join(", ")} tone="danger" />
         {/if}
         {#if connected.length}
           <ul>
             {#each connected as device}
-              <li>{device.name ?? device.kind}</li>
+              <li>{device.displayName ?? device.name ?? device.kind}</li>
             {/each}
           </ul>
         {/if}

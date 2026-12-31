@@ -502,6 +502,8 @@ pub(super) struct Panel {
     confirm_clear: bool,
     answer_pending: bool,
     answer_error: Option<String>,
+    /// Why nothing can be started now: a sequence or a flat run uses the equipment.
+    pub(super) occupied: Option<&'static str>,
 }
 
 impl Default for Panel {
@@ -531,6 +533,7 @@ impl Default for Panel {
             confirm_clear: false,
             answer_pending: false,
             answer_error: None,
+            occupied: None,
         }
     }
 }
@@ -959,7 +962,8 @@ impl Panel {
         for issue in self.issues.iter().filter(|issue| issue.row.is_none()) {
             status_text(ui, Severity::Danger, &issue.text);
         }
-        let enabled = connected && !self.start_pending && !self.rows.is_empty();
+        let enabled =
+            connected && !self.start_pending && !self.rows.is_empty() && self.occupied.is_none();
         let modifier_start =
             ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter));
         let start = ui
@@ -974,6 +978,9 @@ impl Panel {
             .on_hover_text(language.t("flats-start-shortcut"))
             .clicked()
             || (modifier_start && enabled);
+        if let Some(why) = self.occupied {
+            status_text(ui, Severity::Info, language.t(why));
+        }
         if start {
             self.issues = validate(&self.rows, language);
             if self.issues.is_empty() {

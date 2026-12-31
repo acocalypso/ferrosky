@@ -31,6 +31,17 @@ impl Severity {
     }
 }
 
+/// A file that goes with a message, for example the page of a night report.
+#[derive(Clone, Debug)]
+pub struct Attachment {
+    /// File name: ASCII letters, digits, dots, hyphens and underscores.
+    pub name: String,
+    /// Media type.
+    pub content_type: &'static str,
+    /// Content.
+    pub data: Bytes,
+}
+
 /// One notification.
 #[derive(Clone, Debug)]
 pub struct Message {
@@ -46,6 +57,8 @@ pub struct Message {
     pub at: jiff::Timestamp,
     /// JPEG picture, if any.
     pub image: Option<Bytes>,
+    /// A file, for the channels that can carry one (email and Discord).
+    pub attachment: Option<Attachment>,
 }
 
 impl Message {
@@ -65,6 +78,7 @@ impl Message {
             topic: topic.into(),
             at,
             image: None,
+            attachment: None,
         }
     }
 

@@ -30,6 +30,9 @@ export function createLive() {
     const revision = result.response.headers.get("etag")?.replace(/^(W\/)?"|"$/g, "") ?? "";
     return { root: doc.root, revision, tree: indexTree(doc.root) };
   });
+  const advice = resource((signal) => unwrap(api.GET("/sequencer/advice", { signal })), {
+    topics: ["sequence.changed", "settings.changed", "profile.activated", "device.connected", "device.disconnected"],
+  });
   const jobs = resource(
     (signal) => unwrap(api.GET("/jobs", { params: { query: { state: "running" } }, signal })),
     {
@@ -270,6 +273,7 @@ export function createLive() {
   return {
     state,
     definition,
+    advice,
     jobs,
     nodes,
     get displayNames() {

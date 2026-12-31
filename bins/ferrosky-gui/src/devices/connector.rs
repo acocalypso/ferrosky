@@ -66,6 +66,38 @@ fn missing<'a>(input: &'a Input<'_>, selected: Option<&'a str>) -> Option<&'a st
     (!listed && !input.connected).then_some(id)
 }
 
+/// The labels of the devices that nothing has confirmed yet, by id.
+fn uncertain_labels<'a>(input: &Input<'a>, language: Language) -> BTreeMap<&'a str, String> {
+    input
+        .choices
+        .into_iter()
+        .flatten()
+        .filter(|choice| choice.unverified)
+        .map(|choice| {
+            let label = crate::equipment::device_label(choice, language);
+            (choice.id.as_str(), label)
+        })
+        .collect()
+}
+
+/// The text below the chooser. `uncertain`: nothing has confirmed the chosen device.
+fn help(input: &Input<'_>, uncertain: bool) -> Option<&'static str> {
+    if input.connecting.is_some() {
+        Some("equipment-connecting-help")
+    } else if input.connected {
+        Some("equipment-disconnect-to-change")
+    } else if input.choices.is_some_and(<[DeviceDescriptorDto]>::is_empty) && input.fixed.is_none()
+    {
+        Some("equipment-no-devices-found")
+    } else if uncertain {
+        Some("equipment-maybe-help")
+    } else if input.choices.is_none() && input.fixed.is_none() {
+        Some("equipment-searching")
+    } else {
+        None
+    }
+}
+
 /// Draw the chooser and the buttons.
 pub(crate) fn show(
     ui: &mut egui::Ui,
@@ -79,6 +111,7 @@ pub(crate) fn show(
     let not_found = missing(input, selected.as_deref())
         .map(|id| tr!(language, "equipment-not-found", name = id));
     let claimed = claimed_labels(input, language);
+    let maybe = uncertain_labels(input, language);
     let live = connected_but_unlisted(input, selected.as_deref());
     let mut groups = vec![ChoiceGroup {
         heading: None,
@@ -133,7 +166,9 @@ pub(crate) fn show(
                     .into_iter()
                     .map(|choice| ChoiceItem {
                         value: Some(choice.id.clone()),
-                        label: choice.display_name.as_str(),
+                        label: maybe
+                            .get(choice.id.as_str())
+                            .unwrap_or(&choice.display_name),
                         unavailable: claimed.get(choice.id.as_str()).map(String::as_str),
                     })
                     .collect(),
@@ -144,15 +179,9 @@ pub(crate) fn show(
     let mut field = Field::new(language.t("equipment-device"))
         .hint(language.t("equipment-no-device"))
         .read_only(locked || input.busy);
-    if input.connecting.is_some() {
-        field = field.help(language.t("equipment-connecting-help"));
-    } else if input.connected {
-        field = field.help(language.t("equipment-disconnect-to-change"));
-    } else if input.choices.is_some_and(<[DeviceDescriptorDto]>::is_empty) && input.fixed.is_none()
-    {
-        field = field.help(language.t("equipment-no-devices-found"));
-    } else if input.choices.is_none() && input.fixed.is_none() {
-        field = field.help(language.t("equipment-searching"));
+    let uncertain = selected.as_deref().is_some_and(|id| maybe.contains_key(id));
+    if let Some(help) = help(input, uncertain) {
+        field = field.help(language.t(help));
     }
     field.choice_grouped(ui, selected, &groups);
     if *selected != before && selected.is_none() {
@@ -303,6 +332,7 @@ pub(crate) fn backend_label(backend: &str, language: Language) -> &str {
         "ascom" => "ASCOM",
         "alpaca" => "ASCOM Alpaca",
         "indi" => "INDI",
+        "onstep" => "OnStep",
         "sim" => language.t("equipment-backend-simulator"),
         _ => backend,
     }

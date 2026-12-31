@@ -5,6 +5,7 @@
   import { formatNumber, formatTime } from "$core/format";
   import { locale, t } from "$core/i18n.svelte";
   import { Badge, Button, Card, NumberInput, Stat, Switch } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { pathOf, type Kind } from "./kinds";
   import { actions, blocked, type CameraState } from "./live.svelte";
   import CameraFacts from "./CameraFacts.svelte";
@@ -58,7 +59,7 @@
 </script>
 
 <Card title={t(`equipment.kind.${kind}`)}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName {kind} device={device.device} />
   {#if status && caps}
     {#if status.temperatureC != null || caps.canSetTemperature}
     <div class="stats">
@@ -108,10 +109,6 @@
 </Card>
 
 <style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
   .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

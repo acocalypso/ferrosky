@@ -8,8 +8,9 @@ use axum::http::StatusCode;
 use ferrosky_app::CoreHandle;
 use ferrosky_app::instances::{Refusal, group};
 use ferrosky_proto::instances::{
-    CreateInstanceRequest, GroupInvitationDto, GroupInviteRequest, GroupJoinRequest, GroupRequest,
-    GroupSetupDto, InstanceAccessDto, InstanceAccessRequest, InstancesDto, InterruptQuery,
+    AssignDeviceRequest, CreateInstanceRequest, GroupInvitationDto, GroupInviteRequest,
+    GroupJoinRequest, GroupRequest, GroupSetupDto, InstanceAccessDto, InstanceAccessRequest,
+    InstanceDevicesDto, InstancesDto, InterruptQuery,
 };
 use ferrosky_proto::{Problem, ProblemCode, Scope};
 use utoipa::OpenApi;
@@ -29,6 +30,8 @@ use crate::{ApiProblem, ApiResult, route};
     stop,
     remove,
     access,
+    instance_devices,
+    assign_device,
     group_setup,
     form_group,
     dissolve_group,
@@ -46,11 +49,47 @@ pub fn routes() -> RouteTable<CoreHandle> {
     let table = route!(table, POST "/system/instances/{name}/start" => start, Scope::Admin);
     let table = route!(table, POST "/system/instances/{name}/stop" => stop, Scope::Admin);
     let table = route!(table, POST "/system/instances/{name}/access" => access, Scope::Admin);
+    let table = route!(table, GET "/system/instance-devices" => instance_devices, Scope::Read);
+    let table =
+        route!(table, PUT "/system/instances/{name}/devices/{kind}" => assign_device, Scope::Admin);
     let table = route!(table, GET "/system/group" => group_setup, Scope::Read);
     let table = route!(table, PUT "/system/group" => form_group, Scope::Admin);
     let table = route!(table, DELETE "/system/group" => dissolve_group, Scope::Admin);
     let table = route!(table, POST "/system/group/invitations" => invite, Scope::Admin);
     route!(table, POST "/system/group/join" => join, Scope::Admin)
+}
+
+/// Which device belongs to which instance on this computer. It comes from the active profile of each
+/// instance, so a device shows up whether it is connected or not.
+#[utoipa::path(get, path = "/system/instance-devices", operation_id = "listInstanceDevices", tag = "system",
+    security(("bearer" = ["read"])),
+    responses((status = 200, body = InstanceDevicesDto),
+        (status = 503, description = "The main instance does not answer (instance-unreachable)", body = Problem, content_type = "application/problem+json"))
+)]
+async fn instance_devices(State(core): State<CoreHandle>) -> ApiResult<Json<InstanceDevicesDto>> {
+    let devices = core.instances().devices(&core).await;
+    devices.map(Json).map_err(problem)
+}
+
+/// Choose the device of a slot in the active profile of an instance on this computer. It does not
+/// connect the device.
+#[utoipa::path(put, path = "/system/instances/{name}/devices/{kind}", operation_id = "assignInstanceDevice", tag = "system",
+    params(("name" = String, Path), ("kind" = String, Path, description = "Equipment kind in kebab-case")),
+    security(("bearer" = ["admin"])), request_body = AssignDeviceRequest,
+    responses((status = 204, description = "Saved"),
+        (status = 404, description = "Unknown instance (instance-unknown) or equipment kind", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The slot is connected there (instance-device-connected), the instance is starting or stopping (instance-not-running) or was not started by Ferrosky (instance-not-managed)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid device", body = Problem, content_type = "application/problem+json"))
+)]
+async fn assign_device(
+    State(core): State<CoreHandle>,
+    Path((name, kind)): Path<(String, String)>,
+    Json(request): Json<AssignDeviceRequest>,
+) -> ApiResult<StatusCode> {
+    let kind = super::devices::slot(&kind)?;
+    let device = request.device_id;
+    let saved = core.instances().assign(&core, name, kind, device).await;
+    saved.map(|()| StatusCode::NO_CONTENT).map_err(problem)
 }
 
 fn problem(refusal: Refusal) -> ApiProblem {

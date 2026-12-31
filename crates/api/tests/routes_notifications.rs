@@ -78,6 +78,7 @@ async fn scopes_are_enforced_on_every_route() {
         (Method::POST, "/notifications/channels".to_owned()),
         (Method::PUT, format!("/notifications/channels/{id}")),
         (Method::DELETE, format!("/notifications/channels/{id}")),
+        (Method::PUT, "/notifications/report-settings".to_owned()),
     ];
     for (method, path) in admin_only {
         for token in [&read, &control] {
@@ -97,6 +98,7 @@ async fn scopes_are_enforced_on_every_route() {
         (Method::POST, format!("/notifications/channels/{id}/test")),
         (Method::POST, "/notifications/reports".to_owned()),
         (Method::POST, format!("/notifications/reports/{id}/send")),
+        (Method::DELETE, format!("/notifications/reports/{id}")),
     ];
     for (method, path) in control_only {
         let (status, _, _) = rig.full(method.clone(), &path, &read, None, None).await;
@@ -107,6 +109,7 @@ async fn scopes_are_enforced_on_every_route() {
         "/notifications/rules",
         "/notifications/deliveries",
         "/notifications/reports",
+        "/notifications/report-settings",
     ] {
         let (status, _, _) = rig.full(Method::GET, path, &read, None, None).await;
         assert_eq!(status, StatusCode::OK, "{path}");
@@ -288,6 +291,51 @@ async fn reports_close_by_hand_render_and_send() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (_, page) = rig.call(Method::GET, "/notifications/reports", None).await;
     assert_eq!(page["items"].as_array().unwrap().len(), 0);
+    for (method, path) in [
+        (Method::DELETE, ""),
+        (Method::GET, "/pictures/0"),
+        (Method::GET, "?format=html"),
+    ] {
+        let path = format!("/notifications/reports/00000000-0000-0000-0000-000000000009{path}");
+        let (status, problem) = rig.call(method, &path, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(problem["reason"], "notification-report-not-found", "{path}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn report_settings_are_kept() {
+    let rig = Rig::new().await;
+    let path = "/notifications/report-settings";
+    let (status, settings) = rig.call(Method::GET, path, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        settings,
+        json!({"language": "en", "savePage": true, "attachPage": true})
+    );
+    let wanted = json!({"language": "de", "savePage": false, "attachPage": true});
+    let (status, answer) = rig.call(Method::PUT, path, Some(wanted.clone())).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(answer, wanted);
+    let (_, stored) = rig.call(Method::GET, path, None).await;
+    assert_eq!(stored, wanted);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mail_channel_hides_its_password() {
+    let rig = Rig::new().await;
+    let channel = json!({"name": "Mail", "settings": {"kind": "email",
+        "server": "smtp.example.org", "username": "me@example.org",
+        "password": "very-secret", "to": ["me@example.org"]}});
+    let (status, created) = rig
+        .call(Method::POST, "/notifications/channels", Some(channel))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    assert!(!created.to_string().contains("very-secret"));
+    let settings = &created["settings"];
+    assert_eq!(settings["password"], json!({"set": true}));
+    assert_eq!(settings["port"], 465);
+    assert_eq!(settings["from"], "me@example.org");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -296,7 +344,7 @@ async fn rules_deliveries_and_capabilities() {
     let (status, rules) = rig.call(Method::GET, "/notifications/rules", None).await;
     assert_eq!(status, StatusCode::OK);
     let items = rules["items"].as_array().unwrap();
-    assert_eq!(items.len(), 10);
+    assert_eq!(items.len(), 11);
     assert!(items.iter().any(|r| r["id"] == "sequenceFailed"));
 
     let (status, page) = rig
@@ -318,7 +366,7 @@ async fn rules_deliveries_and_capabilities() {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    for kind in ["ntfy", "pushover", "discord", "webhook"] {
+    for kind in ["ntfy", "pushover", "discord", "webhook", "email"] {
         assert!(kinds.contains(&kind), "{kind} in {kinds:?}");
     }
 

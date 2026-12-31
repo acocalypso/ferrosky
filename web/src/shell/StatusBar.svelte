@@ -80,10 +80,10 @@
       strong: status === "failed",
     };
   });
-  // Equipment that is not connected takes no room here.
+  // Equipment that is not connected or does nothing takes no room here.
   const guiding = $derived.by((): Chip | null => {
     const state = guider.data?.state;
-    if (!state || state === "disconnected") return null;
+    if (!state || state === "disconnected" || state === "stopped") return null;
     const rms = guider.data?.rms?.totalArcsec;
     const label = t(`shell.guider.${state}`);
     return {

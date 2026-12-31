@@ -207,6 +207,8 @@ struct Inner {
     measure_slot: Arc<Semaphore>,
     measured: Mutex<VecDeque<(Uuid, Arc<StarAnalysis>)>>,
     counters: Mutex<HashMap<String, u32>>,
+    /// Frames in a row that could not be saved.
+    save_failures: AtomicUsize,
     busy: AtomicUsize,
     current_job: Mutex<Option<Uuid>>,
     last_image: Mutex<Option<Uuid>>,
@@ -295,6 +297,7 @@ impl ImagingService {
             measure_slot: Arc::new(Semaphore::new(1)),
             measured: Mutex::new(VecDeque::new()),
             counters: Mutex::new(HashMap::new()),
+            save_failures: AtomicUsize::new(0),
             busy: AtomicUsize::new(0),
             current_job: Mutex::new(None),
             last_image: Mutex::new(None),
@@ -338,6 +341,30 @@ impl ImagingService {
             return Some(Self::image_record(image, id));
         }
         self.inner.catalog.get(id)
+    }
+
+    /// Frames in a row that could not be saved, up to now.
+    #[must_use]
+    pub fn save_failures(&self) -> usize {
+        self.inner.save_failures.load(Ordering::Relaxed)
+    }
+
+    /// Start counting again: a person may have made room in the meantime.
+    pub fn forget_save_failures(&self) {
+        self.inner.save_failures.store(0, Ordering::Relaxed);
+    }
+
+    /// The directory the pictures of the active profile go to.
+    #[must_use]
+    pub fn save_dir(&self) -> PathBuf {
+        self.inner
+            .profiles
+            .active()
+            .settings
+            .imaging
+            .directory
+            .clone()
+            .unwrap_or_else(|| self.inner.images_dir.clone())
     }
 
     /// The default directory of saved images.
@@ -432,12 +459,12 @@ impl ImagingService {
     ///
     /// # Errors
     /// Camera, processing or save-queue admission can fail. A cancelled capture is discarded.
-    pub async fn capture_measured(
+    pub async fn capture_measured<T: Send + 'static>(
         &self,
         req: CaptureRequest,
-        measure: impl FnOnce(&RawFrame) -> (f64, bool) + Send + 'static,
+        measure: impl FnOnce(&RawFrame) -> (T, bool) + Send + 'static,
         ct: &CancellationToken,
-    ) -> Result<(f64, Option<Uuid>), ImagingError> {
+    ) -> Result<(T, Option<Uuid>), ImagingError> {
         let inner = &self.inner;
         let profile = inner.profiles.active();
         let (_, camera, _lock) = self.lock_camera(req.camera, ct).await?;
@@ -1027,6 +1054,7 @@ impl ImagingService {
         SaveJob {
             id: img.id(),
             image: img,
+            sync: settings.imaging.sync_to_disk,
             permit,
             relative,
             base: settings
@@ -1364,6 +1392,7 @@ async fn save_one(inner: &Arc<Inner>, job: SaveJob) {
         format,
         fits_compression,
         xisf_options,
+        sync,
         permit,
     } = job;
     let _permit = permit;
@@ -1388,11 +1417,15 @@ async fn save_one(inner: &Arc<Inner>, job: SaveJob) {
         } else {
             writer.write(&path, &image.frame, &image.meta, format)?
         };
+        if sync {
+            sync_file(&path)?;
+        }
         Ok::<_, std::io::Error>((rel, path, size))
     })
     .await;
     match result {
         Ok(Ok((rel, path, size))) => {
+            inner.save_failures.store(0, Ordering::Relaxed);
             let file = StoredFile {
                 path: path.clone(),
                 relative: rel,
@@ -1415,7 +1448,22 @@ async fn save_one(inner: &Arc<Inner>, job: SaveJob) {
     }
 }
 
+/// Wait until the disk holds the file, and on Unix its entry in the folder.
+fn sync_file(path: &std::path::Path) -> std::io::Result<()> {
+    // Windows flushes only a file that is open for writing.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)?
+        .sync_all()?;
+    #[cfg(unix)]
+    if let Some(folder) = path.parent() {
+        std::fs::File::open(folder)?.sync_all()?;
+    }
+    Ok(())
+}
+
 fn save_failed(inner: &Inner, id: Uuid, error: String) {
+    inner.save_failures.fetch_add(1, Ordering::Relaxed);
     tracing::warn!(%id, "saving image failed: {error}");
     inner.emitter.emit(ImagingEvent::SaveFailed { id, error });
 }

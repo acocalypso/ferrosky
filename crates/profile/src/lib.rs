@@ -21,5 +21,7 @@ pub use settings::{
     SCHEMA_VERSION, Settings, SiteSettings, StretchSettings, TargetFavorite, TelescopeSettings,
     XisfChecksum, XisfCompression, XisfSettings,
 };
-pub use store::{PLUGINS_KEY, PluginSettings, Profile, ProfileError, ProfileStore, ProfileSummary};
+pub use store::{
+    PLUGINS_KEY, PluginSettings, Profile, ProfileError, ProfileStore, ProfileSummary, read_active,
+};
 pub use validate::{NAME_TOKENS, Violation};

@@ -10,6 +10,7 @@ use ferrosky_nina_import::{ImportResult, files::ImportRequest};
 use ferrosky_proto::{JobState, ProblemCode, SequenceResumeOffer, Uuid};
 use ferrosky_sequencer::{
     SequenceDoc,
+    advice::Advice,
     build::{ExposurePlan, SequenceSpec},
     editor::Edit,
     registry::{ItemType, Registry},
@@ -37,6 +38,7 @@ pub(crate) struct Append {
 )]
 pub(crate) enum Request {
     Night(crate::scheduler::Request),
+    Reports(crate::nights::Request),
     LoadNight {
         etag: String,
         name: String,
@@ -108,6 +110,7 @@ pub(crate) enum Request {
 )]
 pub(crate) enum Update {
     Night(Result<crate::scheduler::Reply, String>),
+    Reports(crate::nights::Reply),
     Refresh {
         active: Result<Active, String>,
         library: Option<Result<Library, String>>,
@@ -141,6 +144,8 @@ pub(crate) struct Active {
     pub(in crate::sequence) statuses: Vec<(Uuid, NodeState)>,
     /// A run that a restart of the daemon interrupted.
     pub(in crate::sequence) resume: Option<SequenceResumeOffer>,
+    /// Likely mistakes to look at before the start.
+    pub(in crate::sequence) advice: Vec<Advice>,
 }
 
 pub(crate) enum Command {
@@ -306,6 +311,7 @@ impl Request {
                     .await
                     .map_err(|e| crate::i18n::client_error_text(&e)),
             ),
+            Self::Reports(op) => Update::Reports(op.execute(client).await),
             Self::LoadNight { etag, name } => Update::Command(
                 async {
                     let plan = client
@@ -625,7 +631,7 @@ async fn refresh(
         .sequencer_state()
         .await
         .map_err(|error| crate::i18n::client_error_text(&error))?;
-    let (tree, startup, statuses, resume) = tokio::join!(
+    let (tree, startup, statuses, resume, advice) = tokio::join!(
         async {
             if known_tree == Some(&state.structure_revision) {
                 return Ok(None);
@@ -658,6 +664,13 @@ async fn refresh(
             // Only an offer: a daemon without it still gets the editor.
             client.sequencer_resume_offer().await.ok().flatten()
         },
+        async {
+            if state.status == RunStatus::Running {
+                return Vec::new();
+            }
+            // An older daemon has none.
+            client.sequencer_advice().await.unwrap_or_default()
+        },
     );
     Ok(Active {
         state,
@@ -665,6 +678,7 @@ async fn refresh(
         startup,
         statuses,
         resume,
+        advice,
     })
 }
 

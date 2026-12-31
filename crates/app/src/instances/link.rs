@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use ferrosky_core::kind::DeviceKind;
 use ferrosky_proto::InstanceRole;
 use futures::future::BoxFuture;
 use parking_lot::Mutex;
@@ -30,6 +31,13 @@ const ANSWER: Duration = Duration::from_secs(60);
 pub(super) enum Question {
     /// To the child: a credential for a device.
     Access { client: String },
+    /// To the child: the devices it is set up for.
+    Devices,
+    /// To the child: choose the device of a slot.
+    Assign {
+        kind: DeviceKind,
+        device: Option<String>,
+    },
     /// To the main instance.
     Main { command: Command },
 }

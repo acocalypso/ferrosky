@@ -31,26 +31,6 @@ mod tests;
 
 use device_list::{Row, RowState};
 
-/// A device whose name is not known yet is saved as `sim:mount` or `ascom:ASCOM.OnStep.Telescope`:
-/// show the part people recognize.
-fn readable(name: &str) -> String {
-    match name.split_once(':') {
-        Some(("sim", _)) => "Simulator".to_owned(),
-        Some(("ascom", program)) => program
-            .trim_start_matches("ASCOM.")
-            .split('.')
-            .next()
-            .unwrap_or(program)
-            .to_owned(),
-        // The address of the server says more than the number of the device on it.
-        Some(("alpaca", server)) => server
-            .split_once("://")
-            .and_then(|(_, address)| address.split('/').next())
-            .map_or_else(|| "Alpaca".to_owned(), |host| format!("Alpaca, {host}")),
-        _ => name.to_owned(),
-    }
-}
-
 /// Below this content width the list shrinks and shows its values in the second line.
 const COMPACT: f32 = 800.0;
 
@@ -234,8 +214,9 @@ impl App {
     fn rig_device_name(&self, facts: &Facts, kind: Kind, language: Language) -> String {
         let summary = equipment::summary(&facts.devices, kind);
         summary
-            .name
+            .display_name
             .clone()
+            .or_else(|| summary.name.clone())
             .filter(|_| summary.connected)
             .or_else(|| {
                 self.equipment
@@ -244,7 +225,7 @@ impl App {
             })
             .map_or_else(
                 || equipment::label(kind, language).to_owned(),
-                |name| readable(&name),
+                |name| equipment::readable(&name),
             )
     }
 
@@ -282,7 +263,7 @@ impl App {
         self.rig_select(page.map_or(Page::Add, Page::Device), false);
     }
 
-    fn rig_select(&mut self, page: Page, remember: bool) {
+    pub(super) fn rig_select(&mut self, page: Page, remember: bool) {
         if self.rig_state.page == Some(page) {
             return;
         }
@@ -554,7 +535,12 @@ impl App {
             .is_some()
             .then(|| self.equipment_discovery.refresh_usb())
             .flatten();
-        for request in live.discovery.into_iter().chain(usb) {
+        let practice = self
+            .client
+            .is_some()
+            .then(|| self.equipment_discovery.refresh_practice())
+            .flatten();
+        for request in live.discovery.into_iter().chain(usb).chain(practice) {
             let Some(client) = self.client.clone() else {
                 break;
             };

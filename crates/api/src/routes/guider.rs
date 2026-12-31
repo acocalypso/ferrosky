@@ -15,6 +15,7 @@ use ferrosky_app::{
     jobs::{JobSnapshot, ResourceId},
 };
 use ferrosky_core::frame::{Pixels, RawFrame, SensorType};
+use ferrosky_core::kind::DeviceKind;
 use ferrosky_guiding::{
     AdvancedGuider, AlertSeverity, CalibrationInfo, GuideFrameSnapshot, GuideStepRecord,
     GuideTimingInfo, GuiderAlert, GuiderError, GuiderSettingDescriptor, GuiderSource, GuiderState,
@@ -208,6 +209,17 @@ fn rms_dto(rms: &RmsMeta, samples: u32) -> GuideRmsDto {
     }
 }
 
+/// The user's own name for the guide camera, when the guider uses the one of its slot.
+fn camera_name(core: &CoreHandle, name: String) -> String {
+    let slot = core.equipment().summary(DeviceKind::GuideCamera);
+    if !slot.connected || slot.name.as_deref() != Some(name.as_str()) {
+        return name;
+    }
+    slot.device_id
+        .and_then(|id| core.device_names().get(&id))
+        .unwrap_or(name)
+}
+
 /// Current REST and WebSocket guider state.
 pub(crate) fn state_dto(core: &CoreHandle) -> GuiderStateDto {
     let guider = core.guider();
@@ -226,7 +238,7 @@ pub(crate) fn state_dto(core: &CoreHandle) -> GuiderStateDto {
             .map(source_dto),
         state: state_kind(status.state),
         connected: status.connected,
-        camera_name: status.camera_name,
+        camera_name: status.camera_name.map(|name| camera_name(core, name)),
         exposure_s: status.exposure_s,
         pixel_scale_arcsec: status.pixel_scale_arcsec,
         frame_number: status.frame_number,

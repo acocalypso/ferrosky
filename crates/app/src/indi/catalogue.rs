@@ -146,6 +146,8 @@ fn undescribed(prefixes: &[PathBuf], known: &BTreeSet<String>) -> Vec<IndiDriver
             installed: true,
             models: Vec::new(),
             suggested_for: Vec::new(),
+            possible_for: Vec::new(),
+            package: None,
         })
         .collect()
 }
@@ -258,6 +260,8 @@ fn parse_xml(input: &str) -> Result<Vec<Parsed>, roxmltree::Error> {
                 installed: false,
                 models: Vec::new(),
                 suggested_for: Vec::new(),
+                possible_for: Vec::new(),
+                package: None,
             };
             result.push(Parsed { dto, canonical });
         }

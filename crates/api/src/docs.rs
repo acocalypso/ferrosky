@@ -232,6 +232,8 @@ impl Modify for Common {
     ferrosky_proto::DeviceAvailableChangedEvent,
     ferrosky_proto::JobProgressEvent,
     ferrosky_proto::ImageSaveFailedEvent,
+    ferrosky_proto::SequenceWarningEvent,
+    ferrosky_proto::SequenceWarningKind,
     ferrosky_proto::ImageDeletedEvent,
     ferrosky_proto::MountSlewStartedEvent,
     ferrosky_proto::MountSlewFinishedEvent,

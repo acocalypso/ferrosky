@@ -21,8 +21,8 @@ android {
     defaultConfig {
         applicationId "io.github.acocalypso.ferrosky"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2055
-        versionName "1.0.2055"
+        versionCode 2056
+        versionName "1.0.2056"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

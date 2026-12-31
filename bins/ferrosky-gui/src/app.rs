@@ -79,6 +79,8 @@ mod tonight;
 mod update_views;
 pub(crate) use tonight::exposure_text;
 #[cfg(test)]
+mod visual_devices;
+#[cfg(test)]
 mod visual_focus;
 #[cfg(test)]
 mod visual_judging;
@@ -1004,6 +1006,9 @@ impl App {
                 let language = self.interface.language;
                 let opened = matches!(*update, crate::platform::instances::Update::Opened(_));
                 if let Some(door) = self.instances.apply(*update, language) {
+                    if door.devices {
+                        self.shell.nav.area = Area::Rig;
+                    }
                     self.open_instance(ctx, door);
                 } else if opened && self.shell.nav.area != Area::Settings {
                     // The page that would say it is not open.
@@ -1267,6 +1272,9 @@ impl App {
         }
         if topic.starts_with("notification.") || topic == "report.created" {
             self.notifications.poke();
+            if topic == "report.created" {
+                self.sequence.reports.poke();
+            }
             return;
         }
         if topic == "update.changed" {
@@ -1322,6 +1330,10 @@ impl App {
             }
             "device.usbChanged" => self.equipment_discovery.usb_changed(),
             "device.availableChanged" => self.equipment.invalidate_discovery(),
+            "device.namesChanged" => {
+                self.equipment.invalidate_profiles();
+                self.equipment.invalidate_discovery();
+            }
             "profile.activated" => {
                 self.night.invalidate();
                 self.flats.invalidate();
@@ -1413,9 +1425,15 @@ impl App {
         }
     }
 
+    /// Why nothing can be started now: a sequence or a flat run uses the equipment.
+    fn occupied(&self) -> Option<&'static str> {
+        self.snapshot.as_deref()?.occupied()
+    }
+
     fn polar_area(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         let language = self.interface.language;
         let ready = self.usable();
+        self.polar.occupied = self.occupied();
         let devices = self.snapshot.as_deref().map(|snapshot| &snapshot.devices);
         let action = egui::ScrollArea::vertical()
             .id_salt("polar-alignment")
@@ -2070,6 +2088,7 @@ impl App {
                 if ready {
                     requests.extend(self.coach.due_requests());
                 }
+                self.coach.occupied = self.occupied();
                 requests.extend(
                     self.coach
                         .show(ui, self.theme, ready, self.interface.language),
@@ -2103,6 +2122,7 @@ impl App {
         let language = self.interface.language;
         let connected = self.client.is_some() && self.connection_error.is_none();
         let advanced = self.advanced();
+        self.flats.occupied = self.occupied();
         let devices = self.snapshot.as_ref().map(|snapshot| &snapshot.devices);
         let theme = self.theme;
         let mut requests = egui::ScrollArea::vertical()
@@ -3076,7 +3096,11 @@ claim_runtime_dir={claims}
             let client = app.client.clone().unwrap();
             let name = name.to_owned();
             app.dispatch(&ctx, async move {
-                let action = crate::platform::instances::Action::Open { name, main };
+                let action = crate::platform::instances::Action::Open {
+                    name,
+                    main,
+                    devices: false,
+                };
                 Update::Instances(Box::new(action.execute(client, "test".to_owned()).await))
             });
         };

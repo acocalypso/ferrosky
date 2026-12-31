@@ -189,7 +189,12 @@ pub(crate) fn visuals(tokens: &Tokens) -> egui::Visuals {
     let mut visuals = if tokens.theme == Theme::Day {
         egui::Visuals::light()
     } else {
-        egui::Visuals::dark()
+        egui::Visuals {
+            // Only the charts ask: they draw the lines at the pointer in grey on a dark theme and
+            // in black otherwise. Grey would break the red light.
+            dark_mode: tokens.theme != Theme::Night,
+            ..egui::Visuals::dark()
+        }
     };
     let control = CornerRadius::same(shape.radius_control);
     visuals.panel_fill = c.surface;

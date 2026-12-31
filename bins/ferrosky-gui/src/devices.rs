@@ -894,7 +894,11 @@ fn device_card<C, S, R>(
             .last_error_reason
             .as_deref()
             .and_then(|reason| language.error_text(reason, &state.last_error_reason_args));
-        let text = why.unwrap_or_else(|| language.t("devices-device-fault").to_owned());
+        let text = why.unwrap_or_else(|| {
+            let fault = language.t("devices-device-fault");
+            (state.last_error.as_ref())
+                .map_or_else(|| fault.to_owned(), |detail| format!("{fault}: {detail}"))
+        });
         Banner::new(Severity::Danger, &text).show(ui);
     }
     if let (true, Some(caps), Some(status)) = (state.connected, &state.capabilities, &state.status)

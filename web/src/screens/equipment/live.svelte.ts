@@ -30,9 +30,9 @@ export function deviceState(kind: Kind): Resource<AnyState> {
         api.GET("/devices/{kind}", { params: { path: { kind: pathOf(kind) } }, signal }),
       )) as unknown as AnyState,
     {
-      topics: ["device.state", "device.connected", "device.disconnected", "device.faulted", "profile.activated"],
+      topics: ["device.state", "device.connected", "device.disconnected", "device.faulted", "device.namesChanged", "profile.activated"],
       reduce: (data, event) => {
-        if (event.topic === "profile.activated") return undefined;
+        if (event.topic === "profile.activated" || event.topic === "device.namesChanged") return undefined;
         if (event.data.kind !== kind) return data;
         if (event.topic !== "device.state") return undefined;
         // Connected or not changes capabilities too: reload then.

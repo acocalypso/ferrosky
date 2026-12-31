@@ -384,7 +384,9 @@ async fn failures_of_an_exposure_reach_the_caller_and_leave_the_camera_usable() 
     let camera = connect(&mock).await;
     mock.edit(|state| state.capture_error = Some(GpError(-7)));
     let error = expose(&camera, light(0.1)).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Io);
+    // The device layer makes it a driver error, whose text a client may see.
+    assert_eq!(error.kind, ErrorKind::Driver);
+    assert!(error.message.contains("GP_ERROR_IO"), "{error}");
 
     mock.edit(|state| {
         state.put("shutterspeed", "bulb", &["bulb", "30", "1/10"]);

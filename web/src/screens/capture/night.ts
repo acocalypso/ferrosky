@@ -108,10 +108,24 @@ export function ticks(low: number, high: number, count: number): number[] {
 const MINUTE = 60_000;
 const STEPS_MIN = [1, 5, 10, 30, 60, 120, 180, 360];
 
+/** Milliseconds from the local time to UTC, in `zone` or the browser's zone. */
+function utcShift(at: number, zone: string | null): number {
+  if (zone) {
+    try {
+      // The Swedish format is the ISO one.
+      const local = new Date(at).toLocaleString("sv-SE", { timeZone: zone });
+      return Math.floor(at / 1000) * 1000 - Date.parse(`${local.replace(" ", "T")}Z`);
+    } catch {
+      // An unknown zone name falls back to the browser's zone.
+    }
+  }
+  return new Date(at).getTimezoneOffset() * MINUTE;
+}
+
 /** Full local hours and minutes inside the range, at most `count` + 1 of them. */
-export function timeTicks(low: number, high: number, count: number): number[] {
+export function timeTicks(low: number, high: number, count: number, zone: string | null = null): number[] {
   const step = (STEPS_MIN.find((n) => (high - low) / (n * MINUTE) <= count) ?? 720) * MINUTE;
-  const shift = new Date(low).getTimezoneOffset() * MINUTE;
+  const shift = utcShift(low, zone);
   const result = [];
   for (let at = Math.ceil((low - shift) / step) * step + shift; at <= high; at += step) result.push(at);
   return result;
@@ -131,8 +145,8 @@ export function range(numbers: readonly number[]): [low: number, high: number] {
 }
 
 /** One line with everything known about a picture. */
-export function describe(image: Summary, name: (value: Value) => string): string {
-  const parts = [formatTime(image.capturedAt), image.targetName, image.filter, formatDuration(image.exposureS)];
+export function describe(image: Summary, name: (value: Value) => string, zone: string | null = null): string {
+  const parts = [formatTime(image.capturedAt, zone), image.targetName, image.filter, formatDuration(image.exposureS)];
   for (const value of VALUES) {
     const number = valueOf(value, image);
     if (number !== null) parts.push(`${name(value)} ${valueText(value, number)}`);

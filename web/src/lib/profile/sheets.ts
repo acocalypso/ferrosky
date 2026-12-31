@@ -18,7 +18,7 @@ export type Editor =
   | "directory"
   | "fileName"
   | "horizon"
-  | "json"
+  | "hubs"
   | "filters"
   | "backlash";
 

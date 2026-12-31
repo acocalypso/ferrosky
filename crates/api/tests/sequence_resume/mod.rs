@@ -288,3 +288,32 @@ async fn a_run_that_a_person_stopped_is_not_offered() {
     assert!(rig.offer().await.is_null());
     shutdown(&rig.core, Duration::from_secs(3)).await;
 }
+
+#[tokio::test]
+async fn a_closed_dome_keeps_an_interrupted_sequence_waiting() {
+    let rig = Rig::interrupted(&[DeviceKind::Camera, DeviceKind::Mount, DeviceKind::Dome]).await;
+    rig.connect(&[DeviceKind::Mount, DeviceKind::Dome]).await;
+    rig.unpark().await;
+    rig.core
+        .profiles()
+        .patch_settings(
+            rig.core.profiles().active().id,
+            &json!({"domeSafety": {"closeOnUnsafe": true}}),
+            None,
+        )
+        .unwrap();
+    let refused = rig.resume().await;
+    rig.wait(refused, JobStateKind::Failed).await;
+    assert_eq!(rig.failure_reason(refused), "sequence-resume-dome-closed");
+    let dome = rig.core.equipment().dome().unwrap();
+    dome.open_shutter(&CancellationToken::new()).await.unwrap();
+    let continued = rig.resume().await;
+    let done = rig
+        .core
+        .jobs()
+        .wait(continued, Duration::from_secs(90))
+        .await
+        .unwrap();
+    assert_eq!(done.state, JobStateKind::Succeeded, "{:?}", done.outcome);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}

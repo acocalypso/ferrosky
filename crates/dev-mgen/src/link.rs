@@ -47,17 +47,8 @@ pub(crate) fn open_serial(path: &str) -> DeviceResult<Box<dyn MgenLink>> {
         .timeout(Duration::from_secs(1))
         .open()
         .map_err(|error| {
-            let kind = match error.kind() {
-                serialport::ErrorKind::NoDevice => ErrorKind::NotFound,
-                _ => ErrorKind::Io,
-            };
-            DeviceError::new(
-                kind,
-                format!(
-                    "cannot open serial port {path} for the MGEN (unplugged, or used by another \
-                     program?): {error}"
-                ),
-            )
+            let missing = error.kind() == serialport::ErrorKind::NoDevice;
+            DeviceError::serial_port(path, missing, error)
         })?;
     Ok(Box::new(SerialMgenLink { port, baud: 9600 }))
 }

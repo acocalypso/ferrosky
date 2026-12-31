@@ -53,6 +53,11 @@
   const all = $derived(drivers.data ?? []);
   const hits = $derived(search(all, query));
   const suggested = $derived(all.filter((d) => (d.suggestedFor ?? []).length > 0 && !draft.drivers.includes(d.id)));
+  // A generic USB serial adapter does not say what it is connected to: the user picks.
+  const possible = $derived(all.filter((d) => (d.possibleFor ?? []).length > 0));
+  const undecided = $derived(possible.length > 0 && !possible.some((d) => draft.drivers.includes(d.id)));
+  const notInstalled = (d: (typeof all)[number]) =>
+    d.package ? t("equipment.indiPackageMissing", { package: d.package }) : t("equipment.indiNotInstalled");
   const nameOf = (id: string) => all.find((d) => d.id === id)?.name ?? id;
 
   let busy = $state(false);
@@ -208,16 +213,27 @@
             {#each suggested as driver (driver.id)}
               <div class="row">
                 <span class="name">{driver.name}<small>{t("equipment.indiSuggested", { device: (driver.suggestedFor ?? []).join(", ") })}</small></span>
-                <Button aria-label={t("equipment.addNamed", { name: driver.name })} {...because(adminReason ?? (driver.installed ? undefined : t("equipment.indiNotInstalled")))} onclick={() => add(driver.id)}>{t("equipment.alpacaAdd")}</Button>
+                <Button aria-label={t("equipment.addNamed", { name: driver.name })} {...because(adminReason ?? (driver.installed ? undefined : notInstalled(driver)))} onclick={() => add(driver.id)}>{t("equipment.alpacaAdd")}</Button>
               </div>
             {/each}
+            {#if undecided}
+              <p>{t("equipment.indiPossible", { device: (possible[0]?.possibleFor ?? []).join(", ") })}</p>
+              {#each possible as driver (driver.id)}
+                <div class="row">
+                  <span class="name">{driver.name}<small>{driver.installed ? driver.id : notInstalled(driver)}</small></span>
+                  {#if driver.installed}
+                    <Button aria-label={t("equipment.addNamed", { name: driver.name })} {...because(adminReason)} onclick={() => add(driver.id)}>{t("equipment.alpacaAdd")}</Button>
+                  {/if}
+                </div>
+              {/each}
+            {/if}
             <TextInput label={t("equipment.indiSearch")} type="search" help={t("equipment.indiSearchHint")} bind:value={query} />
             {#if query.trim()}
               {#each hits.slice(0, SHOWN) as { driver, title } (driver.id)}
                 <div class="row">
-                  <span class="name">{title}<small>{[driver.id, draft.drivers.includes(driver.id) ? t("equipment.indiAlreadyChosen") : driver.installed ? null : t("equipment.indiNotInstalled")].filter(Boolean).join(", ")}</small></span>
+                  <span class="name">{title}<small>{[driver.id, draft.drivers.includes(driver.id) ? t("equipment.indiAlreadyChosen") : driver.installed ? null : notInstalled(driver)].filter(Boolean).join(", ")}</small></span>
                   {#if !draft.drivers.includes(driver.id)}
-                    <Button aria-label={t("equipment.addNamed", { name: title })} {...because(adminReason ?? (driver.installed ? undefined : t("equipment.indiNotInstalled")))} onclick={() => add(driver.id)}>{t("equipment.alpacaAdd")}</Button>
+                    <Button aria-label={t("equipment.addNamed", { name: title })} {...because(adminReason ?? (driver.installed ? undefined : notInstalled(driver)))} onclick={() => add(driver.id)}>{t("equipment.alpacaAdd")}</Button>
                   {/if}
                 </div>
               {:else}<p role="status">{t("equipment.indiNoMatch")}</p>{/each}

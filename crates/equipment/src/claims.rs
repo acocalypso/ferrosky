@@ -34,7 +34,10 @@ pub struct DeviceClaimConflict {
 
 impl From<DeviceClaimConflict> for DeviceError {
     fn from(conflict: DeviceClaimConflict) -> Self {
-        Self::new(ErrorKind::DeviceClaimed, conflict.to_string()).with_source(conflict)
+        Self::new(ErrorKind::DeviceClaimed, conflict.to_string())
+            .with_reason("device-claimed")
+            .with_arg("instance", &conflict.owner.instance)
+            .with_source(conflict)
     }
 }
 

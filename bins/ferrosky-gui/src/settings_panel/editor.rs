@@ -5,6 +5,8 @@
 //! and one control on the right. A text is taken when its field loses the focus or on Enter,
 //! everything else as soon as it is chosen.
 
+pub(super) mod hubs;
+
 use super::Context;
 use super::form::{resolve, validate};
 use super::patch::set_path;
@@ -59,6 +61,8 @@ pub(super) struct Editor {
     drafts: BTreeMap<String, Draft>,
     errors: BTreeMap<String, String>,
     folder: Picker,
+    /// What can be combined to one device.
+    pub(super) known: hubs::Known,
 }
 
 /// How a typed text becomes a value.
@@ -67,14 +71,13 @@ struct Entry<'a> {
     definition: &'a Value,
     /// An empty text clears the setting.
     clears: bool,
-    /// Several lines of JSON or horizon points.
+    /// Several lines of horizon points.
     lines: Lines,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Lines {
     One,
-    Json,
     Horizon,
 }
 
@@ -95,6 +98,7 @@ impl Editor {
             drafts: BTreeMap::new(),
             errors: BTreeMap::new(),
             folder: Picker::default(),
+            known: hubs::Known::default(),
         }
     }
 
@@ -196,8 +200,8 @@ impl Editor {
             if self.document.pointer(&pointer).unwrap_or(&Value::Null) == &value {
                 continue;
             }
-            // Filters and the backlash method are saved as a whole.
-            match ["/filters", "/autofocus/backlash"]
+            // Filters, combined devices and the backlash method are saved as a whole.
+            match ["/filters", "/hubs", "/autofocus/backlash"]
                 .into_iter()
                 .find(|whole| pointer.starts_with(&format!("{whole}/")))
             {
@@ -280,7 +284,7 @@ impl Editor {
                 }
                 edit
             }
-            "/hubs" => self.block(ui, pointer, (name, help), Lines::Json, language),
+            "/hubs" => self.hubs(ui, help, language),
             _ => self.simple(ui, pointer, name, help, unit, context),
         };
         if let Some(error) = self.errors.get(pointer) {
@@ -952,9 +956,6 @@ impl Lines {
                 })
                 .collect::<Vec<_>>()
                 .join("\n"),
-            (Lines::Json, value) if !value.is_null() => {
-                serde_json::to_string_pretty(value).unwrap_or_default()
-            }
             (_, value) => plain_text(value, language).unwrap_or_default(),
         }
     }
@@ -964,7 +965,6 @@ impl Lines {
 fn lines(pointer: &str) -> Lines {
     match pointer {
         "/site/horizon" => Lines::Horizon,
-        "/hubs" => Lines::Json,
         _ => Lines::One,
     }
 }
@@ -1000,13 +1000,6 @@ impl Entry<'_> {
         }
         let value = match self.lines {
             Lines::Horizon => horizon(text, language)?,
-            Lines::Json => serde_json::from_str(text).map_err(|error| {
-                tr!(
-                    language,
-                    "settings-enter-valid-json",
-                    error = error.to_string()
-                )
-            })?,
             Lines::One if has(self.definition, "integer") => {
                 text.parse::<i64>()
                     .map(Value::from)
@@ -1453,6 +1446,12 @@ mod tests {
     /// One row of the settings of a new profile, as a page draws it.
     fn drawn(pointer: &'static str, language: Language) -> Harness<'static, Operated> {
         let document = serde_json::to_value(ferrosky_profile::Settings::default()).unwrap();
+        let mut editor = Editor::new(ferrosky_profile::ProfileStore::json_schema(), document);
+        // Without an answer the editor of combined devices keeps saying that it searches.
+        editor.known = hubs::Known::Found(vec![(
+            ferrosky_proto::DeviceKindDto::SafetyMonitor,
+            hubs::tests::device("sim:safety:0", "Rain sensor"),
+        )]);
         let mut themed = false;
         let mut harness = Harness::builder().with_size([700.0, 700.0]).build_ui_state(
             move |ui, state: &mut Operated| {
@@ -1475,7 +1474,7 @@ mod tests {
                 state.edits.extend(left);
             },
             Operated {
-                editor: Editor::new(ferrosky_profile::ProfileStore::json_schema(), document),
+                editor,
                 edits: Vec::new(),
                 shown: true,
             },
@@ -1535,7 +1534,13 @@ mod tests {
                     wrong.push(format!("{pointer} {what}: {refusal}"));
                 }
             };
-            if pointer == "/filters" {
+            if pointer == "/hubs" {
+                harness.get_by_role(Role::ComboBox).click();
+                harness.run();
+                harness.get_by_label("Rain sensor").click();
+                harness.run();
+                check(&harness.state().edits, "add");
+            } else if pointer == "/filters" {
                 harness
                     .get_by_label(language.t("profile-filter-add"))
                     .click();
@@ -1581,13 +1586,12 @@ mod tests {
                     harness.run();
                     check(&harness.state().edits, &name);
                 }
-            } else if matches!(lines(pointer), Lines::Horizon | Lines::Json) {
-                let text = if lines(pointer) == Lines::Horizon {
-                    "0 13\n90,5 20\n360 13"
-                } else {
-                    r#"[{"id":"rain","kind":"safetyMonitor","name":"Rain","members":["sim:safety:0"]}]"#
-                };
-                write(&mut harness, Role::MultilineTextInput, text);
+            } else if lines(pointer) == Lines::Horizon {
+                write(
+                    &mut harness,
+                    Role::MultilineTextInput,
+                    "0 13\n90,5 20\n360 13",
+                );
                 // Leaving the page must not lose what was typed.
                 harness.state_mut().shown = false;
                 harness.run();

@@ -12,19 +12,28 @@
 
   interface Props {
     kind: Kind;
+    /** Another title, when the device is for another instance. */
+    title?: string;
     chosen: string | null | undefined;
     onchoose: (deviceId: string | null) => void;
     onclose: () => void;
+    /** Gives the chosen device an own name. */
+    onrename?: () => void;
   }
-  let { kind, chosen, onchoose, onclose }: Props = $props();
+  let { kind, title, chosen, onchoose, onclose, onrename }: Props = $props();
 
   const available = resource(
     async (signal) => {
       if (kind === "guider") return { items: [] as Schemas["DeviceDescriptorDto"][] };
       return await unwrap(api.GET("/devices/{kind}/available", { params: { path: { kind: pathOf(kind) } }, signal }));
     },
-    { topics: ["device.availableChanged"] },
+    { topics: ["device.availableChanged", "device.namesChanged"] },
   );
+
+  const backend = (id: string) => ({ onstep: "OnStep", ascom: "ASCOM", alpaca: "ASCOM Alpaca", indi: "INDI" })[id] ?? id;
+  /** A port that only may lead to the device says so. */
+  const labelOf = (item: Schemas["DeviceDescriptorDto"]) =>
+    item.unverified ? t("equipment.maybe", { name: item.displayName, driver: backend(item.backend) }) : item.displayName;
 
   let scanning = $state(false);
   let scanned = $state.raw<Schemas["DeviceDescriptorDto"][] | null>(null);
@@ -53,8 +62,8 @@
   });
 </script>
 
-<Dialog open title={t("equipment.chooseTitle", { device: t(`equipment.kind.${kind}`) })} closeLabel={t("equipment.close")} {onclose}>
-  <p class="muted">{t(session.can("admin") ? "equipment.chooseSaves" : "equipment.chooseNotSaved")}</p>
+<Dialog open title={title ?? t("equipment.chooseTitle", { device: t(`equipment.kind.${kind}`) })} closeLabel={t("equipment.close")} {onclose}>
+  {#if !title}<p class="muted">{t(session.can("admin") ? "equipment.chooseSaves" : "equipment.chooseNotSaved")}</p>{/if}
   {#if kind === "guider"}
     {#each guiders as source (source)}
       <Button block variant={chosen === `guider:${source}` ? "primary" : "secondary"} {...reason ? { disabledReason: reason } : {}} onclick={() => onchoose(`guider:${source}`)}>{t(`equipment.guider.${source}`)}</Button>
@@ -65,7 +74,7 @@
       {#if items.length === 0}<p role="status">{t("equipment.noDevicesFound")}</p>{/if}
       {#each items as item (item.id)}
         <Button block variant={chosen === item.id ? "primary" : "secondary"} {...item.claimedBy ? { disabledReason: t("equipment.inUseBy", { instance: item.claimedBy.instance }) } : reason ? { disabledReason: reason } : {}} onclick={() => onchoose(item.id)}>
-          <span class="item">{item.displayName}<small>{item.backend}{item.claimedBy ? ` · ${t("equipment.inUseBy", { instance: item.claimedBy.instance })}` : ""}</small></span>
+          <span class="item">{labelOf(item)}{#if item.unverified}<small>{t("equipment.maybeHelp")}</small>{/if}<small>{backend(item.backend)}{item.claimedBy ? ` · ${t("equipment.inUseBy", { instance: item.claimedBy.instance })}` : ""}</small></span>
         </Button>
       {/each}
     {:else if available.error}
@@ -73,6 +82,9 @@
     {:else}
       <Skeleton label={t("equipment.loading")} />
     {/if}
+  {/if}
+  {#if onrename}
+    <Button block onclick={onrename}>{t("equipment.name.rename")}</Button>
   {/if}
   {#if chosen && session.can("admin")}
     <Button block variant="ghost" onclick={() => onchoose(null)}>{t("equipment.noDevice")}</Button>

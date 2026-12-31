@@ -186,7 +186,7 @@ fn status_tools() -> Vec<ToolSpec> {
             "The report of the newest observing session: images per target and filter, total \
              exposure, median HFR, guiding RMS, autofocus runs, flips and safety events.",
             vec![],
-            one("getLatestSessionReport", json!({})),
+            one("getLatestSessionReport", json!({"details": false})),
         ),
         read(
             "get_events",

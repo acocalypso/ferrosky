@@ -276,7 +276,11 @@ pub async fn read(runner: &Runner<'_>, resolved: &Resolved) -> Result<Content, R
             image_content(runner.image(&args).await)
         }
         Resolved::Job(id) => operation(runner, "get_job", json!({"id": id})).await,
-        Resolved::Report(id) => operation(runner, "getSessionReport", json!({"id": id})).await,
+        Resolved::Report(id) => {
+            // The details hold every frame of a night: too much for a conversation.
+            let args = json!({"id": id, "details": false});
+            operation(runner, "getSessionReport", args).await
+        }
     }
 }
 

@@ -49,15 +49,18 @@ fn optional(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.to_owned())
 }
 
-/// Wire device descriptor, with empty optional strings omitted as null.
+/// Wire device descriptor with the user's own name, and empty optional strings omitted as null.
 #[must_use]
-pub fn descriptor(value: &DeviceDescriptor) -> DeviceDescriptorDto {
+pub fn descriptor(core: &CoreHandle, value: &DeviceDescriptor) -> DeviceDescriptorDto {
+    let own = core.device_names().get(&value.id);
     DeviceDescriptorDto {
+        renamed: own.is_some(),
+        unverified: value.unverified,
         id: value.id.clone(),
         kind: kind(value.kind),
         backend: value.backend.clone(),
         name: value.name.clone(),
-        display_name: value.display_name.clone(),
+        display_name: own.unwrap_or_else(|| value.display_name.clone()),
         description: optional(&value.description),
         driver_info: optional(&value.driver_info),
         driver_version: optional(&value.driver_version),
@@ -113,6 +116,7 @@ pub(super) fn disconnected<C, S>(slot: DeviceKind) -> DeviceStateDto<C, S> {
 }
 
 pub(super) fn from_state<C, S, WireCaps, WireStatus>(
+    core: &CoreHandle,
     value: DeviceState<C, S>,
     map_caps: impl FnOnce(&C) -> WireCaps,
     map_status: impl FnOnce(&S, Option<&C>) -> WireStatus,
@@ -130,7 +134,7 @@ pub(super) fn from_state<C, S, WireCaps, WireStatus>(
         last_error: value.last_error,
         last_error_reason,
         last_error_reason_args,
-        device: value.connected.then(|| descriptor(&value.device)),
+        device: value.connected.then(|| descriptor(core, &value.device)),
         capabilities: caps.map(map_caps),
         status: value
             .status
@@ -149,7 +153,7 @@ pub fn camera_state(core: &CoreHandle, slot: DeviceKind) -> CameraStateDto {
     let Some(camera) = camera.as_camera() else {
         return disconnected(slot);
     };
-    from_state(camera.state(), capabilities_dto, |status, _| {
+    from_state(core, camera.state(), capabilities_dto, |status, _| {
         let job = status.exposure.as_ref().and_then(|_| {
             let id = core.jobs().holder(&ResourceId(slot_name(slot)))?;
             core.jobs()
@@ -309,7 +313,7 @@ pub fn mount_state(core: &CoreHandle) -> MountStateDto {
     core.equipment().mount().map_or_else(
         || disconnected(DeviceKind::Mount),
         |handle| {
-            from_state(handle.state(), mount_caps, |status, _| {
+            from_state(core, handle.state(), mount_caps, |status, _| {
                 let mut dto = mount_status(status);
                 // The simulator stands somewhere else on purpose.
                 let real = !handle.descriptor().id.starts_with("sim:");
@@ -356,7 +360,7 @@ fn focuser_status(value: &FocuserStatus, caps: Option<&FocuserCaps>) -> FocuserS
 pub fn focuser_state(core: &CoreHandle) -> FocuserStateDto {
     core.equipment().focuser().map_or_else(
         || disconnected(DeviceKind::Focuser),
-        |handle| from_state(handle.state(), focuser_caps, focuser_status),
+        |handle| from_state(core, handle.state(), focuser_caps, focuser_status),
     )
 }
 
@@ -379,7 +383,7 @@ pub fn filter_wheel_state(core: &CoreHandle) -> FilterWheelStateDto {
     core.equipment().filter_wheel().map_or_else(
         || disconnected(DeviceKind::FilterWheel),
         |handle| {
-            from_state(handle.state(), wheel_caps, |status, caps| {
+            from_state(core, handle.state(), wheel_caps, |status, caps| {
                 let profile = core.profiles().active();
                 let filter = status
                     .slot
@@ -549,10 +553,15 @@ pub fn summaries(core: &CoreHandle) -> DevicesSummaryDto {
             });
             (selected.clone(), name)
         };
+        let own = device_id
+            .as_deref()
+            .and_then(|id| core.device_names().get(id));
         DeviceSummaryDto {
             kind: kind(slot),
             connected: summary.connected,
             device_id,
+            renamed: own.is_some(),
+            display_name: own.or_else(|| name.clone()),
             name,
             state: summary
                 .connected
@@ -578,6 +587,8 @@ pub fn summaries(core: &CoreHandle) -> DevicesSummaryDto {
             connected: true,
             device_id: Some(id.to_owned()),
             name: Some(name.to_owned()),
+            display_name: Some(name.to_owned()),
+            renamed: false,
             state: None,
             faulted: guide.state == ferrosky_guiding::GuiderState::Failed,
         }

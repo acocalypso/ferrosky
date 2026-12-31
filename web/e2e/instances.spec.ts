@@ -78,9 +78,15 @@ test.describe("instances and group", () => {
     await daemon.api("POST", "/system/instances", { name: "kamera-mit-einem-langen-namen-32" });
     await enter(page, "Instanzen auf diesem Rechner", "Anmelden");
     await expect(page.getByText("Läuft").nth(1)).toBeVisible({ timeout: 30_000 });
+    // Both instances want the same camera, chosen from here without opening the other one.
+    for (const name of [daemon.instance, "kamera-mit-einem-langen-namen-32"]) {
+      await daemon.api("PUT", `/system/instances/${name}/devices/camera`, { deviceId: "alpaca:http://192.168.1.20:11111/camera/0" });
+    }
     for (const theme of ["day", "dark", "night"]) {
       await page.evaluate((value) => localStorage.setItem("ferrosky.theme", value), theme);
       await page.reload();
+      await page.getByRole("button", { name: "Geräte von kamera-mit-einem-langen-namen-32" }).click();
+      await expect(page.getByText(/Nur eine Instanz kann es verbinden/).first()).toBeVisible();
       for (const size of SIZES) {
         await page.setViewportSize(size);
         await expect(page.getByRole("button", { name: "Gruppe einrichten" })).toBeVisible();
@@ -91,10 +97,13 @@ test.describe("instances and group", () => {
             .map((e) => `${e.tagName}.${e.className}`),
         );
         expect(wide, `${theme} ${size.width}`).toEqual([]);
-        if (SHOTS) await page.screenshot({ path: `${SHOTS}/instances-${theme}-${size.width}.png`, fullPage: true });
+        if (SHOTS) {
+          await page.setViewportSize({ width: size.width, height: 1600 });
+          await page.screenshot({ path: `${SHOTS}/instances-${theme}-${size.width}.png` });
+        }
       }
       const result = await new AxeBuilder({ page }).analyze();
-      expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+      expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`)).toEqual([]);
     }
   });
 });

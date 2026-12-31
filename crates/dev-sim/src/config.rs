@@ -80,6 +80,8 @@ pub struct CameraCfg {
     pub cooling_rate_c_s: f64,
     /// Report a mechanical shutter; omit for the default (cooled main cameras have one).
     pub mechanical_shutter: Option<bool>,
+    /// Light of the flat panel in red, green and blue as a colour camera sees it, 1 = nominal.
+    pub panel_color: [f32; 3],
 }
 
 impl Default for CameraCfg {
@@ -102,6 +104,7 @@ impl Default for CameraCfg {
             max_delta_c: 35.0,
             cooling_rate_c_s: 2.0,
             mechanical_shutter: None,
+            panel_color: [1.0; 3],
         }
     }
 }
@@ -200,6 +203,10 @@ pub struct MountCfg {
     pub tracking_offset: bool,
     /// The mount takes guide pulses (default true).
     pub pulse_guiding: bool,
+    /// Every attempt to park fails, as with a mount that lost its position.
+    pub park_fails: bool,
+    /// The daemon may only read this mount, as in a group whose leader owns it.
+    pub read_only: bool,
 }
 
 impl Default for MountCfg {
@@ -217,8 +224,19 @@ impl Default for MountCfg {
             alt_azimuth: false,
             tracking_offset: true,
             pulse_guiding: true,
+            park_fails: false,
+            read_only: false,
         }
     }
+}
+
+/// Dome model.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DomeCfg {
+    /// A roof that rolls off instead of a rotating dome: it only opens and closes, and parking
+    /// closes it.
+    pub roll_off_roof: bool,
 }
 
 /// Focuser model.
@@ -311,6 +329,8 @@ pub struct SimConfig {
     pub sky: SkyCfg,
     /// Mount.
     pub mount: MountCfg,
+    /// Dome.
+    pub dome: DomeCfg,
     /// Focuser.
     pub focuser: FocuserCfg,
     /// Filter wheel slots.
@@ -330,6 +350,7 @@ impl Default for SimConfig {
             guide_camera: CameraCfg::guide_default(),
             sky: SkyCfg::default(),
             mount: MountCfg::default(),
+            dome: DomeCfg::default(),
             focuser: FocuserCfg::default(),
             filters: default_filters(),
             filter_change_seconds: 0.5,

@@ -50,6 +50,10 @@ name = "m11_soak"
 path = "m11_soak.rs"
 
 [[test]]
+name = "night_soak"
+path = "night_soak.rs"
+
+[[test]]
 name = "s1_scheduler"
 path = "s1_scheduler.rs"
 

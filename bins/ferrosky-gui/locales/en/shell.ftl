@@ -211,3 +211,5 @@ shell-room-critical = Space is almost used up. Delete old images or choose anoth
 shell-job-observatory-open = Opening the observatory
 shell-job-observatory-secure = Securing the observatory
 shell-job-observatory-stop = Stopping everything
+shell-why-sequence = A sequence is running and uses the equipment. Stop it first or wait until it has finished.
+shell-why-flats = The flat wizard is running and uses the equipment. Wait until it has finished.

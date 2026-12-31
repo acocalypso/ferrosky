@@ -132,13 +132,14 @@ async function fakeRoutes(page: Page) {
       settings: { kind: "ntfy", server: "https://ntfy.sh", topic: "sterne", token: { set: true } },
     },
   ];
+  let reports = { language: "en", savePage: true, attachPage: true };
   let secured = false;
   await page.route("**/api/v1/system/capabilities", async (route) => {
     const response = await route.fetch();
     await json(route, {
       ...((await response.json()) as object),
       pluginsAvailable: true,
-      notificationChannels: ["ntfy", "pushover", "discord", "webhook"],
+      notificationChannels: ["ntfy", "pushover", "discord", "webhook", "email"],
     });
   });
   const record = (route: Route) => {
@@ -179,6 +180,13 @@ async function fakeRoutes(page: Page) {
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
     const method = route.request().method();
     if (path === "/notifications/deliveries") return json(route, { items: [], nextCursor: null, counters: {} });
+    if (path === "/notifications/report-settings") {
+      if (method === "PUT") {
+        record(route);
+        reports = route.request().postDataJSON() as typeof reports;
+      }
+      return json(route, reports);
+    }
     if (method === "GET") return json(route, { items: channels });
     record(route);
     if (path.endsWith("/test")) {
@@ -497,6 +505,43 @@ test.describe("system", () => {
     await shot(page, "safety-result");
     expect(await overflow(page)).toEqual([]);
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("fake routes: an email channel and the settings of the night reports", async ({ page }) => {
+    const writes = await fakeRoutes(page);
+    await page.setViewportSize(SIZES[0]!);
+    await prefer(page, "locale", "de");
+    await page.goto(`${daemon.url}/#/system/notifications`);
+    await page.getByRole("radio", { name: "Deutsch" }).click();
+    await expect.poll(() => writes.at(-1)?.body).toEqual({ language: "de", savePage: true, attachPage: true });
+    await page.getByRole("switch", { name: /^Jeden Bericht/ }).click();
+    await expect.poll(() => writes.at(-1)?.body).toEqual({ language: "de", savePage: false, attachPage: true });
+
+    await page.getByText("Kanal hinzufügen").click();
+    await page.getByRole("button", { name: /^Dienst/ }).click();
+    await page.getByRole("option", { name: "E-Mail" }).click();
+    const field = (name: string) => page.getByRole("textbox", { name });
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Post");
+    await field("Mailserver (SMTP)").fill("smtp.example.org");
+    await page.getByRole("radio", { name: "STARTTLS" }).click();
+    await field("Port (optional)").fill("587");
+    await field("Benutzername (optional)").fill("ich");
+    await page.getByLabel("Passwort (optional)").fill("geheim");
+    await field("Empfänger").fill("a@example.org, b@example.org");
+    await expect(page.getByText("Der Benutzername ist keine E-Mail-Adresse", { exact: false })).toBeVisible();
+    await shot(page, "notifications-email");
+    expect(await violations(page)).toEqual([]);
+    expect(await overflow(page)).toEqual([]);
+    await field("Absender (Standard: der Benutzername)").fill("ich@example.org");
+    await page.getByRole("button", { name: "Kanal speichern" }).click();
+    await expect(page.getByText("Kanal angelegt.")).toBeVisible();
+    expect(writes.at(-1)?.body).toEqual({
+      name: "Post",
+      settings: {
+        kind: "email", server: "smtp.example.org", security: "startTls", port: 587, username: "ich",
+        password: "geheim", from: "ich@example.org", to: ["a@example.org", "b@example.org"],
+      },
+    });
   });
 
   test("fake routes: an update is confirmed, followed over the restart and reported", async ({ page }) => {

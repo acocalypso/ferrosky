@@ -77,8 +77,8 @@ fn render(app: &mut App, output: &std::path::Path) {
         // The table starts with its initial-error rows; all of them must be on screen.
         let rows: Vec<_> = harness
             .query_all_by_label_contains(match language {
-                Language::English => "Initial",
-                Language::German => "Anfang",
+                Language::English => "at the start",
+                Language::German => "am Start",
             })
             .collect();
         if rows.len() != 3 {
@@ -114,7 +114,7 @@ fn render(app: &mut App, output: &std::path::Path) {
 }
 
 /// The renders: theme, language, size and file name.
-fn shots() -> [(Theme, Language, f32, f32, &'static str, &'static str); 6] {
+fn shots() -> [(Theme, Language, f32, f32, &'static str, &'static str); 7] {
     [
         (
             Theme::Day,
@@ -123,6 +123,14 @@ fn shots() -> [(Theme, Language, f32, f32, &'static str, &'static str); 6] {
             720.0,
             "polar-day-en-1280x720",
             "Total error against tolerance",
+        ),
+        (
+            Theme::Day,
+            Language::German,
+            1280.0,
+            720.0,
+            "polar-day-de-1280x720",
+            "Gesamtfehler gegen Toleranz",
         ),
         (
             Theme::Night,

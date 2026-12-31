@@ -85,6 +85,14 @@ pub struct TemperatureMetricsDto {
     pub temperature_c: f32,
 }
 
+/// Practise with simulated devices.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PracticeRequest {
+    /// `true` fills the empty equipment slots with simulated devices, `false` removes them.
+    pub enabled: bool,
+}
+
 /// Platform capabilities and deployment settings for the current instance.
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +100,10 @@ pub struct TemperatureMetricsDto {
 pub struct SystemCapabilitiesDto {
     /// Whether simulator devices were enabled at startup.
     pub simulator_enabled: bool,
+    /// Whether a client switched the simulated devices on with `PUT /system/practice`. `false`
+    /// with an enabled simulator means the command line or the configuration file did.
+    #[serde(default)]
+    pub practice: bool,
     /// Whether the daemon registered its network Alpaca backend.
     pub alpaca_enabled: bool,
     /// Whether the daemon registered the local Windows ASCOM backend.

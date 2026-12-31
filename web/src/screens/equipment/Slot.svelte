@@ -7,13 +7,16 @@
   import { resource } from "$core/resource.svelte";
   import { Badge, Button, Icon, confirm } from "$ui";
   import DeviceDialog from "./DeviceDialog.svelte";
-  import { guiderSource, ICON, pathOf, type Kind } from "./kinds";
+  import RenameDialog from "./RenameDialog.svelte";
+  import { driverName, guiderSource, ICON, pathOf, type Kind } from "./kinds";
   import { connect, disconnect, rig } from "./rig.svelte";
 
   interface Props {
     kind: Kind;
     connected: boolean;
     faulted: boolean;
+    /** The own name of the chosen device, also while no search has found it. */
+    own: string | null;
     /** The connected device's name, when the daemon knows it. */
     name: string | null | undefined;
     chosen: string | null | undefined;
@@ -25,32 +28,25 @@
     onchoose: (deviceId: string | null) => Promise<boolean>;
     onshow: () => void;
   }
-  let { kind, connected, faulted, name, chosen, value, lastError, inUse, reason, onchoose, onshow }: Props = $props();
+  let { kind, connected, faulted, own, name, chosen, value, lastError, inUse, reason, onchoose, onshow }: Props = $props();
 
   const found = resource(
     async (signal) =>
       kind === "guider"
         ? null
         : await unwrap(api.GET("/devices/{kind}/available", { params: { path: { kind: pathOf(kind) } }, signal })),
-    { topics: ["device.availableChanged"] },
+    { topics: ["device.availableChanged", "device.namesChanged"] },
   );
   let choosing = $state(false);
+  let renaming = $state(false);
+  const choice = $derived(found.data?.items.find((d) => d.id === chosen));
 
   const chosenName = $derived.by(() => {
     if (!chosen) return null;
     const source = guiderSource(chosen);
     if (kind === "guider" && source) return t(`equipment.guider.${source}`);
-    return found.data?.items.find((d) => d.id === chosen)?.displayName ?? driverName(chosen);
+    return own ?? choice?.displayName ?? driverName(chosen);
   });
-  /** Until a search has found the device, name its driver instead of the technical id. */
-  function driverName(id: string): string {
-    const [driver = "", ...rest] = id.split(":");
-    if (driver === "sim") return t("equipment.driver.sim");
-    const readable = rest.join(":");
-    // The address of the server says more than the number of the device on it.
-    if (driver === "alpaca") return ["Alpaca", /:\/\/([^/]+)/.exec(readable)?.[1]].filter(Boolean).join(", ");
-    return readable ? `${readable} (${driver.toUpperCase()})` : id;
-  }
   const label = $derived(t(`equipment.kind.${kind}`));
   const busy = $derived(rig.busy[kind] === true);
   const error = $derived(rig.errors[kind]);
@@ -122,7 +118,11 @@
 </li>
 
 {#if choosing}
-  <DeviceDialog {kind} {chosen} onchoose={choose} onclose={() => (choosing = false)} />
+  <DeviceDialog {kind} {chosen} onchoose={choose} onclose={() => (choosing = false)}
+    {...chosen && kind !== "guider" ? { onrename: () => { choosing = false; renaming = true; } } : {}} />
+{/if}
+{#if renaming && chosen}
+  <RenameDialog {kind} deviceId={chosen} {own} driver={choice?.name} onclose={() => (renaming = false)} />
 {/if}
 
 <style>

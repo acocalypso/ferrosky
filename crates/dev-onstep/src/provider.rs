@@ -50,6 +50,32 @@ pub struct UsbPort {
     pub vid: u16,
     /// USB product ID.
     pub pid: u16,
+    /// Product name from the USB descriptor or the driver of the system.
+    pub product: Option<String>,
+}
+
+/// What the name of a USB product says about the device behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Behind {
+    /// The product calls itself `OnStep`.
+    OnStep,
+    /// A cable or device made for something else.
+    Other,
+    /// Only the name of a chip, or nothing.
+    Unknown,
+}
+
+fn behind(product: Option<&str>) -> Behind {
+    let name = product.unwrap_or_default().to_lowercase();
+    // EQDIR cables and Sky-Watcher's own USB ports speak the protocol of their motor controllers.
+    let others = ["eqdir", "eqmod", "sky-watcher", "skywatcher", "synscan"];
+    if name.contains("onstep") {
+        Behind::OnStep
+    } else if others.iter().any(|other| name.contains(other)) {
+        Behind::Other
+    } else {
+        Behind::Unknown
+    }
 }
 
 /// Whether an `OnStep` board may sit behind this USB ID. The chips are generic, so many other
@@ -65,8 +91,8 @@ type Scanner = dyn Fn() -> Vec<UsbPort> + Send + Sync;
 ///
 /// Discovery lists the USB serial ports whose chip `OnStep` boards use, without opening them:
 /// the same chips sit in focusers, flat panels and weather stations, and opening a port or
-/// sending bytes could reset or move those. What answers is checked when the user connects. Any
-/// other mount is opened by ID, `onstep:serial:<port>` or `onstep:tcp:<host>:<port>`.
+/// sending bytes could reset or move those. Such a port carries the name of its USB product and is
+/// marked as unverified; what answers is checked when the user connects. Any other mount is opened by ID, `onstep:serial:<port>` or `onstep:tcp:<host>:<port>`.
 pub struct OnStepProvider {
     scan: Arc<Scanner>,
 }
@@ -108,6 +134,7 @@ fn system_ports() -> Vec<UsbPort> {
                 port: port.port_name,
                 vid: usb.vid,
                 pid: usb.pid,
+                product: usb.product,
             }),
             _ => None,
         })
@@ -176,6 +203,31 @@ fn descriptor(address: &Address, kind: DeviceKind) -> DeviceDescriptor {
     descriptor
 }
 
+/// A port that discovery found: its name says what is known, not what is hoped for.
+fn found(port: UsbPort, kind: DeviceKind) -> Option<DeviceDescriptor> {
+    let behind = behind(port.product.as_deref());
+    if behind == Behind::Other || !is_candidate(port.vid, port.pid) {
+        return None;
+    }
+    let name = port.port.clone();
+    let mut descriptor = descriptor(&Address::Serial(port.port), kind);
+    if behind == Behind::Unknown {
+        let product = port.product.filter(|product| !product.trim().is_empty());
+        let product = product.as_deref().map_or("USB serial port", str::trim);
+        // Windows puts the port into the name of the product.
+        descriptor.name = if product.contains(&name) {
+            product.to_owned()
+        } else {
+            format!("{product} ({name})")
+        };
+        descriptor.display_name.clone_from(&descriptor.name);
+        descriptor.description =
+            format!("An OnStep mount may be connected to {name}. Connecting checks it.");
+        descriptor.unverified = true;
+    }
+    Some(descriptor)
+}
+
 /// One key per physical port, the same as the other native serial drivers use.
 fn claim(address: &Address) -> String {
     match address {
@@ -209,8 +261,7 @@ impl DeviceProvider for OnStepProvider {
                 })?;
             Ok(ports
                 .into_iter()
-                .filter(|port| is_candidate(port.vid, port.pid))
-                .map(|port| descriptor(&Address::Serial(port.port), kind))
+                .filter_map(|port| found(port, kind))
                 .collect())
         })
     }
@@ -226,7 +277,7 @@ impl DeviceProvider for OnStepProvider {
         parse_id(id).map(|address| descriptor(&address, kind))
     }
 
-    fn open(&self, ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
+    fn open(&self, mut ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
         Box::pin(async move {
             if ctx.kind != DeviceKind::Mount {
                 return Err(DeviceError::not_supported("this device kind over OnStep"));
@@ -237,6 +288,14 @@ impl DeviceProvider for OnStepProvider {
                     format!("unknown OnStep device {}", ctx.descriptor.id),
                 )
             })?;
+            if ctx.descriptor.unverified {
+                // Only a controller that answers like OnStep gets connected.
+                let verified = descriptor(&address, ctx.kind);
+                ctx.descriptor.name = verified.name;
+                ctx.descriptor.display_name = verified.display_name;
+                ctx.descriptor.description = verified.description;
+                ctx.descriptor.unverified = false;
+            }
             let driver = OnStepMount::new(address, ctx.clock.clone());
             Ok(spawn_mount(driver, ctx).into())
         })
@@ -252,7 +311,42 @@ mod tests {
             port: port.into(),
             vid,
             pid,
+            product: None,
         }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_port_is_not_called_onstep() {
+        let provider = OnStepProvider::with_scanner(|| {
+            let named = |name: &str, product: &str| UsbPort {
+                product: Some(product.into()),
+                ..port(name, 0x0403, 0x6001)
+            };
+            vec![
+                named("/dev/ttyUSB0", "FT232R USB UART"),
+                named("/dev/ttyUSB1", "EQDIR Stick"),
+                named("/dev/ttyUSB2", "OnStepX"),
+                named("COM7", "USB-SERIAL CH340 (COM7)"),
+                port("/dev/ttyUSB3", 0x0403, 0x6001),
+            ]
+        });
+        let found = provider.discover(DeviceKind::Mount).await.unwrap();
+        let names: Vec<_> = found
+            .iter()
+            .map(|d| (d.name.as_str(), d.unverified))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("FT232R USB UART (/dev/ttyUSB0)", true),
+                ("OnStep (/dev/ttyUSB2)", false),
+                ("USB-SERIAL CH340 (COM7)", true),
+                ("USB serial port (/dev/ttyUSB3)", true),
+            ]
+        );
+        // A profile that names the cable's port still opens it.
+        let id = "onstep:serial:/dev/ttyUSB1";
+        assert!(provider.resolve(DeviceKind::Mount, id).is_some());
     }
 
     #[tokio::test]

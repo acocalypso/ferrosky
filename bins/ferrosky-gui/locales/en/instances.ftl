@@ -1,7 +1,7 @@
 ## instances
 
 instances-title = Instances on this computer
-instances-intro = For several cameras on one mount, each camera gets an instance of its own with its own filter wheel, focuser and sequence.
+instances-intro = An instance runs one telescope or camera with its own devices, its own profile and its own sequence. Devices shows for each instance what belongs to it, and lets you change it.
 instances-unsupported = This Ferrosky cannot start further instances.
 instances-here = This instance
 instances-main = Main instance
@@ -82,3 +82,25 @@ instances-name-missing = Enter a name first.
 instances-group-name-missing = Enter a name for the group first.
 instances-group-code-missing = Paste the code first.
 instances-group-alone = No other instance is ticked. Tick one, or set up the group and invite another computer afterwards.
+instances-devices = Devices of { $name }
+instances-short-devices = Devices
+instances-no-devices = No devices chosen yet.
+instances-devices-unknown = The devices of this instance cannot be read at the moment.
+instances-profile = Profile { $profile }
+instances-connected = Connected
+instances-shared = { $device } is also chosen in { $instances }. Only one instance can connect it.
+instances-change = Change
+instances-change-named = Change { $kind } of { $name }
+instances-add-device = Choose another device
+instances-disconnect-first = To change a connected device, disconnect it in its instance first.
+instances-devices-foreign = Ferrosky did not start this instance. Open it to change its devices.
+instances-devices-wait = You can change devices once the instance runs or is stopped.
+instances-drivers-own = Set up INDI and Alpaca servers in each instance itself.
+instances-open-devices = Open the device page
+instances-open-devices-named = Open the device page of { $name }
+instances-choose-for = { $kind } for { $name }
+instances-choose-search = Search again
+instances-choose-searching = Searching for devices
+instances-choose-none = No device of this kind found. Check power and cable, then search again.
+instances-choose-clear = No device
+instances-in-use = Connected in { $instance }

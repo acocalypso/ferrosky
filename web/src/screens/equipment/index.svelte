@@ -34,6 +34,7 @@
   } from "./live.svelte";
   import MountCard from "./MountCard.svelte";
   import { pending } from "./connect";
+  import Practice from "./Practice.svelte";
   import ProfileBar from "./ProfileBar.svelte";
   import { cancelConnect, connectEverything, rig } from "./rig.svelte";
   import RotatorCard from "./RotatorCard.svelte";
@@ -44,8 +45,9 @@
   import WeatherCard from "./WeatherCard.svelte";
 
   const devices = resource((signal) => unwrap(api.GET("/devices", { signal })), {
-    topics: ["device.connected", "device.disconnected", "device.faulted", "profile.activated", "settings.changed"],
+    topics: ["device.connected", "device.disconnected", "device.faulted", "device.namesChanged", "profile.activated", "settings.changed"],
   });
+  const names = resource((signal) => unwrap(api.GET("/devices/names", { signal })), { topics: ["device.namesChanged"] });
   const profile = resource((signal) => unwrap(api.GET("/profiles/active", { signal })), {
     topics: ["profile.activated", "settings.changed"],
   });
@@ -226,10 +228,11 @@
         kind={slot.kind}
         connected={slot.connected}
         faulted={summaries[slot.kind].faulted}
-        name={slot.kind === "guider" ? null : summaries[slot.kind].name}
+        own={names.data?.names[slot.deviceId ?? ""] ?? null}
+        name={slot.kind === "guider" ? null : (summaries[slot.kind].displayName ?? summaries[slot.kind].name)}
         chosen={slot.deviceId}
         value={slot.kind === "guider" ? (guider.data ? t(`equipment.guiderState.${guider.data.state}`) : "") : keyValue(slot.kind, states[slot.kind].data?.status)}
-        lastError={slot.kind === "guider" ? guider.data?.lastError : deviceError(slot.kind)}
+        lastError={slot.kind === "guider" ? (guider.data?.lastError ? t("guiding.failed") : null) : deviceError(slot.kind)}
         inUse={sequenceRunning || running.some((j) => j.resources.includes(slot.kind))}
         {reason}
         onchoose={(id) => choose(slot.kind, id)}
@@ -246,6 +249,7 @@
   {/if}
 
   <DriverSetup />
+  <Practice connected={connected.length > 0} {sequenceRunning} />
 
   <div class="cards">
     {#each connected as slot (slot.kind)}

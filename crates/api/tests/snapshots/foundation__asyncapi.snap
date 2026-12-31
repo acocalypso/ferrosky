@@ -71,6 +71,9 @@ expression: doc
         "device.faulted": {
           "$ref": "#/components/messages/device.faulted"
         },
+        "device.namesChanged": {
+          "$ref": "#/components/messages/device.namesChanged"
+        },
         "device.state": {
           "$ref": "#/components/messages/device.state"
         },
@@ -277,6 +280,9 @@ expression: doc
         },
         "sequence.state": {
           "$ref": "#/components/messages/sequence.state"
+        },
+        "sequence.warning": {
+          "$ref": "#/components/messages/sequence.warning"
         },
         "settings.changed": {
           "$ref": "#/components/messages/settings.changed"
@@ -898,6 +904,39 @@ expression: doc
         "summary": "A device faulted",
         "title": "device.faulted",
         "x-ferrosky-class": "discrete"
+      },
+      "device.namesChanged": {
+        "contentType": "application/json",
+        "name": "device.namesChanged",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/EmptyEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "device.namesChanged"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A device got another name of its own (GET /devices/names)",
+        "title": "device.namesChanged",
+        "x-ferrosky-class": "state"
       },
       "device.state": {
         "contentType": "application/json",
@@ -3176,6 +3215,39 @@ expression: doc
         "title": "sequence.state",
         "x-ferrosky-class": "discrete"
       },
+      "sequence.warning": {
+        "contentType": "application/json",
+        "name": "sequence.warning",
+        "payload": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "data": {
+              "$ref": "openapi.json#/components/schemas/SequenceWarningEvent"
+            },
+            "seq": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "topic": {
+              "const": "sequence.warning"
+            }
+          },
+          "required": [
+            "seq",
+            "at",
+            "topic",
+            "data"
+          ],
+          "type": "object"
+        },
+        "summary": "A running sequence goes on, but needs attention",
+        "title": "sequence.warning",
+        "x-ferrosky-class": "discrete"
+      },
       "settings.changed": {
         "contentType": "application/json",
         "name": "settings.changed",
@@ -3348,6 +3420,9 @@ expression: doc
           "$ref": "#/channels/events/messages/device.usbChanged"
         },
         {
+          "$ref": "#/channels/events/messages/device.namesChanged"
+        },
+        {
           "$ref": "#/channels/events/messages/job.progress"
         },
         {
@@ -3511,6 +3586,9 @@ expression: doc
         },
         {
           "$ref": "#/channels/events/messages/sequence.node"
+        },
+        {
+          "$ref": "#/channels/events/messages/sequence.warning"
         },
         {
           "$ref": "#/channels/events/messages/autofocus.point"

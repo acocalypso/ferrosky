@@ -13,6 +13,7 @@ use axum::{
 use ferrosky_app::{
     Core, CoreHandle, CoreOptions, InstanceIdentity,
     config::DaemonConfig,
+    events::Event,
     jobs::{JobStateKind, ResourceId},
     logging,
     paths::Roots,
@@ -21,7 +22,7 @@ use ferrosky_app::{
 };
 use ferrosky_core::kind::DeviceKind;
 use ferrosky_equipment::state::{CoverState, ShutterState};
-use ferrosky_proto::Scope;
+use ferrosky_proto::{Scope, SequenceWarningKind};
 use ferrosky_sequencer::{Node, SequenceDoc};
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
@@ -38,6 +39,11 @@ struct Rig {
 
 impl Rig {
     async fn new() -> Self {
+        Self::with(json!({})).await
+    }
+
+    /// `sim` adds to the configuration of the simulator.
+    async fn with(sim: Value) -> Self {
         let root = tempfile::tempdir().unwrap();
         let paths = Roots::under(root.path()).paths("routes-observatory");
         paths.ensure_dirs().unwrap();
@@ -46,10 +52,14 @@ impl Rig {
         config.ascom.enabled = false;
         config.security.trust_loopback = false;
         config.paths.claim_runtime_dir = Some(root.path().join("claims"));
-        config.sim = Some(json!({
+        let mut simulator = json!({
             "camera": {"width": 128, "height": 96},
             "safety": {"unsafeFlagFile": root.path().join("unsafe.flag")},
-        }));
+        });
+        if let (Value::Object(all), Value::Object(more)) = (&mut simulator, sim) {
+            all.extend(more);
+        }
+        config.sim = Some(simulator);
         let log = logging::init(&paths, &config.log, false);
         let (tokens, admin) = TokenStore::open(&paths.tokens_file).unwrap();
         let mut options = CoreOptions::new(
@@ -635,5 +645,440 @@ async fn unsafe_weather_closes_the_dome_during_a_slew() {
     let mount = rig.core.equipment().mount().unwrap();
     assert!(mount.state().status.unwrap().at_park);
     assert!(!following(&rig).await);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+fn light(seconds: f64) -> Node {
+    let mut node = Node::new("imaging.takeExposure");
+    node.params.insert("exposureS".into(), json!(seconds));
+    node
+}
+
+async fn start(rig: &Rig, root: Node) -> Value {
+    let doc = json!(SequenceDoc::new(root));
+    let (status, body) = rig.admin(Method::POST, "/sequencer/load", Some(doc)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, job) = rig
+        .admin(Method::POST, "/sequencer/start", Some(json!({})))
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{job}");
+    job
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_lights_under_a_closed_dome_after_unsafe_conditions() {
+    let rig = Rig::new().await;
+    rig.connect(&NIGHT).await;
+    rig.connect(&[DeviceKind::Camera]).await;
+    rig.interlocks(&json!({"closeOnUnsafe": true, "parkMountBeforeClosing": true}));
+    let done = open(&rig, json!({})).await;
+    assert_eq!(done["state"], "succeeded", "{done}");
+
+    let mut root = Node::new("container.sequential");
+    root.triggers = vec![Node::new("trigger.triggerOnUnsafe")];
+    root.items = (0..8).map(|_| light(1.0)).collect();
+    let job = start(&rig, root).await;
+
+    rig.until("the first light", || {
+        !rig.core.imaging().catalog().is_empty()
+    })
+    .await;
+    rig.weather(false).await;
+    rig.until("the shutter", || {
+        rig.shutter() == Some(ShutterState::Closed)
+    })
+    .await;
+    let closed_at = rig.core.imaging().catalog().len();
+    rig.weather(true).await;
+
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(rig.shutter(), Some(ShutterState::Closed));
+    assert_eq!(rig.core.imaging().catalog().len(), closed_at, "{done}");
+    assert_ne!(done["state"], "succeeded", "{done}");
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_autofocus_does_not_run_before_every_light() {
+    let rig = Rig::new().await;
+    rig.connect(&[DeviceKind::Camera, DeviceKind::Focuser])
+        .await;
+    let mut trigger = Node::new("trigger.autofocusAfterExposures");
+    trigger.params.insert("count".into(), json!(3));
+    let mut root = Node::new("container.sequential");
+    root.triggers = vec![trigger];
+    root.items = (0..9).map(|_| light(0.1)).collect();
+    let job = start(&rig, root).await;
+
+    let id: Uuid = job["id"].as_str().unwrap().parse().unwrap();
+    rig.core.jobs().wait(id, Duration::from_secs(200)).await;
+    let runs = rig.core.jobs().list(None, Some("autofocus.run"));
+    assert!(!runs.is_empty());
+    assert!(runs.iter().all(|run| run.state == JobStateKind::Failed));
+    assert!(runs.len() <= 2, "{} autofocus runs", runs.len());
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+/// Runs ten lights with `trigger` and a camera whose autofocus always fails, and counts the runs.
+async fn failing_autofocus(trigger: Node, filters: [&str; 2]) -> usize {
+    let rig = Rig::new().await;
+    rig.connect(&[
+        DeviceKind::Camera,
+        DeviceKind::Focuser,
+        DeviceKind::FilterWheel,
+    ])
+    .await;
+    let mut root = Node::new("container.sequential");
+    root.triggers = vec![trigger];
+    root.items = (0..10)
+        .map(|i| {
+            let mut light = light(0.1);
+            // The first five with one filter, then the other one.
+            light.params.insert("filter".into(), json!(filters[i / 5]));
+            light
+        })
+        .collect();
+    let job = start(&rig, root).await;
+    let id: Uuid = job["id"].as_str().unwrap().parse().unwrap();
+    rig.core.jobs().wait(id, Duration::from_secs(200)).await;
+    let runs = rig.core.jobs().list(None, Some("autofocus.run"));
+    assert!(runs.iter().all(|run| run.state == JobStateKind::Failed));
+    let taken = rig.core.imaging().catalog().len();
+    assert!(taken >= 10, "{taken} pictures");
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+    runs.len()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_autofocus_after_a_time_waits_before_the_next_one() {
+    let mut trigger = Node::new("trigger.autofocusAfterTime");
+    // Due before every light but the first.
+    trigger.params.insert("minutes".into(), json!(0.001));
+    let runs = failing_autofocus(trigger, ["L", "L"]).await;
+    assert!((1..=2).contains(&runs), "{runs} autofocus runs");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_autofocus_after_a_filter_change_may_try_the_next_filter_at_once() {
+    let trigger = Node::new("trigger.autofocusAfterFilterChange");
+    let runs = failing_autofocus(trigger, ["L", "R"]).await;
+    // Once per filter, and at most one more after five lights with the same one.
+    assert!((1..=3).contains(&runs), "{runs} autofocus runs");
+}
+
+/// Runs lights until the first one is saved, then turns the weather bad until the dome is closed.
+async fn interrupted(rig: &Rig, triggers: Vec<Node>, rules: Value) -> (Value, usize) {
+    rig.connect(&NIGHT).await;
+    rig.connect(&[DeviceKind::Camera]).await;
+    rig.interlocks(&json!({"closeOnUnsafe": true, "parkMountBeforeClosing": true}));
+    rig.interlocks(&rules);
+    let done = open(rig, json!({})).await;
+    assert_eq!(done["state"], "succeeded", "{done}");
+    let mut root = Node::new("container.sequential");
+    root.triggers = triggers;
+    root.items = (0..6).map(|_| light(0.5)).collect();
+    let job = start(rig, root).await;
+    rig.until("the first light", || {
+        !rig.core.imaging().catalog().is_empty()
+    })
+    .await;
+    rig.weather(false).await;
+    rig.until("the shutter", || {
+        rig.shutter() == Some(ShutterState::Closed)
+    })
+    .await;
+    (job, rig.core.imaging().catalog().len())
+}
+
+fn warnings(rig: &Rig, kind: SequenceWarningKind) -> usize {
+    rig.core
+        .journal()
+        .after(0)
+        .unwrap()
+        .iter()
+        .filter(|(_, entry)| {
+            matches!(&entry.event, Event::SequenceWarning(warning) if warning.kind == kind)
+        })
+        .count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sequence_reopens_the_dome_when_the_user_wants_it() {
+    let rig = Rig::new().await;
+    let (job, before) = interrupted(
+        &rig,
+        vec![Node::new("trigger.triggerOnUnsafe")],
+        json!({"reopenAfterUnsafe": true, "reopenDelayMin": 0}),
+    )
+    .await;
+    let mount = rig.core.equipment().mount().unwrap();
+    rig.until("the parked mount", || {
+        mount.state().status.is_some_and(|status| status.at_park)
+    })
+    .await;
+    rig.weather(true).await;
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "succeeded", "{done}");
+    assert_eq!(rig.shutter(), Some(ShutterState::Open));
+    assert!(rig.core.imaging().catalog().len() > before);
+    let status = mount.state().status.unwrap();
+    assert!(!status.at_park && status.tracking);
+    assert!(following(&rig).await);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn weather_that_turns_bad_during_reopening_closes_the_dome_again() {
+    let rig = Rig::new().await;
+    let (job, before) = interrupted(
+        &rig,
+        vec![Node::new("trigger.triggerOnUnsafe")],
+        json!({"reopenAfterUnsafe": true, "reopenDelayMin": 0}),
+    )
+    .await;
+    rig.weather(true).await;
+    rig.until("the opening shutter", || {
+        rig.shutter() != Some(ShutterState::Closed)
+    })
+    .await;
+    rig.weather(false).await;
+    rig.until("the closed shutter", || {
+        rig.shutter() == Some(ShutterState::Closed)
+    })
+    .await;
+    assert!(rig.core.imaging().catalog().len() <= before + 1);
+    // Safe once more: it goes on where it stopped.
+    rig.weather(true).await;
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "succeeded", "{done}");
+    assert_eq!(rig.shutter(), Some(ShutterState::Open));
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn weather_that_changes_quickly_never_leaves_lights_under_a_closed_dome() {
+    let rig = Rig::new().await;
+    // No trigger at all: only the check before a light notices the change.
+    let (job, before) = interrupted(&rig, Vec::new(), json!({})).await;
+    for safe in [true, false, true] {
+        rig.weather(safe).await;
+    }
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_ne!(done["state"], "succeeded", "{done}");
+    assert_eq!(rig.shutter(), Some(ShutterState::Closed));
+    // The exposure that ran while the dome closed may still be saved.
+    assert!(rig.core.imaging().catalog().len() <= before + 1);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dome_that_a_person_closed_stays_closed() {
+    let rig = Rig::new().await;
+    let (job, _) = interrupted(
+        &rig,
+        vec![Node::new("trigger.triggerOnUnsafe")],
+        json!({"reopenAfterUnsafe": true, "reopenDelayMin": 0}),
+    )
+    .await;
+    // Closing it by hand takes it over from the daemon.
+    rig.moves(CLOSE).await;
+    rig.weather(true).await;
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_ne!(done["state"], "succeeded", "{done}");
+    assert_eq!(rig.shutter(), Some(ShutterState::Closed));
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_dome_the_sequence_goes_on_when_it_is_safe_again() {
+    let rig = Rig::new().await;
+    rig.connect(&[DeviceKind::Camera, DeviceKind::SafetyMonitor])
+        .await;
+    let mut root = Node::new("container.sequential");
+    root.triggers = vec![Node::new("trigger.triggerOnUnsafe")];
+    root.items = (0..4).map(|_| light(0.5)).collect();
+    let job = start(&rig, root).await;
+    rig.weather(false).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    rig.weather(true).await;
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "succeeded", "{done}");
+    assert_eq!(rig.core.imaging().catalog().len(), 4);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sequence_ends_when_the_disk_has_less_space_than_the_limit() {
+    let rig = Rig::new().await;
+    rig.connect(&[DeviceKind::Camera]).await;
+    let free = rig.core.picture_space().await.unwrap() as f64 / 1e9;
+    let limit = |gb: f64| {
+        rig.core
+            .profiles()
+            .patch_settings(
+                rig.core.profiles().active().id,
+                &json!({"imaging": {"stopBelowFreeGb": gb}}),
+                None,
+            )
+            .unwrap();
+    };
+    // More free space than the largest limit: nothing to test on this disk.
+    if free > 900.0 {
+        return;
+    }
+    let run = async |expected: &str| {
+        let mut root = Node::new("container.sequential");
+        root.items = vec![light(0.1), light(0.1)];
+        let job = start(&rig, root).await;
+        let done = rig.finished(job["id"].as_str().unwrap()).await;
+        assert_eq!(done["state"], expected, "{done}");
+    };
+    limit((free + 50.0).round());
+    run("failed").await;
+    assert_eq!(rig.core.imaging().catalog().len(), 0);
+    // Close to the limit it only warns, once.
+    limit((free / 2.0).round());
+    run("succeeded").await;
+    assert_eq!(warnings(&rig, SequenceWarningKind::DiskLow), 1);
+    limit(0.0);
+    run("succeeded").await;
+    assert_eq!(warnings(&rig, SequenceWarningKind::DiskLow), 1);
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sequence_ends_when_its_pictures_cannot_be_saved() {
+    let rig = Rig::new().await;
+    rig.connect(&[DeviceKind::Camera]).await;
+    // A file stands where the folder of the pictures should be.
+    let blocked = rig.root.path().join("blocked");
+    std::fs::write(&blocked, b"").unwrap();
+    rig.core
+        .profiles()
+        .patch_settings(
+            rig.core.profiles().active().id,
+            &json!({"imaging": {"directory": blocked}}),
+            None,
+        )
+        .unwrap();
+    let mut root = Node::new("container.sequential");
+    root.items = (0..12).map(|_| light(0.3)).collect();
+    let job = start(&rig, root).await;
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "failed", "{done}");
+    let frames = rig.core.jobs().list(None, Some("capture")).len();
+    assert!(frames < 12, "{frames} frames");
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+fn roof() -> Value {
+    json!({"dome": {"rollOffRoof": true}, "mount": {"parkFails": true}})
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roof_stays_open_over_a_mount_that_cannot_park() {
+    let rig = Rig::with(roof()).await;
+    rig.connect(&[DeviceKind::Dome]).await;
+    rig.moves(OPEN).await;
+    rig.connect(&[DeviceKind::Mount]).await;
+    rig.interlocks(&json!({"requireParkedMount": true, "parkMountBeforeClosing": true}));
+    let mount = rig.core.equipment().mount().unwrap();
+    mount.unpark().await.unwrap();
+
+    // Parking closes the roof: every way to it obeys the interlocks of closing.
+    let (status, job) = rig
+        .admin(Method::POST, "/devices/dome/park", Some(json!({})))
+        .await;
+    if status == StatusCode::ACCEPTED {
+        let done = rig.finished(job["id"].as_str().unwrap()).await;
+        assert_eq!(done["state"], "failed", "{done}");
+    } else {
+        assert_eq!(status, StatusCode::CONFLICT, "{job}");
+    }
+    assert_eq!(rig.shutter(), Some(ShutterState::Open));
+    let done = rig.run_step("dome.parkDome").await;
+    assert_eq!(rig.shutter(), Some(ShutterState::Open), "{done}");
+
+    let (status, job) = rig
+        .admin(Method::POST, "/observatory/secure", Some(json!({})))
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{job}");
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(rig.shutter(), Some(ShutterState::Open), "{done}");
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roof_parks_over_a_parked_mount() {
+    let rig = Rig::with(json!({"dome": {"rollOffRoof": true}})).await;
+    rig.connect(&[DeviceKind::Dome, DeviceKind::Mount]).await;
+    rig.interlocks(&json!({"requireParkedMount": true}));
+    let mount = rig.core.equipment().mount().unwrap();
+    let cancel = ferrosky_core::CancellationToken::new();
+    mount.park(&cancel).await.unwrap();
+    rig.moves(OPEN).await;
+    let (status, job) = rig
+        .admin(Method::POST, "/devices/dome/park", Some(json!({})))
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{job}");
+    let done = rig.finished(job["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "succeeded", "{done}");
+    assert_eq!(rig.shutter(), Some(ShutterState::Closed));
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_user_chooses_whether_securing_closes_over_a_mount_it_may_not_move() {
+    let rig = Rig::with(json!({"mount": {"readOnly": true}})).await;
+    rig.connect(&[DeviceKind::Dome, DeviceKind::Mount]).await;
+    rig.moves(OPEN).await;
+    let mount = rig.core.equipment().mount().unwrap();
+    assert!(!mount.state().status.unwrap().at_park);
+    for (stays, expected) in [(true, ShutterState::Open), (false, ShutterState::Closed)] {
+        rig.interlocks(&json!({"stayOpenWithReadOnlyMount": stays}));
+        let (status, job) = rig
+            .admin(Method::POST, "/observatory/secure", Some(json!({})))
+            .await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{job}");
+        let done = rig.finished(job["id"].as_str().unwrap()).await;
+        assert_eq!(rig.shutter(), Some(expected), "{done}");
+    }
+    shutdown(&rig.core, Duration::from_secs(3)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn likely_mistakes_are_named_before_the_start_and_block_nothing() {
+    let rig = Rig::new().await;
+    rig.connect(&NIGHT).await;
+    let mut focus = Node::new("trigger.autofocusAfterExposures");
+    focus.params.insert("count".into(), json!(1));
+    let mut root = Node::new("container.sequential");
+    root.triggers = vec![focus.clone()];
+    root.items = vec![light(0.1)];
+    let id = root.id;
+    let doc = json!(SequenceDoc::new(root));
+    let (status, body) = rig.admin(Method::POST, "/sequencer/load", Some(doc)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, advice) = rig.admin(Method::GET, "/sequencer/advice", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let every = json!({"node": focus.id, "kind": "autofocus-every-light"});
+    assert_eq!(advice, json!([every]));
+
+    rig.interlocks(&json!({"closeOnUnsafe": true}));
+    let mut profile = rig.core.profiles().active().settings.devices.clone();
+    if profile.dome.device_id.is_none() {
+        profile.dome.device_id = Some("sim:dome".into());
+        let patch = json!({"devices": profile});
+        rig.core
+            .profiles()
+            .patch_settings(rig.core.profiles().active().id, &patch, None)
+            .unwrap();
+    }
+    let (_, advice) = rig.admin(Method::GET, "/sequencer/advice", None).await;
+    let dome = json!({"node": id, "kind": "dome-closes-over-mount"});
+    assert_eq!(advice, json!([dome, every]));
+    rig.interlocks(&json!({"parkMountBeforeClosing": true}));
+    let (_, advice) = rig.admin(Method::GET, "/sequencer/advice", None).await;
+    assert_eq!(advice, json!([every]));
     shutdown(&rig.core, Duration::from_secs(3)).await;
 }

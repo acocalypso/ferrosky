@@ -8,6 +8,7 @@
   import { problemText, t } from "$core/i18n.svelte";
   import type { Job } from "$core/jobs.svelte";
   import { Badge, Button, Card, DirectionPad, IconButton, NumberInput, Segmented, Stat, confirm } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { Jogger } from "./jog";
   import { RATES, rateAvailable, rateDegS } from "./kinds";
   import { actions, blocked, fail, type MountState } from "./live.svelte";
@@ -137,7 +138,7 @@
 </script>
 
 <Card title={t("equipment.kind.mount")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="mount" device={device.device} />
   {#if status && caps}
     <div class="badges">
       {#if status.atPark}<Badge label={t("equipment.parked")} tone="warning" />{/if}
@@ -232,7 +233,6 @@
 </Card>
 
 <style>
-  .name,
   .muted {
     color: var(--color-ink-muted);
     overflow-wrap: anywhere;

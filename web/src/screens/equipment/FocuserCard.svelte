@@ -6,6 +6,7 @@
   import { t } from "$core/i18n.svelte";
   import type { Job } from "$core/jobs.svelte";
   import { Button, Card, NumberInput, Stat, Switch } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { actions, blocked, type FocuserState } from "./live.svelte";
   import Progress from "./Progress.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
@@ -34,7 +35,7 @@
 </script>
 
 <Card title={t("equipment.kind.focuser")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="focuser" device={device.device} />
   {#if status && caps}
     <div class="stats">
       <Stat label={t("equipment.position")} value={status.position} />
@@ -64,10 +65,6 @@
 </Card>
 
 <style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
   .stats,
   .steps {
     display: grid;

@@ -158,8 +158,21 @@ impl Default for DomeMotion {
     }
 }
 
-#[derive(Clone, Default)]
-pub(super) struct SimDome(Arc<Mutex<DomeMotion>>);
+#[derive(Clone)]
+pub(super) struct SimDome {
+    state: Arc<Mutex<DomeMotion>>,
+    /// Only opens and closes; parking closes it.
+    roof: bool,
+}
+
+impl SimDome {
+    pub(super) fn new(roof: bool) -> Self {
+        Self {
+            state: Arc::default(),
+            roof,
+        }
+    }
+}
 
 impl DomeDriver for SimDome {
     async fn connect(&mut self) -> DeviceResult<()> {
@@ -173,16 +186,17 @@ impl DomeDriver for SimDome {
     async fn capabilities(&mut self) -> DeviceResult<DomeCaps> {
         Ok(DomeCaps {
             can_set_shutter: true,
-            can_slew: true,
-            can_sync: true,
+            can_slew: !self.roof,
+            can_sync: !self.roof,
             can_park: true,
-            can_find_home: true,
+            can_find_home: !self.roof,
             can_halt: true,
+            park_closes_shutter: self.roof,
         })
     }
 
     async fn status(&mut self) -> DeviceResult<DomeStatus> {
-        let mut state = self.0.lock();
+        let mut state = self.state.lock();
         if let Some(target) = Pending::completed(&mut state.pending_azimuth) {
             state.azimuth = match target {
                 DomeTarget::Angle(value) => value,
@@ -204,41 +218,45 @@ impl DomeDriver for SimDome {
     }
 
     async fn open_shutter(&mut self) -> DeviceResult<()> {
-        let mut state = self.0.lock();
+        let mut state = self.state.lock();
         state.shutter = ShutterState::Opening;
         state.pending_shutter = Some(Pending::new(ShutterState::Open));
         Ok(())
     }
 
     async fn close_shutter(&mut self) -> DeviceResult<()> {
-        let mut state = self.0.lock();
+        let mut state = self.state.lock();
         state.shutter = ShutterState::Closing;
         state.pending_shutter = Some(Pending::new(ShutterState::Closed));
         Ok(())
     }
 
     async fn slew_to(&mut self, azimuth_deg: f64) -> DeviceResult<()> {
-        self.0.lock().pending_azimuth = Some(Pending::new(DomeTarget::Angle(angle(azimuth_deg)?)));
+        self.state.lock().pending_azimuth =
+            Some(Pending::new(DomeTarget::Angle(angle(azimuth_deg)?)));
         Ok(())
     }
 
     async fn sync(&mut self, azimuth_deg: f64) -> DeviceResult<()> {
-        self.0.lock().azimuth = angle(azimuth_deg)?;
+        self.state.lock().azimuth = angle(azimuth_deg)?;
         Ok(())
     }
 
     async fn park(&mut self) -> DeviceResult<()> {
-        self.0.lock().pending_azimuth = Some(Pending::new(DomeTarget::Park));
+        if self.roof {
+            self.close_shutter().await?;
+        }
+        self.state.lock().pending_azimuth = Some(Pending::new(DomeTarget::Park));
         Ok(())
     }
 
     async fn find_home(&mut self) -> DeviceResult<()> {
-        self.0.lock().pending_azimuth = Some(Pending::new(DomeTarget::Home));
+        self.state.lock().pending_azimuth = Some(Pending::new(DomeTarget::Home));
         Ok(())
     }
 
     async fn halt(&mut self) -> DeviceResult<()> {
-        self.0.lock().pending_azimuth = None;
+        self.state.lock().pending_azimuth = None;
         Ok(())
     }
 }

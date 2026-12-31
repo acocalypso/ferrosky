@@ -98,7 +98,7 @@ test("guiding: connect, calibrate, reload, pause, refusal of polar alignment, st
   await page.goto(`${daemon.url}/#/polar`);
   await button(page, "Start alignment").click();
   await page.getByRole("dialog").getByRole("button", { name: "Start alignment" }).click();
-  await expect(page.getByText(/busy/i).first()).toBeVisible();
+  await expect(page.getByText(/A running task is using this/).first()).toBeVisible();
 
   await page.goto(`${daemon.url}/#/guiding`);
 
@@ -154,15 +154,22 @@ test("polar: start, reload in the middle, stop", async ({ page }) => {
 });
 
 /** Serves one session in its adjustment phase, measured `ageS` ago. */
-async function canned(page: Page, options: { northern: boolean; ageS?: number; az: number; alt: number; turns?: [number, number] }) {
+async function canned(page: Page, options: { northern: boolean; ageS?: number; az: number; alt: number; turns?: [number, number]; ended?: boolean }) {
   const id = "0190a000-0000-7000-8000-000000000001";
   const jobId = "0190a000-0000-7000-8000-000000000002";
+  // The way from the first measurement to the present one.
+  const measured = (index: number, factor: number) => ({
+    ...measurement,
+    sampleIndex: index,
+    azimuthErrorArcmin: options.az * factor,
+    altitudeErrorArcmin: options.alt * (factor + (index % 2 ? 0 : 0.4 * (factor - 1))),
+    totalErrorArcmin: Math.hypot(options.az, options.alt) * factor,
+  });
   const measurement = {
     sessionId: id,
-    sampleIndex: 4,
-    azimuthErrorArcmin: options.az,
-    altitudeErrorArcmin: options.alt,
-    totalErrorArcmin: Math.hypot(options.az, options.alt),
+    initialAzimuthErrorArcmin: options.az * 3,
+    initialAltitudeErrorArcmin: options.alt * 3,
+    initialTotalErrorArcmin: Math.hypot(options.az, options.alt) * 3,
     toleranceArcmin: 1,
     northern: options.northern,
     ...(options.turns ? { azimuthTurns: options.turns[0], altitudeTurns: options.turns[1] } : {}),
@@ -181,15 +188,31 @@ async function canned(page: Page, options: { northern: boolean; ageS?: number; a
       json: {
         events: [
           { seq: 1, at, topic: "polar.step", data: { sessionId: id, step: "adjusting", index: 4 } },
-          { seq: 2, at, topic: "polar.measurement", data: measurement },
+          ...[3, 2.7, 2.3, 2, 1.6, 1.4, 1.2, 1].map((factor, i) => ({
+            seq: i + 2,
+            at,
+            topic: "polar.measurement",
+            data: measured(i + 4, factor),
+          })),
         ],
-        lastSeq: 2,
+        lastSeq: 9,
         gap: false,
       },
     });
   });
   await page.route(/\/polar-alignment\/sessions\/(active|[0-9a-f-]+)$/, (route) =>
-    route.fulfill({ json: { id, jobId, status: "running", step: "adjusting", index: 4 } }),
+    route.fulfill({
+      json: options.ended
+        ? {
+            id,
+            jobId,
+            status: "ended",
+            step: "finished",
+            index: 5,
+            ended: { sessionId: id, reason: "completed", achieved: true, final: measured(11, 1), error: null },
+          }
+        : { id, jobId, status: "running", step: "adjusting", index: 4 },
+    }),
   );
 }
 
@@ -231,6 +254,21 @@ test("polar adjustment readout at every size, live, German and stale", async ({ 
     await expect(axis(p, "azimuth")).not.toContainText("Right");
     await expect(axis(p, "azimuth")).not.toContainText("turns");
   });
+});
+
+test("polar adjustment close to the pole and its result at every size", async ({ page }) => {
+  await canned(page, { northern: true, az: -1.383, alt: 1.883 });
+  await check(page, "polar", "polar-close", async (p) => {
+    await expect(p.getByRole("img", { name: "Target: error 2′ 20″, tolerance 1′" })).toBeInViewport();
+    await expect(p.getByText("Total error, 7′ 1″ at the start")).toBeVisible();
+  });
+  await page.unrouteAll();
+  await canned(page, { northern: true, az: -0.367, alt: 0.233, ended: true });
+  await check(page, "polar", "polar-good", async (p) => {
+    await expect(p.getByRole("heading", { name: "The polar alignment is good" })).toBeVisible();
+    await expect(p.locator(".last")).toHaveText("26″");
+  });
+  await german(page, "polar", "polar-good", "Die Polausrichtung ist gut");
 });
 
 test("focus: move, run, reload in the middle, stop", async ({ page }) => {

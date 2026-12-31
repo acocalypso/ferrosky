@@ -320,6 +320,7 @@ async fn open_shutter(State(core): State<CoreHandle>, wait: PreferWait) -> ApiRe
 )]
 async fn close_shutter(State(core): State<CoreHandle>, wait: PreferWait) -> ApiResult<Response> {
     let job = dome_job(&core, DomeMotion::Close)?;
+    core.note_closed_by_person();
     Ok(job_response(&core, job, wait).await)
 }
 
@@ -433,6 +434,7 @@ async fn sync_dome(
 )]
 async fn park_dome(State(core): State<CoreHandle>, wait: PreferWait) -> ApiResult<Response> {
     let job = dome_job(&core, DomeMotion::Park)?;
+    core.note_closed_by_person();
     Ok(job_response(&core, job, wait).await)
 }
 
@@ -491,14 +493,16 @@ pub(super) fn dome_job(core: &CoreHandle, motion: DomeMotion) -> ApiResult<JobSn
         core.check_shutter(open)?;
         return Ok(core.shutter_job(open)?);
     }
-    let owner = core.clone();
+    if let DomeMotion::Park = motion {
+        core.check_park_dome()?;
+        return Ok(core.park_dome_job()?);
+    }
     Ok(
         core.equipment_motion_job(DeviceKind::Dome, kind, move |token| async move {
             match motion {
                 // Handled above with their interlocks.
-                DomeMotion::Open | DomeMotion::Close => Ok(()),
+                DomeMotion::Open | DomeMotion::Close | DomeMotion::Park => Ok(()),
                 DomeMotion::Slew(azimuth) => handle.slew_to(azimuth, &token).await,
-                DomeMotion::Park => owner.park_dome(&token).await,
                 DomeMotion::Home => handle.find_home(&token).await,
             }
         })?,

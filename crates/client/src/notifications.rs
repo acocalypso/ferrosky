@@ -7,7 +7,8 @@
 use crate::{Client, ClientError};
 use ferrosky_proto::{
     Job, NotificationChannel, NotificationChannelInput, NotificationChannelList,
-    NotificationDeliveryPage, NotificationRuleList, ReportPage, ReportSendRequest, SessionReport,
+    NotificationDeliveryPage, NotificationRuleList, ReportLanguage, ReportPage, ReportSendRequest,
+    ReportSettings, SessionReport,
 };
 use reqwest::{Method, header};
 use std::time::Duration;
@@ -183,6 +184,62 @@ impl Client {
         )?;
         let response = self.send(rb).await?;
         response.text().await.map_err(ClientError::from)
+    }
+
+    /// `GET /notifications/reports/{id}?format=html&lang=...`: the report as one page.
+    pub async fn session_report_page(
+        &self,
+        id: Uuid,
+        language: ReportLanguage,
+    ) -> Result<String, ClientError> {
+        let lang = match language {
+            ReportLanguage::En => "en",
+            ReportLanguage::De => "de",
+        };
+        let rb = self.req(
+            Method::GET,
+            &format!("/notifications/reports/{id}?format=html&lang={lang}"),
+            Some(self.inner.timeout),
+        )?;
+        self.send(rb).await?.text().await.map_err(ClientError::from)
+    }
+
+    /// `DELETE /notifications/reports/{id}` (control).
+    pub async fn delete_session_report(&self, id: Uuid) -> Result<(), ClientError> {
+        self.unit(Method::DELETE, &format!("/notifications/reports/{id}"), &())
+            .await
+    }
+
+    /// `GET /notifications/reports/{id}/pictures/{index}`: the picture of a target as JPEG.
+    pub async fn session_report_picture(
+        &self,
+        id: Uuid,
+        index: usize,
+    ) -> Result<bytes::Bytes, ClientError> {
+        let rb = self.req(
+            Method::GET,
+            &format!("/notifications/reports/{id}/pictures/{index}"),
+            Some(self.inner.timeout),
+        )?;
+        self.send(rb)
+            .await?
+            .bytes()
+            .await
+            .map_err(ClientError::from)
+    }
+
+    /// `GET /notifications/report-settings`.
+    pub async fn report_settings(&self) -> Result<ReportSettings, ClientError> {
+        self.get_json("/notifications/report-settings").await
+    }
+
+    /// `PUT /notifications/report-settings` (admin).
+    pub async fn replace_report_settings(
+        &self,
+        settings: &ReportSettings,
+    ) -> Result<ReportSettings, ClientError> {
+        self.send_json(Method::PUT, "/notifications/report-settings", settings)
+            .await
     }
 
     /// `POST /notifications/reports/{id}/send` (control): the `notifications.send-report` job.

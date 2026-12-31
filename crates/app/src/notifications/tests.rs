@@ -138,6 +138,11 @@ async fn harness(options: NotificationOptions) -> Harness {
 }
 
 async fn harness_in(data: PathBuf, options: NotificationOptions) -> Harness {
+    harness_with(data, options, true).await
+}
+
+/// `frames` is false when the frames of the session are no longer in memory.
+async fn harness_with(data: PathBuf, options: NotificationOptions, frames: bool) -> Harness {
     let clock = Arc::new(ManualClock::new("2026-12-21T22:00:00Z".parse().unwrap()));
     let bus = EventBus::<Event>::new(65_536, clock.clone());
     let shutdown = CancellationToken::new();
@@ -158,12 +163,24 @@ async fn harness_in(data: PathBuf, options: NotificationOptions) -> Harness {
             1 => Some(true),
             _ => None,
         }),
-        preview: Arc::new(|_| Box::pin(async { Some(Bytes::from_static(JPEG)) })),
+        preview: Arc::new(move |_| {
+            Box::pin(async move { frames.then(|| Bytes::from_static(JPEG)) })
+        }),
         flush: Arc::new(move || {
             flush_count.fetch_add(1, Ordering::SeqCst);
             Box::pin(async {})
         }),
         sun_altitude: Arc::new(move |_| Some(*sun_probe.lock())),
+        step: Arc::new(|_| None),
+        rig: Arc::new(|| {
+            let camera = ferrosky_proto::NightDevice {
+                kind: "camera".into(),
+                name: "Test camera".into(),
+            };
+            (Some("Test rig".into()), vec![camera])
+        }),
+        altitude: Arc::new(|_, _, times| Some(times.iter().map(|_| (45.0, None)).collect())),
+        images: data.join("images"),
         options,
     })
     .await
@@ -621,7 +638,7 @@ async fn a_finished_sequence_stores_a_report_and_delivers_it_once_with_a_jpeg() 
     let seen = &server.all()[0];
     assert_eq!(seen.method, Method::PUT, "the picture goes as the body");
     assert_eq!(&seen.body[..], JPEG);
-    assert_eq!(seen.title, "Session report: M 31");
+    assert_eq!(seen.title, "Night report: M 31");
 
     let mut created = 0;
     while let Ok(stamped) = events.try_recv() {
@@ -654,8 +671,9 @@ async fn reports_survive_a_restart_and_only_the_newest_are_kept() {
     let page = h.svc.reports(50, None).unwrap();
     assert_eq!(page.items.len(), 3);
     assert_eq!(page.items[0].id, *ids.last().unwrap(), "newest first");
+    // One file and one folder with the details and the pictures per report.
     let files = std::fs::read_dir(h.data.join("reports")).unwrap().count();
-    assert_eq!(files, 3);
+    assert_eq!(files, 6);
 
     h.shutdown.cancel();
     let again = harness_in(h.data.clone(), options).await;
@@ -762,4 +780,126 @@ async fn send_report_delivers_to_chosen_channels_and_fails_when_none_accepts() {
         h.svc.send_report(Uuid::now_v7(), None).await,
         Err(NotificationError::ReportNotFound(_))
     ));
+}
+
+/// The night report with everything around it: details, pictures, page, history and deletion.
+#[tokio::test]
+async fn a_night_report_has_details_pictures_a_page_and_the_earlier_nights() {
+    let h = harness(fast()).await;
+    let now = h.clock.now();
+    let night = |filter: &str| {
+        let Event::Imaging(ImagingEvent::Saved(record)) = light("M 31", filter, 60, 2.0, 100)
+        else {
+            unreachable!()
+        };
+        let mut record = (*record).clone();
+        record.captured_at = now;
+        Event::Imaging(ImagingEvent::Saved(Arc::new(record)))
+    };
+    h.bus.emit(night("L"));
+    h.clock.advance(Duration::from_secs(100));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let first = h.svc.close_report().await.unwrap();
+    h.bus.emit(night("l"));
+    h.bus.emit(night("Ha"));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let id = h.svc.close_report().await.unwrap().id;
+
+    assert!(h.svc.report(id).unwrap().details.is_none());
+    let report = h.svc.report_details(id).await.unwrap();
+    let details = report.details.as_deref().unwrap();
+    assert_eq!(details.profile.as_deref(), Some("Test rig"));
+    assert_eq!(details.devices[0].name, "Test camera");
+    assert_eq!(details.frames.len(), 2);
+    let target = &details.targets[0];
+    assert!(target.picture);
+    assert_eq!(target.history.len(), 1);
+    assert_eq!(target.history[0].report_id, first.id);
+    assert!((target.total_exposure_s - 180.0).abs() < 1e-9);
+    assert_eq!(target.total_by_filter.len(), 2, "{target:?}");
+
+    let picture = h.svc.report_picture(id, 0).await.unwrap().unwrap();
+    assert_eq!(&picture[..], JPEG);
+    assert!(h.svc.report_picture(id, 1).await.unwrap().is_none());
+
+    let page = h
+        .svc
+        .report_page(id, Some(ReportLanguage::De))
+        .await
+        .unwrap();
+    assert!(page.contains("Nachtbericht") && page.contains("data:image/jpeg;base64,"));
+    assert!(page.contains("Test camera"));
+    let saved = std::fs::read_dir(h.data.join("images/Reports"))
+        .unwrap()
+        .count();
+    assert!(saved >= 1, "the pages are in the picture folder");
+
+    h.svc.delete_report(id).await.unwrap();
+    assert!(matches!(
+        h.svc.report(id),
+        Err(NotificationError::ReportNotFound(_))
+    ));
+    assert!(!h.data.join("reports").join(id.to_string()).exists());
+}
+
+#[tokio::test]
+async fn an_open_session_survives_a_crash() {
+    let mut options = fast();
+    options.checkpoint_frame = Duration::from_millis(20);
+    let h = harness(options.clone()).await;
+    h.bus.emit(Event::SequenceState(RunStatus::Running));
+    h.bus.emit(light("M 42", "L", 30, 2.0, 50));
+    let open = h.data.join("session-open.json");
+    until("the checkpoint", || open.exists()).await;
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    // A crash keeps the file but runs no more code: take a copy before the clean shutdown.
+    let kept = std::fs::read(&open).unwrap();
+    let picture = h.data.join("session-open/0.jpg");
+    until("the kept picture", || picture.exists()).await;
+    assert_eq!(std::fs::read(&picture).unwrap(), JPEG);
+    h.shutdown.cancel();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("session-open.json"), &kept).unwrap();
+    let again = harness_in(dir.path().to_path_buf(), options.clone()).await;
+    again.bus.emit(light("M 42", "L", 30, 2.0, 50));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let report = again.svc.close_report().await.unwrap();
+    assert_eq!(report.totals.lights, 2);
+    assert_eq!(report.sequence_runs, 1);
+    assert_eq!(report.timeline[0].kind, "interrupted");
+    assert!(!dir.path().join("session-open.json").exists());
+
+    // Days later it is not continued, but its report is there.
+    options.resume_within = Duration::ZERO;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("session-open.json"), &kept).unwrap();
+    std::fs::create_dir(dir.path().join("session-open")).unwrap();
+    std::fs::write(dir.path().join("session-open/0.jpg"), b"kept").unwrap();
+    let later = harness_with(dir.path().to_path_buf(), options, false).await;
+    until("the late report", || later.svc.latest_report().is_some()).await;
+    let report = later.svc.latest_report().unwrap();
+    assert_eq!(report.close_reason, ReportCloseReason::SequenceFailed);
+    assert_eq!(report.totals.lights, 1);
+    let picture = later.svc.report_picture(report.id, 0).await.unwrap();
+    assert_eq!(picture.as_deref(), Some(&b"kept"[..]));
+    until("the end of the kept pictures", || {
+        !dir.path().join("session-open").exists()
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn report_settings_are_kept() {
+    let h = harness(fast()).await;
+    assert!(h.svc.report_settings().save_page);
+    let settings = ReportSettings {
+        language: ReportLanguage::De,
+        save_page: false,
+        attach_page: false,
+    };
+    h.svc.set_report_settings(settings).await.unwrap();
+    let again = harness_in(h.data.clone(), fast()).await;
+    assert_eq!(again.svc.report_settings(), settings);
 }

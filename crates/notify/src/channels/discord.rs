@@ -11,6 +11,9 @@ use futures::future::BoxFuture;
 use serde_json::json;
 use std::time::Duration;
 
+/// Files of one webhook request: Discord allows 10 MB, a little less leaves room for the rest.
+const FILES_MAX: usize = 9 * 1024 * 1024;
+
 pub(super) struct Discord {
     config: DiscordConfig,
     http: reqwest::Client,
@@ -50,13 +53,25 @@ impl Channel for Discord {
                 "footer": {"text": format!("Ferrosky · {}", message.topic)},
             });
             let url = self.config.webhook_url.expose().trim();
-            let request = if let Some(jpeg) = &message.image {
-                embed["image"] = json!({"url": "attachment://ferrosky.jpg"});
+            // Discord refuses a request above its file limit: then the file stays out.
+            let image_len = message.image.as_ref().map_or(0, bytes::Bytes::len);
+            let attachment = message
+                .attachment
+                .as_ref()
+                .filter(|file| file.data.len() + image_len <= FILES_MAX);
+            let request = if message.image.is_some() || attachment.is_some() {
+                if message.image.is_some() {
+                    embed["image"] = json!({"url": "attachment://ferrosky.jpg"});
+                }
                 let payload = json!({"username": "Ferrosky", "embeds": [embed]}).to_string();
-                let (content_type, body) = Multipart::new()
-                    .text("payload_json", &payload)
-                    .file("files[0]", "ferrosky.jpg", "image/jpeg", jpeg)
-                    .finish();
+                let mut form = Multipart::new().text("payload_json", &payload);
+                if let Some(jpeg) = &message.image {
+                    form = form.file("files[0]", "ferrosky.jpg", "image/jpeg", jpeg);
+                }
+                if let Some(file) = attachment {
+                    form = form.file("files[1]", &file.name, file.content_type, &file.data);
+                }
+                let (content_type, body) = form.finish();
                 self.http
                     .post(url)
                     .header(reqwest::header::CONTENT_TYPE, content_type)
@@ -109,6 +124,22 @@ mod tests {
         assert!(text.contains("name=\"payload_json\""));
         assert!(text.contains("attachment://ferrosky.jpg"));
         assert!(text.contains("name=\"files[0]\"; filename=\"ferrosky.jpg\""));
+    }
+
+    #[tokio::test]
+    async fn a_report_page_goes_along_as_a_second_file() {
+        let server = fake::serve(200, "", Duration::ZERO).await;
+        let channel = build(&config(&server.url), &reqwest::Client::new()).unwrap();
+        let mut message = fake::message().with_image(bytes::Bytes::from_static(&[0xFF, 0xD8]));
+        message.attachment = Some(crate::Attachment {
+            name: "night.html".into(),
+            content_type: "text/html",
+            data: bytes::Bytes::from_static(b"<html></html>"),
+        });
+        channel.send(&message).await.unwrap();
+        let text = String::from_utf8_lossy(&server.only().body).into_owned();
+        assert!(text.contains("name=\"files[1]\"; filename=\"night.html\""));
+        assert!(text.contains("<html></html>"));
     }
 
     #[tokio::test]

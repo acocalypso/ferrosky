@@ -465,6 +465,8 @@ pub(super) struct Panel {
     next_refresh: Instant,
     confirm_forget: bool,
     was_running: bool,
+    /// Why nothing can be started now: a sequence or a flat run uses the equipment.
+    pub(super) occupied: Option<&'static str>,
 }
 
 impl Default for Panel {
@@ -488,6 +490,7 @@ impl Default for Panel {
             next_refresh: Instant::now(),
             confirm_forget: false,
             was_running: false,
+            occupied: None,
         }
     }
 }
@@ -815,8 +818,11 @@ impl Panel {
                 );
             });
         ui.add_space(tokens(ui.ctx()).space.inline / 2.0);
+        if let Some(why) = self.occupied {
+            status_text(ui, Severity::Info, language.t(why));
+        }
         ui.horizontal(|ui| {
-            let can = !self.busy && self.form.any_step();
+            let can = !self.busy && self.form.any_step() && self.occupied.is_none();
             if ui
                 .add_enabled(can, Button::primary(language.t("coach-start")))
                 .clicked()

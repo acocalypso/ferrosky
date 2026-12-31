@@ -31,6 +31,8 @@ pub struct Paths {
     pub config_file: PathBuf,
     /// `tokens.toml`.
     pub tokens_file: PathBuf,
+    /// The own names of the devices, shared by every instance on the host.
+    pub device_names: PathBuf,
     /// Instance data directory.
     pub data: PathBuf,
     /// Profile store.
@@ -130,6 +132,7 @@ impl Roots {
         Paths {
             config_file: cfg_dir.join("ferroskyd.toml"),
             tokens_file: cfg_dir.join("tokens.toml"),
+            device_names: self.config.join("device-names.json"),
             profiles: data.join("profiles"),
             sequences: data.join("sequences"),
             images: self.images.join(instance),

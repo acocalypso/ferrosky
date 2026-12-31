@@ -24,6 +24,7 @@ pub fn rotator_state(core: &CoreHandle) -> RotatorStateDto {
         return disconnected(DeviceKind::Rotator);
     };
     from_state(
+        core,
         handle.state(),
         |caps| RotatorCapabilitiesDto {
             can_move: caps.can_move,
@@ -49,6 +50,7 @@ pub fn dome_state(core: &CoreHandle) -> DomeStateDto {
         return disconnected(DeviceKind::Dome);
     };
     from_state(
+        core,
         handle.state(),
         |caps| DomeCapabilitiesDto {
             can_set_shutter: caps.can_set_shutter,
@@ -76,6 +78,7 @@ pub fn flat_device_state(core: &CoreHandle) -> FlatDeviceStateDto {
         return disconnected(DeviceKind::FlatDevice);
     };
     from_state(
+        core,
         handle.state(),
         |caps| FlatDeviceCapabilitiesDto {
             can_set_cover: caps.can_set_cover,
@@ -98,6 +101,7 @@ pub fn switch_state(core: &CoreHandle) -> SwitchStateDto {
         return disconnected(DeviceKind::Switch);
     };
     from_state(
+        core,
         handle.state(),
         |_| SwitchCapabilitiesDto {},
         |status, _| SwitchStatusDto {
@@ -127,6 +131,7 @@ pub fn weather_state(core: &CoreHandle) -> WeatherStateDto {
         return disconnected(DeviceKind::Weather);
     };
     from_state(
+        core,
         handle.state(),
         |caps| WeatherCapabilitiesDto {
             sensors: caps.sensors.iter().copied().map(weather_sensor).collect(),
@@ -152,6 +157,7 @@ pub fn safety_monitor_state(core: &CoreHandle) -> SafetyMonitorStateDto {
         return disconnected(DeviceKind::SafetyMonitor);
     };
     from_state(
+        core,
         handle.state(),
         |_| SafetyMonitorCapabilitiesDto {},
         |status, _| SafetyMonitorStatusDto { safe: status.safe },

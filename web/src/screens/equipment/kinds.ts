@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
 // Device slots: names on the wire and in URLs, connect order, small conversions.
-
 import type { Schemas } from "$core/api";
+import { t } from "$core/i18n.svelte";
 import type { IconName } from "$ui";
 
 export type Kind = Schemas["DeviceKindDto"];
@@ -75,4 +75,14 @@ export function rateDegS(multiple: number | null, max: number): number {
 
 export function rateAvailable(multiple: number | null, max: number): boolean {
   return multiple === null || multiple * SIDEREAL_DEG_S <= max + 1e-9;
+}
+
+/** Until a search has found the device, name its driver instead of the technical id. */
+export function driverName(id: string): string {
+  const [driver = "", ...rest] = id.split(":");
+  if (driver === "sim") return t("equipment.driver.sim");
+  const readable = rest.join(":");
+  // The address of the server says more than the number of the device on it.
+  if (driver === "alpaca") return ["Alpaca", /:\/\/([^/]+)/.exec(readable)?.[1]].filter(Boolean).join(", ");
+  return readable ? `${readable} (${driver.toUpperCase()})` : id;
 }

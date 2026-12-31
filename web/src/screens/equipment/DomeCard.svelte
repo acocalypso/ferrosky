@@ -6,6 +6,7 @@
   import { t } from "$core/i18n.svelte";
   import type { Job } from "$core/jobs.svelte";
   import { Badge, Button, Card, NumberInput, Stat, Switch, confirm } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { actions, blocked, type DomeState } from "./live.svelte";
   import Progress from "./Progress.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
@@ -64,7 +65,7 @@
 </script>
 
 <Card title={t("equipment.kind.dome")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="dome" device={device.device} />
   {#if status && caps}
     <div class="stats">
       <Stat label={t("equipment.az")} value={status.azimuthDeg == null ? null : formatNumber(status.azimuthDeg, 1)} unit="°" missingText={t("equipment.noValue")} />
@@ -107,10 +108,6 @@
 </Card>
 
 <style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
   .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

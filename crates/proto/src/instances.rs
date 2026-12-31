@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::coord::OnLeaderLostDto;
-use crate::{InstanceRole, PairedClientDto};
+use crate::{DeviceKindDto, InstanceRole, PairedClientDto};
 
 /// What an instance of this computer is doing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -83,6 +83,58 @@ pub struct CreateInstanceRequest {
 pub struct InstanceAccessRequest {
     /// Name of the asking device, shown in the list of signed-in devices.
     pub client_name: String,
+}
+
+/// `GET /system/instance-devices`: which device belongs to which instance on this computer, from
+/// the active profile of each, connected or not.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceDevicesDto {
+    /// The instances in the order of `GET /system/instances`.
+    pub instances: Vec<DevicesOfInstanceDto>,
+}
+
+/// The devices one instance is set up for.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DevicesOfInstanceDto {
+    /// Name of the instance.
+    pub instance: String,
+    /// Its settings could be read. Without them `devices` is empty.
+    pub known: bool,
+    /// `PUT /system/instances/{name}/devices/{kind}` can change its devices.
+    pub assignable: bool,
+    /// Name of its active profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// The slots with a chosen device.
+    pub devices: Vec<AssignedDeviceDto>,
+}
+
+/// A device an instance is set up for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AssignedDeviceDto {
+    /// Its slot.
+    pub kind: DeviceKindDto,
+    /// Id of the device.
+    pub device_id: String,
+    /// The user's own name for it, else the name of the driver when a search has found it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// It is connected.
+    pub connected: bool,
+    /// Other instances that are set up for the same hardware. Only one can connect it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared_with: Vec<String>,
+}
+
+/// `PUT /system/instances/{name}/devices/{kind}`: choose the device of a slot.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AssignDeviceRequest {
+    /// Id of the device, `null` for none.
+    pub device_id: Option<String>,
 }
 
 /// The way into another instance on the same computer.

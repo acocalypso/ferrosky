@@ -68,6 +68,8 @@ pub enum Event {
         /// Execution status and attempt.
         state: ferrosky_sequencer::runtime::NodeState,
     },
+    /// A running sequence goes on, but needs attention.
+    SequenceWarning(Arc<ferrosky_proto::SequenceWarningEvent>),
     /// Focus metric after a sample has been acquired.
     AutofocusPoint(ferrosky_autofocus::run::FocusPointEvent),
     /// Fitted optimum and fit quality.
@@ -84,6 +86,8 @@ pub enum Event {
     DeviceState(DeviceKind),
     /// A USB attachment or its driver candidates changed.
     UsbInventoryChanged,
+    /// A device on this computer got another name of its own.
+    DeviceNamesChanged,
     /// What is known about a new version changed.
     UpdateChanged,
     /// The imaging state changed.
@@ -131,6 +135,7 @@ impl Event {
             Self::ImagingState => Some("imaging.state".to_owned()),
             Self::SequenceChanged { .. } => Some("sequence.changed".to_owned()),
             Self::UsbInventoryChanged => Some("device.usbChanged".to_owned()),
+            Self::DeviceNamesChanged => Some("device.namesChanged".to_owned()),
             Self::UpdateChanged => Some("update.changed".to_owned()),
             Self::Gnss(_) => Some("gnss.state".to_owned()),
             Self::Livestack(event) => match event.as_ref() {

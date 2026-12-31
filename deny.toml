@@ -6,8 +6,6 @@ version = 2
 # Unmaintained (not vulnerable) crates pulled in only by the egui GUI through eframe.
 # Re-check on every eframe upgrade; drop an entry as soon as upstream replaces the crate.
 ignore = [
-  # ttf-parser: font parsing for egui's default fonts (epaint -> ab_glyph -> owned_ttf_parser).
-  { id = "RUSTSEC-2026-0192", reason = "transitive via eframe/epaint fonts; no maintained replacement in egui 0.33" },
   # zvariant / zbus_names / zvariant_derive: Linux AT-SPI accessibility (accesskit_unix).
   { id = "RUSTSEC-2026-0370", reason = "transitive via eframe accesskit_unix (Linux screen readers)" },
   { id = "RUSTSEC-2026-0371", reason = "transitive via eframe accesskit_unix (Linux screen readers)" },

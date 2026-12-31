@@ -28,8 +28,10 @@
     dto: Adjuster;
     /** Loads the state again after a command. */
     onchanged: () => Promise<void>;
+    /** Why the axes have to stay where they are, such as a running sequence. */
+    busy?: string | undefined;
   }
-  let { dto, onchanged }: Props = $props();
+  let { dto, onchanged, busy }: Props = $props();
 
   const act = actions();
   let form = $state(false);
@@ -38,7 +40,7 @@
   const KEYS = ["save", "connect", "disconnect", "move", "home", "keep", "calibrate"];
   const working = $derived(KEYS.some((key) => act.busy(key)));
   const occupied = $derived(working || dto.operation != null ? t("polar.adjuster.blocked") : undefined);
-  const idle = $derived(blocked() ?? occupied);
+  const idle = $derived(blocked() ?? busy ?? occupied);
   /** Changing the configuration needs admin access. */
   const admin = $derived(
     session.phase !== "online"

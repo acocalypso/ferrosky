@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! Report renderings: Markdown, a self-contained HTML page and the short notification text.
+//! Report renderings: Markdown and the short notification text. The page is in [`super::page`].
 
-use ferrosky_proto::{ReportCloseReason, ReportTarget, SessionReport};
+use ferrosky_proto::{NightUse, ReportCloseReason, ReportLanguage, ReportTarget, SessionReport};
 use std::fmt::Write as _;
 
-fn duration(seconds: f64) -> String {
+pub(super) fn duration(seconds: f64) -> String {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     // clamped to >= 0 and a session is hours
     let total = seconds.max(0.0).round() as u64;
@@ -36,22 +36,37 @@ fn reason(reason: ReportCloseReason) -> &'static str {
     }
 }
 
-fn target_name(target: &ReportTarget) -> &str {
+pub(super) fn target_name(target: &ReportTarget) -> &str {
     target.name.as_deref().unwrap_or("(no target)")
 }
 
 /// Headline of the notification for a report.
-pub(super) fn title(report: &SessionReport) -> String {
-    let names: Vec<&str> = report.targets.iter().map(target_name).collect();
+pub(super) fn title(report: &SessionReport, language: ReportLanguage) -> String {
+    let (word, unnamed) = match language {
+        ReportLanguage::En => ("Night report", "(no target)"),
+        ReportLanguage::De => ("Nachtbericht", "(ohne Ziel)"),
+    };
+    let names: Vec<&str> = report
+        .targets
+        .iter()
+        .map(|t| t.name.as_deref().unwrap_or(unnamed))
+        .collect();
     if names.is_empty() {
-        "Session report".to_owned()
+        word.to_owned()
     } else {
-        format!("Session report: {}", names.join(", "))
+        format!("{word}: {}", names.join(", "))
     }
 }
 
 /// A few lines for a phone screen.
-pub(super) fn brief(report: &SessionReport) -> String {
+pub(super) fn brief(report: &SessionReport, language: ReportLanguage) -> String {
+    match language {
+        ReportLanguage::En => brief_en(report),
+        ReportLanguage::De => brief_de(report),
+    }
+}
+
+fn brief_en(report: &SessionReport) -> String {
     let t = &report.totals;
     let mut out = format!(
         "{} light frames, {} exposure, {}.\n",
@@ -59,6 +74,13 @@ pub(super) fn brief(report: &SessionReport) -> String {
         duration(t.exposure_s),
         reason(report.close_reason)
     );
+    if let Some(share) = report.details.as_ref().and_then(|d| d.yield_share) {
+        let _ = writeln!(
+            out,
+            "{:.0} % of the usable time was exposure.",
+            share * 100.0
+        );
+    }
     let _ = writeln!(
         out,
         "Median HFR {}, median stars {}.",
@@ -80,11 +102,74 @@ pub(super) fn brief(report: &SessionReport) -> String {
     out.trim_end().to_owned()
 }
 
+fn brief_de(report: &SessionReport) -> String {
+    let t = &report.totals;
+    let reason = match report.close_reason {
+        ReportCloseReason::SequenceFinished => "Sequenz beendet",
+        ReportCloseReason::SequenceFailed => "Sequenz fehlgeschlagen",
+        ReportCloseReason::SequenceStopped => "Sequenz gestoppt",
+        ReportCloseReason::Manual => "von Hand beendet",
+        ReportCloseReason::Dawn => "Ende mit der Dämmerung",
+    };
+    let number = |value: Option<f64>, digits, unit| opt(value, digits, unit).replace('.', ",");
+    let mut out = format!(
+        "{} Lichtbilder, {} Belichtung, {reason}.\n",
+        t.lights,
+        duration(t.exposure_s),
+    );
+    if let Some(share) = report.details.as_ref().and_then(|d| d.yield_share) {
+        let _ = writeln!(
+            out,
+            "{:.0} % der nutzbaren Zeit wurde belichtet.",
+            share * 100.0
+        );
+    }
+    let _ = writeln!(
+        out,
+        "HFR im Median {}, Sterne im Median {}.",
+        number(t.median_hfr_px, 2, " px"),
+        number(t.median_stars, 0, "")
+    );
+    if report.guiding.steps > 0 {
+        let unit = if report.guiding.unit == "arcsec" {
+            "Bogensekunden"
+        } else {
+            "px"
+        };
+        let _ = writeln!(
+            out,
+            "Nachführung RMS {} {unit}, Leitstern {}-mal verloren.",
+            number(report.guiding.rms_total, 2, ""),
+            report.guiding.star_lost
+        );
+    }
+    if let Some(error) = &report.sequence_error {
+        let _ = writeln!(out, "Fehler: {error}");
+    }
+    out.trim_end().to_owned()
+}
+
+fn use_name(kind: NightUse) -> &'static str {
+    match kind {
+        NightUse::Exposure => "Exposure",
+        NightUse::Unsafe => "Unsafe conditions",
+        NightUse::Offline => "Ferrosky not running",
+        NightUse::Flip => "Meridian flip",
+        NightUse::Autofocus => "Autofocus",
+        NightUse::Centering => "Slewing and centering",
+        NightUse::Guiding => "Dithering and settling",
+        NightUse::Calibration => "Calibration frames",
+        NightUse::Devices => "Cooling and devices",
+        NightUse::Waiting => "Waiting",
+        NightUse::Other => "Readout and other",
+    }
+}
+
 /// The report as Markdown.
 #[must_use]
 pub fn markdown(report: &SessionReport) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "# Session report\n");
+    let _ = writeln!(out, "# Night report\n");
     let _ = writeln!(
         out,
         "{} to {} ({})\n",
@@ -114,35 +199,8 @@ pub fn markdown(report: &SessionReport) -> String {
             .collect();
         let _ = writeln!(out, "- Frame types: {}", kinds.join(", "));
     }
-    if !report.targets.is_empty() {
-        let _ = writeln!(out, "\n## Targets\n");
-    }
-    for target in &report.targets {
-        let _ = writeln!(
-            out,
-            "### {}\n\n{} frames, {}\n",
-            target_name(target),
-            target.frames,
-            duration(target.exposure_s)
-        );
-        let _ = writeln!(
-            out,
-            "| Filter | Frames | Exposure | Median HFR | Median stars |"
-        );
-        let _ = writeln!(out, "|---|---:|---:|---:|---:|");
-        for f in &target.filters {
-            let _ = writeln!(
-                out,
-                "| {} | {} | {} | {} | {} |",
-                f.filter.as_deref().unwrap_or("–"),
-                f.frames,
-                duration(f.exposure_s),
-                opt(f.median_hfr_px, 2, " px"),
-                opt(f.median_stars, 0, "")
-            );
-        }
-        out.push('\n');
-    }
+    markdown_time(&mut out, report);
+    markdown_targets(&mut out, report);
     let g = &report.guiding;
     let _ = writeln!(out, "## Guiding\n");
     if g.steps == 0 {
@@ -182,119 +240,61 @@ pub fn markdown(report: &SessionReport) -> String {
     out
 }
 
-fn esc(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c => out.push(c),
+/// What the time of the night went into.
+fn markdown_time(out: &mut String, report: &SessionReport) {
+    if let Some(details) = &report.details {
+        if let Some(share) = details.yield_share {
+            let _ = writeln!(
+                out,
+                "- Exposure share of the usable time: {:.0} %",
+                share * 100.0
+            );
+        }
+        let _ = writeln!(out, "\n## What the time went into\n");
+        let _ = writeln!(out, "| | Time | Count |\n|---|---:|---:|");
+        for time in details.time.iter().filter(|t| t.seconds >= 1.0) {
+            let _ = writeln!(
+                out,
+                "| {} | {} | {} |",
+                use_name(time.kind),
+                duration(time.seconds),
+                time.count
+            );
         }
     }
-    out
 }
 
-/// The report as one self-contained HTML page (no scripts, no external resources).
-#[must_use]
-pub fn html(report: &SessionReport) -> String {
-    let t = &report.totals;
-    let mut out = String::from(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Session report</title>\
-<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:1rem auto;padding:0 1rem;background:#111;color:#ddd}\
-table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #444;padding:.3rem .5rem;text-align:right}\
-th:first-child,td:first-child{text-align:left}h1,h2,h3{font-weight:600}</style></head><body>",
-    );
-    let _ = write!(
-        out,
-        "<h1>Session report</h1><p>{} to {} ({})</p>",
-        esc(&instant(report.opened_at)),
-        esc(&instant(report.closed_at)),
-        esc(reason(report.close_reason))
-    );
-    if let Some(error) = &report.sequence_error {
-        let _ = write!(
-            out,
-            "<p><strong>Sequence error:</strong> {}</p>",
-            esc(error)
-        );
+/// A table of filters for each target.
+fn markdown_targets(out: &mut String, report: &SessionReport) {
+    if !report.targets.is_empty() {
+        let _ = writeln!(out, "\n## Targets\n");
     }
-    let _ = write!(
-        out,
-        "<h2>Totals</h2><ul><li>Saved images: {}</li><li>Light frames: {}</li><li>Light exposure: {}</li><li>Median HFR: {}</li><li>Median stars per frame: {}</li></ul>",
-        t.images,
-        t.lights,
-        esc(&duration(t.exposure_s)),
-        esc(&opt(t.median_hfr_px, 2, " px")),
-        esc(&opt(t.median_stars, 0, ""))
-    );
     for target in &report.targets {
-        let _ = write!(
+        let _ = writeln!(
             out,
-            "<h3>{}</h3><p>{} frames, {}</p><table><tr><th>Filter</th><th>Frames</th><th>Exposure</th><th>Median HFR</th><th>Median stars</th></tr>",
-            esc(target_name(target)),
+            "### {}\n\n{} frames, {}\n",
+            target_name(target),
             target.frames,
-            esc(&duration(target.exposure_s))
+            duration(target.exposure_s)
         );
-        for f in &target.filters {
-            let _ = write!(
-                out,
-                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
-                esc(f.filter.as_deref().unwrap_or("–")),
-                f.frames,
-                esc(&duration(f.exposure_s)),
-                esc(&opt(f.median_hfr_px, 2, " px")),
-                esc(&opt(f.median_stars, 0, ""))
-            );
-        }
-        out.push_str("</table>");
-    }
-    let g = &report.guiding;
-    let _ = write!(out, "<h2>Guiding</h2>");
-    if g.steps == 0 {
-        out.push_str("<p>No guide steps were recorded.</p>");
-    } else {
-        let _ = write!(
+        let _ = writeln!(
             out,
-            "<p>{} steps, RMS RA / Dec / total {} / {} / {} {}, star lost {} times.</p>",
-            g.steps,
-            esc(&opt(g.rms_ra, 2, "")),
-            esc(&opt(g.rms_dec, 2, "")),
-            esc(&opt(g.rms_total, 2, "")),
-            esc(&g.unit),
-            g.star_lost
+            "| Filter | Frames | Exposure | Median HFR | Median stars |"
         );
-    }
-    let _ = write!(
-        out,
-        "<h2>Autofocus, flips and faults</h2><ul><li>Autofocus runs: {} ({} failed)</li><li>Meridian flips: {} started, {} finished, {} failed</li><li>Unsafe events: {}</li><li>Devices lost: {}</li><li>Frames not saved: {}</li><li>Failed jobs: {}</li></ul>",
-        report.autofocus.runs,
-        report.autofocus.failed,
-        report.flips.started,
-        report.flips.finished,
-        report.flips.failed,
-        report.safety.unsafe_events,
-        report.safety.devices_lost,
-        report.safety.save_failures,
-        report.safety.job_failures
-    );
-    if !report.timeline.is_empty() {
-        out.push_str("<h2>Timeline</h2><ul>");
-        for event in &report.timeline {
-            let _ = write!(
+        let _ = writeln!(out, "|---|---:|---:|---:|---:|");
+        for f in &target.filters {
+            let _ = writeln!(
                 out,
-                "<li>{} {}</li>",
-                esc(&event.at.0.strftime("%H:%M:%S").to_string()),
-                esc(&event.text)
+                "| {} | {} | {} | {} | {} |",
+                f.filter.as_deref().unwrap_or("–"),
+                f.frames,
+                duration(f.exposure_s),
+                opt(f.median_hfr_px, 2, " px"),
+                opt(f.median_stars, 0, "")
             );
         }
-        out.push_str("</ul>");
+        out.push('\n');
     }
-    out.push_str("</body></html>");
-    out
 }
 
 #[cfg(test)]
@@ -344,6 +344,7 @@ mod tests {
             safety: ReportSafety::default(),
             timeline: vec![],
             last_image_id: None,
+            details: None,
         }
     }
 
@@ -360,7 +361,7 @@ mod tests {
 
     #[test]
     fn html_escapes_everything() {
-        let page = html(&report());
+        let page = super::super::page::html(&report(), &[], ReportLanguage::En);
         assert!(!page.contains("<script>"), "{page}");
         assert!(page.contains("&lt;script&gt;"));
         assert!(page.contains("M 31 &amp; friends"));
@@ -369,9 +370,18 @@ mod tests {
 
     #[test]
     fn brief_fits_a_phone() {
-        let text = brief(&report());
+        let text = brief(&report(), ReportLanguage::En);
         assert!(text.contains("3 light frames"));
         assert!(text.lines().count() <= 4);
-        assert_eq!(title(&report()), "Session report: M 31 & friends");
+        assert_eq!(
+            title(&report(), ReportLanguage::En),
+            "Night report: M 31 & friends"
+        );
+        let text = brief(&report(), ReportLanguage::De);
+        assert!(text.contains("HFR im Median 2,35 px"), "{text}");
+        assert_eq!(
+            title(&report(), ReportLanguage::De),
+            "Nachtbericht: M 31 & friends"
+        );
     }
 }

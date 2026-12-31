@@ -47,6 +47,47 @@ impl BayerPattern {
         }
     }
 
+    /// Share of clipped pixels of the red, green and blue cells of a raw frame: those at the full
+    /// scale of `bit_depth`, or just below it, where cameras end that fill the low bits with zeros.
+    #[must_use]
+    pub fn clipped(self, pixels: &[u16], width: u32, bit_depth: u8) -> [f64; 3] {
+        let full = (1u32 << bit_depth.clamp(1, 16)) - 1;
+        let limit = u16::try_from(full - full / 1000).unwrap_or(u16::MAX);
+        let colors = self.colors();
+        let width = (width as usize).max(1);
+        let counts = pixels
+            .par_chunks(width)
+            .enumerate()
+            .map(|(y, row)| {
+                let (even, odd) = (y % 2 * 2, y % 2 * 2 + 1);
+                let mut clipped = [0u64; 2];
+                for (x, value) in row.iter().enumerate() {
+                    clipped[x % 2] += u64::from(*value >= limit);
+                }
+                let mut counts = [(0u64, 0u64); 3];
+                for (cell, clipped, all) in [
+                    (even, clipped[0], row.len().div_ceil(2)),
+                    (odd, clipped[1], row.len() / 2),
+                ] {
+                    let count = &mut counts[usize::from(colors[cell])];
+                    count.0 += clipped;
+                    count.1 += all as u64;
+                }
+                counts
+            })
+            .reduce(
+                || [(0, 0); 3],
+                |a, b| std::array::from_fn(|i| (a[i].0 + b[i].0, a[i].1 + b[i].1)),
+            );
+        counts.map(|(clipped, all)| {
+            if all == 0 {
+                0.0
+            } else {
+                clipped as f64 / all as f64
+            }
+        })
+    }
+
     fn from_colors(c: [u8; 4]) -> Option<Self> {
         [
             Self::Rggb,
@@ -147,6 +188,27 @@ pub fn bilinear(src: &[u16], w: usize, h: usize, pattern: BayerPattern) -> Vec<u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clipped_colour_is_told_apart_from_the_others() {
+        // 6x5 pixels of a sensor that starts with a green cell; every blue one is full.
+        let pattern = BayerPattern::Gbrg;
+        let pixels: Vec<u16> = (0..30)
+            .map(|i| match pattern.colors()[(i / 6 % 2) * 2 + i % 6 % 2] {
+                B => 65_520,
+                _ => 30_000,
+            })
+            .collect();
+        let [red, green, blue] = pattern.clipped(&pixels, 6, 16);
+        assert_eq!((red, green), (0.0, 0.0));
+        assert!((blue - 1.0).abs() < f64::EPSILON);
+        assert_eq!(pattern.clipped(&[], 6, 16), [0.0; 3]);
+        assert_eq!(
+            pattern.clipped(&[4094; 4], 2, 12),
+            [0.0, 0.0, 0.0].map(|_: f64| 1.0)
+        );
+        assert_eq!(pattern.clipped(&[4000; 4], 2, 12), [0.0; 3]);
+    }
 
     #[test]
     fn offsets_shift_pattern() {

@@ -6,15 +6,20 @@
 use ferrosky_app::{
     CoreHandle,
     core::SHUTTER_CLOSE_KIND,
-    jobs::{JobError, JobManager, JobOutcome, JobSnapshot, JobSpec, ResourceId},
+    jobs::{JobError, JobManager, JobOutcome, JobSnapshot, JobSpec, JobStateKind, ResourceId},
 };
 use ferrosky_autofocus::run::RunRequest;
-use ferrosky_core::{CancellationToken, error::ErrorKind, units::Angle};
+use ferrosky_core::{
+    CancellationToken,
+    coords::{Epoch, Equatorial},
+    error::ErrorKind,
+    units::Angle,
+};
 use ferrosky_expr::{Context, Expression, Value as ExprValue};
 use ferrosky_guiding::GuiderState;
 use ferrosky_proto::{
     CaptureRequest, DitherRequest, FrameTypeDto, GuiderStartRequest, PolarStartRequest,
-    SlewRequest, coord::SequenceRunStateDto,
+    SequenceWarningKind, SlewRequest, coord::SequenceRunStateDto,
 };
 use ferrosky_sequencer::{
     Node, SequenceDoc,
@@ -41,9 +46,9 @@ use crate::problem::ApiProblem;
 
 const JOB_POLL_INTERVAL: Duration = Duration::from_secs(30);
 /// How long Trigger on Unsafe waits for safe conditions unless `maxWaitS` says otherwise.
-const DEFAULT_UNSAFE_WAIT: Duration = Duration::from_hours(2);
+pub(super) const DEFAULT_UNSAFE_WAIT: Duration = Duration::from_hours(2);
 const MAX_UNSAFE_WAIT_S: f64 = 86_400.0;
-const SAFETY_POLL: Duration = Duration::from_secs(1);
+pub(super) const SAFETY_POLL: Duration = Duration::from_secs(1);
 
 pub(super) struct AppHost {
     pub(super) core: CoreHandle,
@@ -51,7 +56,10 @@ pub(super) struct AppHost {
     pub(super) variables: variables::Variables,
     pub(super) solar_deadlines: SolarDeadlines,
     focus_triggers: focus::FocusTriggers,
+    /// Autofocus failed and waits before it tries again.
+    focus_failure: Mutex<Option<FocusFailure>>,
     drift: drift::Tracker,
+    gate: super::gate::Gate,
     pub(super) profile_authorization: profile::RunAuthorization,
     recovery: recovery::Recovery,
     pub(super) dome: dome::RunFollower,
@@ -61,6 +69,21 @@ pub(super) struct AppHost {
     safety_seen: AtomicBool,
     handlers: Handlers,
     pub(super) plugins: plugin::Session,
+}
+
+/// Light frames after a failed autofocus run before a trigger tries again.
+const FOCUS_RETRY_LIGHTS: u64 = 5;
+/// The same as a time, for long exposures.
+const FOCUS_RETRY_AFTER: Duration = Duration::from_mins(30);
+
+/// The last autofocus run failed.
+#[derive(Clone, Copy)]
+struct FocusFailure {
+    slot: Option<u16>,
+    at: tokio::time::Instant,
+    /// `since_focus` at that time.
+    lights: u64,
+    in_a_row: u32,
 }
 
 #[derive(Default)]
@@ -106,7 +129,9 @@ impl AppHost {
             variables: variables::Variables::default(),
             solar_deadlines: SolarDeadlines::default(),
             focus_triggers: focus::FocusTriggers::default(),
+            focus_failure: Mutex::default(),
             drift: drift::Tracker::default(),
+            gate: super::gate::Gate::default(),
             profile_authorization: profile::RunAuthorization::default(),
             recovery: recovery::Recovery::default(),
             dome: dome::RunFollower::default(),
@@ -219,7 +244,11 @@ impl AppHost {
         self.wait(job, cancel).await
     }
 
-    async fn unpark(&self, node: &Node, cancel: &CancellationToken) -> Result<(), String> {
+    pub(super) async fn unpark(
+        &self,
+        node: &Node,
+        cancel: &CancellationToken,
+    ) -> Result<(), String> {
         if peer::role(self) == ferrosky_proto::InstanceRole::Follower {
             return peer::mount_move(self, node, None, cancel, |_| async { Ok(()) }).await;
         }
@@ -280,7 +309,14 @@ impl AppHost {
         if request.type_ == FrameTypeDto::Light {
             self.dome.before_capture(&self.core, cancel).await?;
         }
-        let capture = imaging::build_request(&self.core, &request).map_err(message)?;
+        let mut capture = imaging::build_request(&self.core, &request).map_err(message)?;
+        if request.type_ == FrameTypeDto::Light {
+            capture.target_coordinates = peer::target(node).map(|target| Equatorial {
+                ra: Angle::from_deg(target.ra_deg),
+                dec: Angle::from_deg(target.dec_deg),
+                epoch: Epoch::J2000,
+            });
+        }
         let job = self
             .core
             .sequence_capture_job(capture, request.count)
@@ -333,18 +369,75 @@ impl AppHost {
         // In a group the run holds back dithers and other non-priority barriers.
         let hold = peer::hold(self, "autofocus", peer::MAX_HOLD).await;
         let job = autofocus::start(&self.core, request).map_err(message);
+        let mut stopped = false;
         let result = match job {
-            Ok(job) => self.wait(job, cancel).await,
+            Ok(job) => {
+                let id = job.id;
+                let result = self.wait(job, cancel).await;
+                stopped = self
+                    .core
+                    .jobs()
+                    .get(id)
+                    .is_some_and(|job| job.state == JobStateKind::Cancelled);
+                result
+            }
             Err(error) => Err(error),
         };
         if let Some(hold) = hold {
             hold.release().await;
         }
-        result?;
+        if let Err(error) = result {
+            // A run that was stopped says nothing about the focus.
+            if !stopped && !cancel.is_cancelled() && self.safety() != Ok(false) {
+                self.focus_failed(&error);
+            }
+            return Err(error);
+        }
+        *self.focus_failure.lock() = None;
         self.exposure_counts.lock().since_focus = 0;
         self.focus_triggers.focused(&self.core);
         self.recovery.focused(&self.core);
         Ok(())
+    }
+
+    /// Remember a failed run apart from a good one: the last good focus, its temperature and the
+    /// star sizes since then stay the reference.
+    fn focus_failed(&self, error: &str) {
+        let lights = self.exposure_counts.lock().since_focus;
+        let in_a_row = {
+            let mut failure = self.focus_failure.lock();
+            let in_a_row = failure.map_or(1, |failure| failure.in_a_row + 1);
+            *failure = Some(FocusFailure {
+                slot: focus::selected_slot(&self.core, None),
+                at: tokio::time::Instant::now(),
+                lights,
+                in_a_row,
+            });
+            in_a_row
+        };
+        if in_a_row == 2 || in_a_row.is_multiple_of(5) {
+            self.core.warn_sequence(
+                SequenceWarningKind::AutofocusRepeated,
+                format!("Autofocus failed {in_a_row} times in a row: {error}"),
+            );
+        }
+    }
+
+    /// Whether the autofocus triggers wait after a failed run. Another filter may still be
+    /// focused at once when a trigger asks for it.
+    fn autofocus_waits(&self, trigger: &Node, item: &Node) -> Result<bool, String> {
+        let Some(failure) = *self.focus_failure.lock() else {
+            return Ok(false);
+        };
+        if trigger.kind == "trigger.autofocusAfterFilterChange" {
+            let capture: CaptureRequest = self.params(item)?;
+            if focus::selected_slot(&self.core, capture.filter.as_deref()) != failure.slot {
+                return Ok(false);
+            }
+        }
+        let lights = self.exposure_counts.lock().since_focus;
+        Ok(lights.saturating_sub(failure.lights) < FOCUS_RETRY_LIGHTS
+            && failure.at.elapsed() < FOCUS_RETRY_AFTER)
     }
 
     fn is_light_capture(&self, item: &Node) -> Result<bool, String> {
@@ -359,7 +452,7 @@ impl AppHost {
         Ok(false)
     }
 
-    async fn restore_guiding(&self, cancel: &CancellationToken) -> Result<(), String> {
+    pub(super) async fn restore_guiding(&self, cancel: &CancellationToken) -> Result<(), String> {
         if self.safety() == Ok(false) {
             return Ok(());
         }
@@ -454,7 +547,7 @@ impl AppHost {
         Ok(())
     }
 
-    fn safety_reading(&self) -> SafetyReading {
+    pub(super) fn safety_reading(&self) -> SafetyReading {
         match self.safety() {
             Ok(safe) => {
                 self.safety_seen.store(true, Ordering::Relaxed);
@@ -698,7 +791,7 @@ impl AppHost {
         if call.trigger.kind == "trigger.autofocusAfterTime" {
             self.focus_triggers.arm_time(&self.core, call.trigger);
         }
-        if !self.is_light_capture(call.item)? {
+        if !self.is_light_capture(call.item)? || self.autofocus_waits(call.trigger, call.item)? {
             return Ok(false);
         }
         if call.trigger.kind == "trigger.autofocusAfterExposures" {
@@ -769,7 +862,7 @@ impl AppHost {
         meridian_flip: Option<&Node>,
         cancel: &CancellationToken,
     ) -> Result<(), String> {
-        if self.safety() == Ok(false) {
+        if self.safety() == Ok(false) || self.autofocus_waits(trigger, item)? {
             return Ok(());
         }
         if let Some(flip) = meridian_flip
@@ -823,6 +916,14 @@ impl Host for AppHost {
         self.drift.prepare(root);
         self.focus_triggers.prepare(root);
         self.variables.prepare(root)
+    }
+
+    fn gate<'a>(
+        &'a self,
+        item: &'a Node,
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, Result<(), String>> {
+        Box::pin(self.gate.check(self, item, cancel))
     }
 
     fn instruction<'a>(
@@ -1037,6 +1138,8 @@ impl Host for AppHost {
             self.safety_seen.store(false, Ordering::Relaxed);
             self.recovery.reset();
             *self.exposure_counts.lock() = ExposureCounts::default();
+            *self.focus_failure.lock() = None;
+            self.gate.reset(self);
             self.focus_triggers.reset(&self.core);
             self.variables.apply_restored();
         } else {
@@ -1207,7 +1310,7 @@ fn positive_count(value: f64) -> Result<u64, String> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SafetyReading {
+pub(super) enum SafetyReading {
     Safe,
     Unsafe,
     /// The monitor reported during this run and has stopped reporting.
@@ -1220,7 +1323,7 @@ enum SafetyReading {
 ///
 /// A lost monitor counts as unsafe: the run waits for it to report again within the same
 /// limit. `notify` receives each change of what is being waited for.
-async fn wait_until_safe(
+pub(super) async fn wait_until_safe(
     mut read: impl FnMut() -> SafetyReading,
     limit: Duration,
     poll: Duration,

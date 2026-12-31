@@ -211,3 +211,5 @@ shell-room-critical = Der Speicherplatz reicht bald nicht mehr. Lösche alte Bil
 shell-job-observatory-open = Sternwarte öffnen
 shell-job-observatory-secure = Sternwarte sichern
 shell-job-observatory-stop = Alles stoppen
+shell-why-sequence = Eine Sequenz läuft und nutzt die Ausrüstung. Stoppe sie zuerst oder warte, bis sie fertig ist.
+shell-why-flats = Der Flat-Assistent läuft und nutzt die Ausrüstung. Warte, bis er fertig ist.

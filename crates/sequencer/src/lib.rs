@@ -3,6 +3,7 @@
 
 //! Native sequence documents, revisioned tree changes, and the runtime engine.
 
+pub mod advice;
 pub mod build;
 mod document;
 pub mod editor;

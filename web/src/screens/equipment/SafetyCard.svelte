@@ -3,6 +3,7 @@
 <script lang="ts">
   import { t } from "$core/i18n.svelte";
   import { Badge, Card } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import type { SafetyState } from "./live.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
 
@@ -11,7 +12,7 @@
 </script>
 
 <Card title={t("equipment.kind.safetyMonitor")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="safetyMonitor" device={device.device} />
   <p>
     <Badge
       label={t(safe === true ? "equipment.safe" : safe === false ? "equipment.unsafe" : "equipment.safetyUnknown")}
@@ -20,10 +21,3 @@
   </p>
   <DeviceSettings kind="safetyMonitor" />
 </Card>
-
-<style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
-</style>

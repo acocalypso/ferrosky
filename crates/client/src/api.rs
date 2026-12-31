@@ -28,8 +28,9 @@ use ferrosky_proto::guider_advanced::{
     GuideIncidentMarkRequest, GuideIncidentMarkedDto, GuideIncidentsDeletedDto,
 };
 use ferrosky_proto::instances::{
-    CreateInstanceRequest, GroupInvitationDto, GroupInviteRequest, GroupJoinRequest, GroupRequest,
-    GroupSetupDto, InstanceAccessDto, InstanceAccessRequest, InstancesDto,
+    AssignDeviceRequest, CreateInstanceRequest, GroupInvitationDto, GroupInviteRequest,
+    GroupJoinRequest, GroupRequest, GroupSetupDto, InstanceAccessDto, InstanceAccessRequest,
+    InstanceDevicesDto, InstancesDto,
 };
 use ferrosky_proto::mcp::{McpServerDto, McpServerRequest};
 use ferrosky_proto::mount_tilt::{MountTiltRequest, MountTiltState, MountTiltUpdate};
@@ -45,7 +46,7 @@ use ferrosky_proto::phd2::{
     Phd2RpcResponse, Phd2StarImageDto, Phd2StarImageQuery,
 };
 use ferrosky_proto::platform::{
-    PrincipalDto, SerialPortsDto, SystemCapabilitiesDto, SystemMetricsDto,
+    PracticeRequest, PrincipalDto, SerialPortsDto, SystemCapabilitiesDto, SystemMetricsDto,
 };
 use ferrosky_proto::polar::{PolarReferenceStarRequest, PolarSessionDto, PolarStartRequest};
 use ferrosky_proto::polar_adjuster::{
@@ -62,17 +63,18 @@ use ferrosky_proto::{AccessLoginRequest, AccessPasswordRequest, AccessStatusDto}
 use ferrosky_proto::{
     ActivateRequest, AngleRequest, AzimuthRequest, BrightnessRequest, CameraConfigPatch,
     CameraStateDto, CaptureSolveRequest, CenterRequest, ConnectRequest, CoolingRequest,
-    DeviceKindDto, DevicePropertyDto, DomeStateDto, EventsResponse, FileEntry, FileHeaderCard,
-    FileList, FilePathRequest, FileRenameRequest, FileRoots, FileSolveRequest, FilterDto,
-    FilterSelectRequest, FlatDeviceStateDto, FocuserMoveRequest, FocuserStateDto, HealthDto,
-    ImageListQuery, ImageStarsDto, ImageStatisticsDto, ImageSummary, ImageTiltDto, ImagingStateDto,
-    IndiDriverDto, IndiServerConfigDto, IndiServerDto, IndiVectorDto, Job, JobListQuery,
-    LightRequest, LogEntryDto, LogQuery, MountStateDto, MountTimeAndSiteRequest,
-    MountTimeAndSiteResult, Page, PlateSolveRequest, ProfileCreateRequest, ProfileDto,
-    ProfilePatch, ProfileSummary, PromptAnswer, PromptDto, PulseRequest, ReverseRequest,
-    RotatorStateDto, SafetyMonitorStateDto, SlewRequest, SwitchStateDto, SwitchValueRequest,
-    SyncRequest, SystemTimeDto, TemperatureCompensationRequest, TrackingOffsetDto, TrackingRequest,
-    WarmingRequest, WeatherStateDto,
+    DeviceKindDto, DeviceNameRequest, DeviceNamesDto, DevicePropertyDto, DomeStateDto,
+    EventsResponse, FileEntry, FileHeaderCard, FileList, FilePathRequest, FileRenameRequest,
+    FileRoots, FileSolveRequest, FilterDto, FilterSelectRequest, FlatDeviceStateDto,
+    FocuserMoveRequest, FocuserStateDto, HealthDto, ImageListQuery, ImageStarsDto,
+    ImageStatisticsDto, ImageSummary, ImageTiltDto, ImagingStateDto, IndiDriverDto,
+    IndiServerConfigDto, IndiServerDto, IndiVectorDto, Job, JobListQuery, LightRequest,
+    LogEntryDto, LogQuery, MountStateDto, MountTimeAndSiteRequest, MountTimeAndSiteResult, Page,
+    PlateSolveRequest, ProfileCreateRequest, ProfileDto, ProfilePatch, ProfileSummary,
+    PromptAnswer, PromptDto, PulseRequest, ReverseRequest, RotatorStateDto, SafetyMonitorStateDto,
+    SlewRequest, SwitchStateDto, SwitchValueRequest, SyncRequest, SystemTimeDto,
+    TemperatureCompensationRequest, TrackingOffsetDto, TrackingRequest, WarmingRequest,
+    WeatherStateDto,
 };
 use reqwest::Method;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -311,7 +313,7 @@ impl Client {
         Self::decode(self.send(rb).await?).await
     }
 
-    async fn unit<Q: Serialize + ?Sized>(
+    pub(crate) async fn unit<Q: Serialize + ?Sized>(
         &self,
         method: Method,
         path: &str,
@@ -564,6 +566,45 @@ impl Client {
         self.get_json("/system/group").await
     }
 
+    /// `GET /system/instance-devices`: which device belongs to which instance.
+    pub async fn instance_devices(&self) -> Result<InstanceDevicesDto, ClientError> {
+        self.get_json("/system/instance-devices").await
+    }
+
+    /// `PUT /system/instances/{name}/devices/{kind}`: choose the device of a slot in another
+    /// instance, `None` for no device (admin).
+    pub async fn assign_instance_device(
+        &self,
+        name: &str,
+        kind: DeviceKindDto,
+        device_id: Option<&str>,
+    ) -> Result<(), ClientError> {
+        let request = AssignDeviceRequest {
+            device_id: device_id.map(str::to_owned),
+        };
+        let path = format!("/system/instances/{name}/devices/{}", kind.path());
+        self.command(Method::PUT, &path, &request).await
+    }
+
+    /// `GET /devices/names`: the user's own names of devices by device id.
+    pub async fn device_names(&self) -> Result<DeviceNamesDto, ClientError> {
+        self.get_json("/devices/names").await
+    }
+
+    /// `PUT /devices/names`: name a device, or go back to the name of its driver with `None`.
+    pub async fn set_device_name(
+        &self,
+        device_id: &str,
+        name: Option<&str>,
+    ) -> Result<DeviceNamesDto, ClientError> {
+        let request = DeviceNameRequest {
+            device_id: device_id.to_owned(),
+            name: name.map(str::to_owned),
+        };
+        self.send_json(Method::PUT, "/devices/names", &request)
+            .await
+    }
+
     /// `PUT /system/group`: form or change a group; its instances restart (admin).
     pub async fn form_group(&self, request: &GroupRequest, force: bool) -> Result<(), ClientError> {
         self.command(
@@ -659,6 +700,16 @@ impl Client {
     /// `POST /system/restart` (admin).
     pub async fn system_restart(&self) -> Result<(), ClientError> {
         self.unit(Method::POST, "/system/restart", &()).await
+    }
+
+    /// `PUT /system/practice` (admin): the daemon restarts.
+    pub async fn set_practice(&self, enabled: bool) -> Result<(), ClientError> {
+        self.unit(
+            Method::PUT,
+            "/system/practice",
+            &PracticeRequest { enabled },
+        )
+        .await
     }
 
     /// `POST /system/host/shutdown` (admin).

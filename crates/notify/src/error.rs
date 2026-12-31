@@ -31,6 +31,12 @@ pub enum NotifyError {
         /// Short excerpt of the answer.
         detail: String,
     },
+    /// The mail server refused the sign-in or the message. Retrying will not help.
+    #[error("the mail server refused the message: {0}")]
+    MailRejected(String),
+    /// The mail server asks to try again later.
+    #[error("the mail server cannot take the message now: {0}")]
+    MailDeferred(String),
     /// The channel configuration cannot be used.
     #[error("invalid channel configuration: {0}")]
     Invalid(String),
@@ -42,7 +48,11 @@ impl NotifyError {
     pub fn is_retryable(&self) -> bool {
         matches!(
             self,
-            Self::Timeout | Self::Connect(_) | Self::RateLimited | Self::Unavailable { .. }
+            Self::Timeout
+                | Self::Connect(_)
+                | Self::RateLimited
+                | Self::Unavailable { .. }
+                | Self::MailDeferred(_)
         )
     }
 
@@ -53,9 +63,9 @@ impl NotifyError {
         match self {
             Self::Timeout => "timeout",
             Self::Connect(_) => "connect",
-            Self::Rejected { .. } => "rejected",
+            Self::Rejected { .. } | Self::MailRejected(_) => "rejected",
             Self::RateLimited => "rateLimited",
-            Self::Unavailable { .. } => "unavailable",
+            Self::Unavailable { .. } | Self::MailDeferred(_) => "unavailable",
             Self::Invalid(_) => "invalid",
         }
     }

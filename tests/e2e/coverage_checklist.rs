@@ -911,8 +911,10 @@ const CHECKLIST: &[Item] = &[
             "setSwitchChannel",
             "getDeviceProperties",
             "patchDeviceProperties",
+            "getDeviceNames",
+            "setDeviceName",
         ],
-        &["device.usbChanged"],
+        &["device.usbChanged", "device.namesChanged"],
         "10Micron/OnStepX mount tools, lens, tilter and meteostation drivers follow in M15",
     ),
     // ninaapi-surface.md section 2: REST

@@ -73,14 +73,17 @@ impl DomeDriver for Dome {
 
     async fn capabilities(&mut self) -> DeviceResult<DomeCaps> {
         self.check_slaved = supported(self.device.read_bool("CanSlave").await)?.unwrap_or(false);
-        Ok(DomeCaps {
+        let mut caps = DomeCaps {
             can_set_shutter: self.device.read_bool("CanSetShutter").await?,
             can_slew: self.device.read_bool("CanSetAzimuth").await?,
             can_sync: self.device.read_bool("CanSyncAzimuth").await?,
             can_park: self.device.read_bool("CanPark").await?,
             can_find_home: self.device.read_bool("CanFindHome").await?,
             can_halt: self.probe_halt().await?,
-        })
+            park_closes_shutter: false,
+        };
+        caps.park_closes_shutter = caps.parks_only_the_shutter();
+        Ok(caps)
     }
 
     async fn status(&mut self) -> DeviceResult<DomeStatus> {

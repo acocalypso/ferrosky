@@ -163,7 +163,7 @@
   "shell.job.surveys.download": "Himmelsbilder laden",
   "shell.job.livestack.save": "Live-Stack speichern",
   "shell.job.livestack.master": "Kalibrierbild laden",
-  "shell.job.notifications.send-report": "Bericht senden",
+  "shell.job.notifications.send-report": "Nachtbericht senden",
   "shell.job.mount.flip": "Meridianflip",
   "shell.job.mount.home": "Grundstellung der Montierung anfahren",
   "shell.job.mount.jog": "Montierung bewegen",

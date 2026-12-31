@@ -22,23 +22,26 @@ export function siblingUrl(port: number): string {
   return url.origin + url.pathname.replace(/\/$/, "");
 }
 
-/** Go to another instance. Without a credential it asks for the password. */
-export function openInstance(access: Schemas["InstanceAccessDto"]): void {
+/**
+ * Go to `page` of another instance, by default to its first one. Without a credential it asks for
+ * the password.
+ */
+export function openInstance(access: Schemas["InstanceAccessDto"], page = ""): void {
   const url = siblingUrl(access.port);
   const token = access.client?.token;
   if (IN_APP) {
     if (token) keep(url, token);
     setDaemonUrl(url);
-    location.hash = "#/";
+    location.hash = `#/${page}`;
     return;
   }
-  location.assign(`${url}/${token ? MARK + token : ""}`);
+  location.assign(`${url}/${token ? `${MARK}${token}/${page}` : `#/${page}`}`);
 }
 
 /** Take the credential out of the address, before anything reads the storage or the route. */
 export function takeOver(): void {
   if (IN_APP || !location.hash.startsWith(MARK)) return;
-  const token = location.hash.slice(MARK.length);
-  history.replaceState(null, "", "#/");
+  const [token = "", page = ""] = location.hash.slice(MARK.length).split("/");
+  history.replaceState(null, "", `#/${/^[a-z]*$/.test(page) ? page : ""}`);
   if (/^fsk_\w+$/.test(token)) keep(daemonUrl(), token);
 }

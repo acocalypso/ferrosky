@@ -302,5 +302,6 @@
   "guiding.calibration.retry": "Erneut laden",
   "guiding.coach.unread": "Ältere Ergebnisse konnten nicht geladen werden.",
   "guiding.source.peer": "Guiding einer anderen Ferrosky-Instanz",
-  "guiding.source.simulator": "Simulator"
+  "guiding.source.simulator": "Simulator",
+  "guiding.failed": "Das Guiding ist nicht gelaufen. Prüfe Guidingkamera, Leitstern und Montierung und versuche es noch einmal."
 }

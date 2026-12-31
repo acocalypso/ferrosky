@@ -21,6 +21,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use crate::claims::DeviceClaim;
 use crate::descriptor::{DeviceDescriptor, DisconnectReason};
 use crate::event::EquipmentEvent;
+use crate::explain;
 use crate::handle::DeviceLink;
 use crate::properties::DeviceProperty;
 use crate::remote::DriverSlot;
@@ -387,7 +388,7 @@ impl<W: CommonDriver> Core<W> {
     fn note(&self, e: &DeviceError) {
         self.tx.send_modify(|s| {
             s.last_error = Some(e.message.clone());
-            s.last_error_reason.clone_from(&e.reason);
+            s.last_error_reason = explain::reason(e);
         });
     }
 
@@ -436,7 +437,7 @@ impl<W: CommonDriver> Core<W> {
             };
             self.tx.send_modify(|s| {
                 s.last_error = Some(error.message.clone());
-                s.last_error_reason.clone_from(&error.reason);
+                s.last_error_reason = explain::reason(error);
                 if W::INVALIDATE_STATUS_ON_ERROR {
                     s.status = None;
                 }

@@ -16,10 +16,13 @@ pub(crate) use editor::{PAGE_WIDTH, choose, labelled};
 
 use crate::theme::components::{Banner, Button, Severity};
 use crate::ui_preferences::Language;
+use editor::hubs::{KINDS, Known};
 use editor::{Edit, Editor};
 use eframe::egui;
 use ferrosky_client::{Client, ClientError};
-use ferrosky_proto::{CameraCapabilitiesDto, ProblemCode, Uuid};
+use ferrosky_proto::{
+    CameraCapabilitiesDto, DeviceDescriptorDto, DeviceKindDto, ProblemCode, Uuid,
+};
 use patch::{difference, merge, set_path};
 use serde_json::Value;
 use sheet::Sheet;
@@ -41,6 +44,8 @@ enum Action {
         etag: String,
         patch: Value,
     },
+    /// Search the devices that can be combined.
+    Hubs,
 }
 
 /// Completion tagged with the connection or active-profile generation.
@@ -52,6 +57,7 @@ pub(super) struct Update {
 enum Completion {
     Loaded(Result<Box<Loaded>, crate::coach::ApiError>),
     Written(Result<(Value, String), Failure>),
+    Hubs(Vec<(DeviceKindDto, DeviceDescriptorDto)>),
 }
 
 struct Loaded {
@@ -134,12 +140,25 @@ impl Request {
                     .await
                     .map_err(Failure::from),
             ),
+            Action::Hubs => Completion::Hubs(combinable(client).await),
         };
         Update {
             generation: self.generation,
             completion,
         }
     }
+}
+
+/// The safety monitors, weather stations and switch boxes that can be found. A driver that fails
+/// takes only its own kind away; the page then says that nothing was found.
+async fn combinable(client: &Client) -> Vec<(DeviceKindDto, DeviceDescriptorDto)> {
+    let mut found = Vec::new();
+    for (kind, ..) in KINDS {
+        if let Ok(list) = client.rescan(kind).await {
+            found.extend(list.items.into_iter().map(|device| (kind, device)));
+        }
+    }
+    found
 }
 
 /// A change that is not confirmed yet.
@@ -235,6 +254,11 @@ impl Panel {
                 }
             },
             Completion::Loaded(Err(error)) => self.error = Some(error),
+            Completion::Hubs(found) => {
+                if let Some(profile) = self.profile.as_mut() {
+                    profile.editor.known = Known::Found(found);
+                }
+            }
             Completion::Written(result) => {
                 let sent = self.queue.pop_front();
                 match (result, self.profile.as_mut()) {
@@ -343,7 +367,13 @@ impl Panel {
                 patch: change.patch.clone(),
             },
             (Some(_), None) if std::mem::take(&mut self.stale) => Action::Load,
-            _ => return None,
+            _ => match self.profile.as_mut() {
+                Some(profile) if matches!(profile.editor.known, Known::Wanted) => {
+                    profile.editor.known = Known::Searching;
+                    Action::Hubs
+                }
+                _ => return None,
+            },
         };
         if matches!(action, Action::Load) {
             self.stale = false;
@@ -478,7 +508,7 @@ mod tests {
     fn sent(panel: &mut Panel) -> (String, Value) {
         match panel.next().expect("a request").action {
             Action::Write { etag, patch, .. } => (etag, patch),
-            Action::Load => panic!("expected a write"),
+            Action::Load | Action::Hubs => panic!("expected a write"),
         }
     }
 

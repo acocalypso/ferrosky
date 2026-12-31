@@ -87,6 +87,11 @@ impl App {
         let language = self.interface.language;
         let ready = self.platform_ready();
         for action in self.instances.show(ui, language, ready) {
+            if action == crate::platform::instances::Action::ShowDevices {
+                self.instances.shown_devices();
+                self.shell.nav.area = Area::Rig;
+                continue;
+            }
             self.run_instances(ctx, action);
         }
     }

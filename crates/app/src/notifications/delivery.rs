@@ -5,13 +5,14 @@
 //! the rule, retries failed attempts after 2, 8 and 30 s without blocking the others, and records
 //! every outcome in the ledger. Nothing here waits for the event bus.
 
+use super::keep::ReportDesk;
 use super::rules::Candidate;
 use super::store::{ChannelRecord, ChannelStore};
 use super::{NotificationOptions, PreviewFn};
 use crate::events::Event;
 use ferrosky_core::bus::EventBus;
 use ferrosky_core::clock::Clock;
-use ferrosky_notify::{Channel, Message, NotifyError, build_with_timeout};
+use ferrosky_notify::{Channel, ChannelKind, Message, NotifyError, build_with_timeout};
 use ferrosky_proto::{
     DeliveryOutcome, NotificationCounters, NotificationDelivery, NotificationDeliveryPage,
     Timestamp,
@@ -171,6 +172,14 @@ pub(super) async fn send_direct(
     result
 }
 
+/// The channel can carry a file.
+pub(super) fn carries_files(record: &ChannelRecord) -> bool {
+    matches!(
+        record.settings.kind(),
+        ChannelKind::Email | ChannelKind::Discord
+    )
+}
+
 struct Attempt {
     channel_id: Uuid,
     channel_name: String,
@@ -188,6 +197,7 @@ pub(super) struct Worker {
     pub(super) http: reqwest::Client,
     pub(super) options: NotificationOptions,
     pub(super) preview: PreviewFn,
+    pub(super) desk: Arc<ReportDesk>,
     pub(super) shutdown: ferrosky_core::CancellationToken,
 }
 
@@ -278,6 +288,11 @@ impl Worker {
             candidate.at,
         );
         message.image = image;
+        if let Some(report) = candidate.report
+            && listening.iter().any(|c| carries_files(c))
+        {
+            message.attachment = self.desk.attachment(report).await;
+        }
         let message = Arc::new(message);
         let mut out = Vec::new();
         for record in listening {

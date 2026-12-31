@@ -148,6 +148,12 @@ pub(crate) fn class_id(prog_id: &str) -> DeviceResult<GUID> {
                     ferrosky_core::error::ErrorKind::NotFound,
                     format!("ASCOM COM class {prog_id} is not registered for this process"),
                 )
+                .with_reason("device-driver-missing")
+                .with_arg("driver", prog_id)
+                .with_arg(
+                    "detail",
+                    format!("ASCOM COM class {prog_id} is not registered for this process"),
+                )
                 .with_source(error)
             } else {
                 DeviceError::from(error)

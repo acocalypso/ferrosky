@@ -71,13 +71,25 @@ impl CenterOptions {
 /// The simulated camera renders a synthetic sky, so no catalogue solver can match it. This
 /// solver reports where the simulated optical axis points (including any configured mount
 /// pointing error), the camera's scale and orientation, and the mechanical angle of the
-/// selected rotator, plus bounded deterministic noise. The renderer itself ignores the
+/// selected rotator, plus bounded deterministic noise. A `strict` solver leaves the pictures of
+/// a real camera to the other solvers. The renderer itself ignores the
 /// rotator, so only the reported position angle follows it.
 pub(super) fn simulator_solver(
     world: Arc<ferrosky_dev_sim::SimWorld>,
     equipment: std::sync::Weak<DeviceManager>,
+    strict: bool,
 ) -> Arc<dyn Solver> {
     let truth: ferrosky_platesolve::TruthSource = Arc::new(move |[width, height]| {
+        let real = |manager: Arc<DeviceManager>| {
+            manager.camera().is_some_and(|camera| {
+                camera.is_connected() && !camera.descriptor().id.starts_with("sim:")
+            })
+        };
+        if strict && equipment.upgrade().is_some_and(real) {
+            return Err(ferrosky_platesolve::SolveError::NoSolution(
+                "the picture comes from a real camera".into(),
+            ));
+        }
         let config = &world.cfg;
         let (camera, binning) = [&config.camera, &config.guide_camera]
             .into_iter()

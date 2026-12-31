@@ -6,7 +6,7 @@
 use axum::{Extension, extract::State, http::StatusCode};
 use ferrosky_app::CoreHandle;
 use ferrosky_app::power::{HostPower, HostPowerError};
-use ferrosky_proto::platform::PrincipalDto;
+use ferrosky_proto::platform::{PracticeRequest, PrincipalDto};
 use ferrosky_proto::{
     API_VERSION, BuildInfo, HealthDto, LogEntryDto, LogLevelDto, LogQuery, Page, Problem,
     ProblemCode, Scope, SystemInfo, SystemTimeDto, Timestamp,
@@ -28,6 +28,7 @@ use crate::{ApiProblem, ApiResult, route, route_public};
     logs,
     shutdown,
     restart,
+    practice,
     host_shutdown,
     host_reboot,
     principal
@@ -44,6 +45,7 @@ pub fn routes() -> RouteTable<CoreHandle> {
     let table = route!(table, GET "/system/logs" => logs, Scope::Read);
     let table = route!(table, POST "/system/shutdown" => shutdown, Scope::Admin);
     let table = route!(table, POST "/system/restart" => restart, Scope::Admin);
+    let table = route!(table, PUT "/system/practice" => practice, Scope::Admin);
     let table = route!(table, POST "/system/host/shutdown" => host_shutdown, Scope::Admin);
     route!(table, POST "/system/host/reboot" => host_reboot, Scope::Admin)
 }
@@ -177,6 +179,19 @@ async fn shutdown(State(core): State<CoreHandle>) -> StatusCode {
 )]
 async fn restart(State(core): State<CoreHandle>) -> ApiResult<StatusCode> {
     core.request_restart()?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// Practise with simulated devices, or stop practising. The server program restarts.
+#[utoipa::path(put, path = "/system/practice", request_body = PracticeRequest,
+    responses((status = 202), (status = 409, body = Problem, content_type = "application/problem+json")),
+    security(("bearer" = ["admin"]))
+)]
+async fn practice(
+    State(core): State<CoreHandle>,
+    Json(request): Json<PracticeRequest>,
+) -> ApiResult<StatusCode> {
+    core.set_practice(request.enabled)?;
     Ok(StatusCode::ACCEPTED)
 }
 

@@ -3,7 +3,7 @@
 
 //! USB inventory probe and vendor driver discovery.
 
-mod candidates;
+pub(crate) mod candidates;
 
 use std::{sync::Arc, time::Duration};
 

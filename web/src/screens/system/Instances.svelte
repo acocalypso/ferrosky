@@ -10,6 +10,7 @@
   import { Badge, Button, Card, confirm, TextInput, type Tone } from "$ui";
   import { blocked, done, fail } from "./common";
   import Group from "./Group.svelte";
+  import InstanceDevices from "./InstanceDevices.svelte";
   import { unlessBusy } from "./interrupt";
   import Load from "./Load.svelte";
 
@@ -26,10 +27,22 @@
   // The daemon sends no events about the others.
   $effect(() => {
     const timer = setInterval(() => {
-      if (!document.hidden && !list.loading) void list.reload();
+      if (document.hidden) return;
+      if (!list.loading) void list.reload();
+      if (!rigs.loading) void rigs.reload();
     }, 2000);
     return () => clearInterval(timer);
   });
+
+  // An older daemon does not know the devices of the others.
+  const rigs = resource(async (signal) => {
+    try {
+      return (await unwrap(api.GET("/system/instance-devices", { signal }))).instances;
+    } catch {
+      return [];
+    }
+  });
+  let opened = $state<string | null>(null);
 
   let working = $state<string | null>(null);
   let name = $state("");
@@ -61,10 +74,10 @@
 
   const at = (instance: Instance) => ({ path: { name: instance.name } });
 
-  const open = (instance: Instance) =>
-    act(`open ${instance.name}`, async () => {
+  const open = (instance: Instance, page = "") =>
+    act(`open ${instance.name}${page}`, async () => {
       const body = { clientName: deviceName() };
-      openInstance(await unwrap(api.POST("/system/instances/{name}/access", { params: at(instance), body })));
+      openInstance(await unwrap(api.POST("/system/instances/{name}/access", { params: at(instance), body })), page);
     });
   const start = (instance: Instance) =>
     act(`start ${instance.name}`, () => unwrap(api.POST("/system/instances/{name}/start", { params: at(instance) })));
@@ -111,7 +124,15 @@
               </div>
               {#if instance.error}<p class="error">{t("system.inst.error", { error: instance.error })}</p>{/if}
               {#if !instance.managed && !instance.main}<p class="muted">{t("system.inst.foreign")}</p>{/if}
+              {const rig = $derived(rigs.data?.find((it) => it.instance === instance.name))}
+              <InstanceDevices {instance} {rig} open={opened === instance.name} {reason} onchange={() => void rigs.reload()} />
               <div class="actions">
+                {#if rig?.known}
+                  <Button aria-expanded={opened === instance.name} aria-label={t("system.inst.devices", { name: instance.name })} onclick={() => (opened = opened === instance.name ? null : instance.name)}>{t("system.inst.short.devices")}</Button>
+                {/if}
+                {#if opened === instance.name && (instance.current || instance.state === "running")}
+                  <Button busy={working === `open ${instance.name}equipment`} disabledReason={instance.current ? undefined : reason} aria-label={t("system.inst.openDevicesNamed", { name: instance.name })} onclick={() => (instance.current ? (location.hash = "#/equipment") : void open(instance, "equipment"))}>{t("system.inst.openDevices")}</Button>
+                {/if}
                 {#if !instance.current && instance.state === "running"}
                   <Button busy={working === `open ${instance.name}`} disabledReason={reason} aria-label={t("system.inst.open", { name: instance.name })} onclick={() => void open(instance)}>{t("system.inst.short.open")}</Button>
                 {/if}

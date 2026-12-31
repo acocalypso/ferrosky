@@ -124,8 +124,16 @@ pub struct DeviceDescriptorDto {
     pub backend: String,
     /// Device name.
     pub name: String,
-    /// Name for display.
+    /// Name for display: the user's own name for the device (`PUT /devices/names`), else the
+    /// driver's.
     pub display_name: String,
+    /// `display_name` is the user's own name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub renamed: bool,
+    /// The driver offers this connection because one of its devices may sit behind it, but
+    /// nothing says so. It is checked when the device is connected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unverified: bool,
     /// Description.
     pub description: Option<String>,
     /// Driver info.
@@ -151,8 +159,14 @@ pub struct DeviceSummaryDto {
     pub connected: bool,
     /// Selected/connected device id.
     pub device_id: Option<String>,
-    /// Device name.
+    /// Device name as the driver reports it.
     pub name: Option<String>,
+    /// Name for display: the user's own name for the device, else `name`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    /// `display_name` is the user's own name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub renamed: bool,
     /// Coarse state (`idle`, `exposing`, ...).
     pub state: Option<String>,
     /// Device is faulted.
@@ -269,6 +283,26 @@ pub struct DevicePropertyDto {
     pub choices: Option<Vec<serde_json::Value>>,
     /// Unit.
     pub unit: Option<String>,
+}
+
+/// `GET /devices/names`: the names a user gave to devices of this computer. All instances on the
+/// computer share them.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceNamesDto {
+    /// Own name by device id.
+    pub names: BTreeMap<String, String>,
+}
+
+/// `PUT /devices/names`: name a device, or go back to the name of its driver.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeviceNameRequest {
+    /// Id of the device.
+    pub device_id: String,
+    /// Own name, 1 to 64 characters. `null` forgets it.
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 /// Body of `PUT /devices/{kind}/connection`.

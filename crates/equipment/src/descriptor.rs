@@ -40,6 +40,10 @@ pub struct DeviceDescriptor {
     /// (`peer:mount`); `serde` default `false` keeps older documents loadable.
     #[serde(default)]
     pub read_only: bool,
+    /// The backend offers this connection because one of its devices may sit behind it, but
+    /// nothing says so. It is checked when the user connects.
+    #[serde(default)]
+    pub unverified: bool,
 }
 
 impl DeviceDescriptor {
@@ -65,6 +69,7 @@ impl DeviceDescriptor {
             supported_actions: Vec::new(),
             claimed_by: None,
             read_only: false,
+            unverified: false,
         }
     }
 }

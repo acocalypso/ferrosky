@@ -35,13 +35,17 @@ pub(super) struct Candidate {
     pub at: Timestamp,
     /// Image to render as the JPEG, if any.
     pub image: Option<Uuid>,
+    /// Night report whose page goes along.
+    pub report: Option<Uuid>,
 }
 
 /// Urgency of a rule.
 pub(super) fn severity(rule: NotificationRule) -> Severity {
     match rule {
         NotificationRule::SequenceFinished | NotificationRule::SessionReport => Severity::Info,
-        NotificationRule::GuidingLost | NotificationRule::PromptOpened => Severity::Warning,
+        NotificationRule::GuidingLost
+        | NotificationRule::PromptOpened
+        | NotificationRule::SequenceWarning => Severity::Warning,
         NotificationRule::SequenceFailed
         | NotificationRule::JobFailed
         | NotificationRule::DeviceLost
@@ -55,6 +59,10 @@ fn summary(rule: NotificationRule) -> &'static str {
     match rule {
         NotificationRule::SequenceFinished => "The sequence ran to the end",
         NotificationRule::SequenceFailed => "The sequence stopped with an error",
+        NotificationRule::SequenceWarning => {
+            "The sequence goes on but needs attention: repeated autofocus failures, a target not \
+             centered after a flip, little disk space, or a dome that opened again"
+        }
         NotificationRule::JobFailed => "A job failed (not sequence runs or meridian flips)",
         NotificationRule::DeviceLost => "A device disconnected without being asked to",
         NotificationRule::SafetyUnsafe => "The safety monitor reported unsafe conditions",
@@ -113,6 +121,7 @@ impl Mapper {
             severity: severity(rule),
             at,
             image: None,
+            report: None,
         }
     }
 
@@ -139,6 +148,13 @@ impl Mapper {
                 self.last_node_error
                     .take()
                     .unwrap_or_else(|| "The sequence stopped with an error.".to_owned()),
+                at,
+            )),
+            Event::SequenceWarning(warning) => Some(Self::candidate(
+                NotificationRule::SequenceWarning,
+                warning.kind.as_str(),
+                "The sequence needs attention",
+                warning.message.clone(),
                 at,
             )),
             Event::SequenceNode { state, .. } if state.status == NodeStatus::Failed => {

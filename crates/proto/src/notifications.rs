@@ -36,13 +36,16 @@ pub enum NotificationRule {
     ImageSaveFailed,
     /// A session report was created.
     SessionReport,
+    /// A running sequence goes on, but needs attention.
+    SequenceWarning,
 }
 
 impl NotificationRule {
     /// Every rule, in display order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::SequenceFinished,
         Self::SequenceFailed,
+        Self::SequenceWarning,
         Self::JobFailed,
         Self::DeviceLost,
         Self::SafetyUnsafe,
@@ -67,6 +70,7 @@ impl NotificationRule {
             Self::PromptOpened => "promptOpened",
             Self::ImageSaveFailed => "imageSaveFailed",
             Self::SessionReport => "sessionReport",
+            Self::SequenceWarning => "sequenceWarning",
         }
     }
 }
@@ -113,6 +117,19 @@ pub enum NotificationSecretInput {
     Value(String),
 }
 
+/// How an email channel protects the connection to the mail server.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum EmailSecurity {
+    /// TLS from the first byte (port 465).
+    #[default]
+    Tls,
+    /// The connection starts in clear text and must switch to TLS (port 587).
+    StartTls,
+    /// No encryption (port 25): only for a mail server in the own network.
+    None,
+}
+
 /// Settings of a channel in a request. Secrets are write-only.
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -152,6 +169,24 @@ pub enum ChannelSettingsInput {
         url: Option<NotificationSecretInput>,
         /// Bearer token (secret).
         token: Option<NotificationSecretInput>,
+    },
+    /// Email through an SMTP server.
+    #[serde(rename_all = "camelCase")]
+    Email {
+        /// Host name of the SMTP server.
+        server: String,
+        /// Port (default 465, 587 or 25, by `security`).
+        port: Option<u16>,
+        /// Protection of the connection (default `tls`).
+        security: Option<EmailSecurity>,
+        /// User name (default: no sign-in).
+        username: Option<String>,
+        /// Password (secret).
+        password: Option<NotificationSecretInput>,
+        /// Sender address (default: the user name).
+        from: Option<String>,
+        /// Recipients, 1 to 10.
+        to: Vec<String>,
     },
 }
 
@@ -194,6 +229,24 @@ pub enum ChannelSettingsView {
         url: NotificationSecret,
         /// Bearer token.
         token: NotificationSecret,
+    },
+    /// Email through an SMTP server.
+    #[serde(rename_all = "camelCase")]
+    Email {
+        /// Host name of the SMTP server.
+        server: String,
+        /// Port.
+        port: u16,
+        /// Protection of the connection.
+        security: EmailSecurity,
+        /// User name, `null` without a sign-in.
+        username: Option<String>,
+        /// Password.
+        password: NotificationSecret,
+        /// Sender address.
+        from: String,
+        /// Recipients.
+        to: Vec<String>,
     },
 }
 
@@ -433,6 +486,34 @@ pub struct ReportEvent {
     pub text: String,
 }
 
+impl ReportEvent {
+    /// The part of the text that a translated name of the event does not say already: the cause
+    /// of a failure or the device, empty when there is none.
+    #[must_use]
+    pub fn detail(&self) -> &str {
+        let text = self.text.as_str();
+        let after = |start: &str| text.strip_prefix(start).unwrap_or(text);
+        match self.kind.as_str() {
+            "interrupted" | "safetyUnsafe" | "domeReopened" => "",
+            "recenterFailed" => after("Centering after the meridian flip failed: "),
+            "diskLow" => after("Little free space for pictures: "),
+            "autofocus" => after("Autofocus failed: "),
+            "flip" if text == "Meridian flip finished" => "",
+            "flip" => after("Meridian flip failed: "),
+            "guidingLost" => after("Guide star lost: "),
+            "deviceLost" => text.strip_suffix(" lost").unwrap_or(text),
+            "imageSaveFailed" => after("A frame could not be saved: "),
+            _ => text,
+        }
+    }
+
+    /// A meridian flip that went well.
+    #[must_use]
+    pub fn flipped(&self) -> bool {
+        self.kind == "flip" && self.detail().is_empty()
+    }
+}
+
 /// The report of one session.
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -465,6 +546,10 @@ pub struct SessionReport {
     pub timeline: Vec<ReportEvent>,
     /// The last saved image, if any.
     pub last_image_id: Option<Uuid>,
+    /// The course of the night, frames and details per target. Reports written before 0.2.56 have
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<Box<crate::NightDetails>>,
 }
 
 /// One line of the report list and the payload of `report.created`.
@@ -530,6 +615,38 @@ pub struct NotificationJobResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn events_tell_their_cause_without_their_name() {
+        let detail = |kind: &str, text: &str| {
+            let event = ReportEvent {
+                at: Timestamp(jiff::Timestamp::UNIX_EPOCH),
+                kind: kind.into(),
+                text: text.into(),
+            };
+            (event.detail().to_owned(), event.flipped())
+        };
+        assert_eq!(
+            detail("autofocus", "Autofocus failed: no minimum"),
+            ("no minimum".into(), false)
+        );
+        assert_eq!(
+            detail("flip", "Meridian flip finished"),
+            (String::new(), true)
+        );
+        assert_eq!(
+            detail("flip", "Meridian flip failed: no solution"),
+            ("no solution".into(), false)
+        );
+        assert_eq!(
+            detail("deviceLost", "camera zwo:1 lost"),
+            ("camera zwo:1".into(), false)
+        );
+        assert_eq!(
+            detail("jobFailed", "Job x failed: y"),
+            ("Job x failed: y".into(), false)
+        );
+    }
 
     #[test]
     fn rule_names_match_serde() {

@@ -10,8 +10,9 @@
 
 use super::{CoreHandle, Preemption, dev};
 use crate::jobs::{JobError, JobSnapshot, ResourceId};
+use ferrosky_core::coords::Equatorial;
 use ferrosky_core::error::{DeviceError, DeviceResult, ErrorKind};
-use ferrosky_equipment::state::ShutterState;
+use ferrosky_equipment::state::{ShutterState, TrackingMode};
 use ferrosky_equipment::{DomeHandle, MountHandle};
 use serde_json::Value;
 use std::time::Duration;
@@ -37,7 +38,111 @@ fn dome_missing() -> DeviceError {
         .with_reason("device-not-connected")
 }
 
+/// What the daemon stopped and moved to close the dome in an unsafe period.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Secured {
+    /// The mount was parked for it.
+    pub mount_parked: bool,
+    /// Where the telescope pointed.
+    pub pointing: Option<Equatorial>,
+    /// How the mount tracked.
+    pub tracking: Option<TrackingMode>,
+    /// Guiding was running.
+    pub guiding: bool,
+    /// The dome followed the mount.
+    pub following: bool,
+}
+
+/// The unsafe periods since the start and what they left behind.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UnsafeWatch {
+    /// Unsafe periods so far, the present one included.
+    pub periods: u64,
+    /// The dome is closed because the daemon closed it. `None` as well after somebody opened it.
+    pub secured: Option<Secured>,
+    /// A person closed the dome as well since the daemon began to. Only a person opens it then.
+    pub by_person: bool,
+    /// A sequence opens the dome again at the moment.
+    reopening: bool,
+}
+
 impl CoreHandle {
+    /// The unsafe periods so far, and what the daemon did in the last one.
+    #[must_use]
+    pub fn unsafe_watch(&self) -> UnsafeWatch {
+        *self.0.unsafe_watch.lock()
+    }
+
+    /// Whether the daemon closes the dome for safety at the moment, or has done so and nobody has
+    /// changed it since.
+    #[must_use]
+    pub fn is_securing(&self) -> bool {
+        self.is_closing() || self.unsafe_watch().secured.is_some()
+    }
+
+    /// A sequence starts or ends opening the dome again. Its own steps then do not count as those
+    /// of a person. After a success the period is over.
+    pub fn set_reopening(&self, reopening: bool, done: bool) {
+        let mut watch = self.0.unsafe_watch.lock();
+        watch.reopening = reopening;
+        if done {
+            watch.secured = None;
+            watch.by_person = false;
+        }
+    }
+
+    /// A person closes the dome. When the daemon has closed it for safety, or is doing so, no
+    /// sequence opens it again on its own.
+    pub fn note_closed_by_person(&self) {
+        if self.is_securing() {
+            self.0.unsafe_watch.lock().by_person = true;
+        }
+    }
+
+    /// Forget what the daemon secured as soon as somebody changed it.
+    fn note_reopened(&self) {
+        let mut watch = self.0.unsafe_watch.lock();
+        if watch.reopening {
+            return;
+        }
+        if watch.secured.is_none() && !watch.by_person {
+            return;
+        }
+        let shutter = self
+            .connected_dome()
+            .ok()
+            .and_then(|dome| dome.state().status)
+            .and_then(|status| status.shutter);
+        if matches!(shutter, Some(ShutterState::Open | ShutterState::Opening)) {
+            watch.secured = None;
+            watch.by_person = false;
+        } else if let Some(secured) = watch.secured.as_mut()
+            && self.connected_mount().is_ok_and(|mount| !parked(&mount))
+        {
+            secured.mount_parked = false;
+        }
+    }
+
+    /// What closing the dome now would interrupt.
+    fn about_to_secure(&self) -> Secured {
+        let mount = self
+            .connected_mount()
+            .ok()
+            .and_then(|mount| mount.state().status)
+            .filter(|status| !status.at_park);
+        Secured {
+            mount_parked: self.parks_mount_first(),
+            pointing: mount
+                .as_ref()
+                .and_then(ferrosky_equipment::state::MountStatus::pointing),
+            tracking: mount
+                .filter(|status| status.tracking)
+                .map(|status| status.tracking_mode),
+            guiding: self.guider().status().state == ferrosky_guiding::GuiderState::Guiding,
+            following: self.dome_follower().is_active(self),
+        }
+    }
+
     fn connected_dome(&self) -> DeviceResult<DomeHandle> {
         self.equipment()
             .dome()
@@ -213,19 +318,10 @@ impl CoreHandle {
             return wait_for_foreign_move(&dome, open, cancel).await;
         }
         self.check_shutter(open)?;
+        self.make_way(open, cancel).await?;
         let rules = self.profiles().active().settings.dome_safety;
-        if !open && rules.park_mount_before_closing {
-            let mount = self.connected_mount()?;
-            if !parked(&mount) {
-                self.stop_following(cancel).await?;
-                mount.park(cancel).await?;
-            }
-        }
-        // Read again: a driver may report the end of a park without being parked.
-        if rules.require_parked_mount && !parked(&self.connected_mount()?) {
-            return Err(mount_not_parked());
-        }
-        if rules.park_dome_before_shutter {
+        // Parking a roof would close it, or be the very same move.
+        if rules.park_dome_before_shutter && !Self::park_closes(&dome) {
             self.stop_following(cancel).await?;
             self.move_dome_to_park(&dome, cancel).await?;
         }
@@ -241,12 +337,87 @@ impl CoreHandle {
         }
     }
 
-    /// Park the dome, through its home position when the profile asks for it.
+    /// Bring the mount to where the shutter may move past it.
+    async fn make_way(&self, open: bool, cancel: &CancellationToken) -> DeviceResult<()> {
+        let rules = self.profiles().active().settings.dome_safety;
+        if !open && rules.park_mount_before_closing {
+            let mount = self.connected_mount()?;
+            if !parked(&mount) {
+                self.stop_following(cancel).await?;
+                mount.park(cancel).await?;
+            }
+        }
+        // Read again: a driver may report the end of a park without being parked.
+        if rules.require_parked_mount && !parked(&self.connected_mount()?) {
+            return Err(mount_not_parked());
+        }
+        Ok(())
+    }
+
+    /// Whether parking this dome closes it.
+    pub(super) fn park_closes(dome: &DomeHandle) -> bool {
+        dome.state()
+            .capabilities
+            .is_some_and(|caps| caps.park_closes_shutter)
+    }
+
+    /// Whether the interlocks allow the dome to park now: a roof closes with it.
     ///
     /// # Errors
-    /// No dome is connected, or it does not reach the position.
+    /// No dome is connected, or an interlock refuses.
+    pub fn check_park_dome(&self) -> DeviceResult<()> {
+        if Self::park_closes(&self.connected_dome()?) {
+            self.check_shutter(false)?;
+        }
+        Ok(())
+    }
+
+    /// Park the dome. Job `dome.park`.
+    ///
+    /// # Errors
+    /// The dome (or the mount, when a roof needs it parked first) is busy, or shutdown has started.
+    pub fn park_dome_job(&self) -> Result<JobSnapshot, JobError> {
+        let mut resources = vec![ResourceId("dome")];
+        if self
+            .connected_dome()
+            .is_ok_and(|dome| Self::park_closes(&dome))
+            && self.parks_mount_first()
+        {
+            resources.push(ResourceId("mount"));
+        }
+        self.run_job(
+            "dome.park",
+            resources,
+            Preemption::Never,
+            move |core, ctx| async move {
+                dev(core.park_dome(&ctx.token).await)?;
+                Ok(Value::Null)
+            },
+        )
+    }
+
+    /// Park the dome, through its home position when the profile asks for it. A roof that closes
+    /// when it parks obeys the interlocks of the shutter.
+    ///
+    /// # Errors
+    /// No dome is connected, an interlock refuses, or it does not reach the position.
     pub async fn park_dome(&self, cancel: &CancellationToken) -> DeviceResult<()> {
         let dome = self.connected_dome()?;
+        if Self::park_closes(&dome) {
+            let can_close = dome
+                .state()
+                .capabilities
+                .is_some_and(|caps| caps.can_set_shutter);
+            if can_close {
+                self.move_shutter(false, cancel).await?;
+            } else {
+                self.check_shutter(false)?;
+                self.make_way(false, cancel).await?;
+            }
+            if cancel.is_cancelled() {
+                return Err(DeviceError::cancelled());
+            }
+        }
         self.move_dome_to_park(&dome, cancel).await
     }
 
@@ -289,15 +460,25 @@ impl CoreHandle {
         tokio::spawn(async move {
             let mut attempts = 0;
             let mut not_before = Instant::now();
+            let mut was_unsafe = false;
+            // What the first attempt of a period found: the later ones find it stopped already.
+            let mut found: Option<Secured> = None;
             loop {
                 tokio::select! {
                     () = shutdown.cancelled() => break,
                     () = tokio::time::sleep(WATCH_POLL) => (),
                 }
+                let is_unsafe = core.reports_unsafe();
+                if is_unsafe && !was_unsafe {
+                    core.0.unsafe_watch.lock().periods += 1;
+                }
+                was_unsafe = is_unsafe;
+                core.note_reopened();
                 if !core.must_close() {
-                    if !core.reports_unsafe() {
+                    if !is_unsafe {
                         attempts = 0;
                         not_before = Instant::now();
+                        found = None;
                     }
                     continue;
                 }
@@ -309,6 +490,12 @@ impl CoreHandle {
                     attempt = attempts,
                     "closing the dome: conditions are unsafe"
                 );
+                // While a sequence opens the dome again, the state before the first closing counts.
+                let before = *found.get_or_insert_with(|| {
+                    core.unsafe_watch()
+                        .secured
+                        .unwrap_or_else(|| core.about_to_secure())
+                });
                 let closed = match core.start_shutter_job(false, Preemption::Any) {
                     Ok(job) => core.finished_well(job.id, &shutdown).await,
                     Err(error) => {
@@ -316,7 +503,10 @@ impl CoreHandle {
                         false
                     }
                 };
-                if !closed {
+                if closed {
+                    let mut watch = core.0.unsafe_watch.lock();
+                    watch.secured = Some(before);
+                } else {
                     not_before = Instant::now() + RETRY_PAUSE;
                     if attempts == CLOSE_ATTEMPTS {
                         tracing::error!("the dome did not close; no further attempt");

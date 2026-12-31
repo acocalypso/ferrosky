@@ -6,6 +6,7 @@
   import type { Job } from "$core/jobs.svelte";
   import { resource } from "$core/resource.svelte";
   import { Button, Card, ErrorState, Skeleton, Stat } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { actions, blocked, type FilterWheelState } from "./live.svelte";
   import Progress from "./Progress.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
@@ -40,7 +41,7 @@
 </script>
 
 <Card title={t("equipment.kind.filterWheel")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="filterWheel" device={device.device} />
   <Stat label={t("equipment.inBeam")} value={status?.moving ? t("equipment.moving") : status?.filterName} missingText={t("equipment.noValue")} />
   {#if moving}
     <Progress label={t("equipment.moving")} fraction={job?.progress.fraction} {...job ? { haltLabel: t("equipment.cancel"), onhalt: cancel, halting: act.busy("cancel"), reason } : {}} />
@@ -64,10 +65,6 @@
 </Card>
 
 <style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
   .filters {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));

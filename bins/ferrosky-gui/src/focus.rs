@@ -683,8 +683,13 @@ impl Panel {
             .snapshot
             .is_some_and(|snapshot| snapshot.devices.camera.connected && !snapshot.imaging.busy);
         let fresh = self.device_error.is_none();
-        let can_start =
-            workspace.controls && fresh && focus_ready && camera_ready && !self.motion.moving;
+        let occupied = workspace.snapshot.and_then(Snapshot::occupied);
+        let can_start = workspace.controls
+            && fresh
+            && focus_ready
+            && camera_ready
+            && !self.motion.moving
+            && occupied.is_none();
         let missing_devices = workspace.snapshot.is_none_or(|snapshot| {
             !(snapshot.devices.camera.connected && snapshot.devices.focuser.connected)
         });
@@ -702,6 +707,8 @@ impl Panel {
             None
         } else if missing_devices {
             Some("focus-connect-devices")
+        } else if occupied.is_some() {
+            occupied
         } else if imaging {
             Some("focus-why-camera-busy")
         } else if moving {

@@ -4,6 +4,7 @@
   /* One value of every picture of the night. A click opens the nearest picture. */
   import { formatNumber } from "$core/format";
   import { locale, t } from "$core/i18n.svelte";
+  import { clock } from "../targets/logic";
   import type { Summary } from "./logic";
   import { look, range, ticks, timeTicks, valueOf, valueText, type Value } from "./night";
 
@@ -16,8 +17,10 @@
     /** The picture under the pointer, or none. */
     onpoint: (id: string | null) => void;
     onopen: (id: string) => void;
+    /** Time zone of the hours; the browser's without one. */
+    zone?: string | null;
   }
-  let { value, items, filters, chosen, onpoint, onopen }: Props = $props();
+  let { value, items, filters, chosen, onpoint, onopen, zone = null }: Props = $props();
 
   const HEIGHT = 150;
   const LEFT = 52;
@@ -54,8 +57,7 @@
   const ring = $derived(points.find((point) => point.image.id === chosen));
   const levels = $derived(ticks(low, high, 5));
   const digits = $derived(Math.max(0, Math.min(3, -Math.floor(Math.log10((levels[1] ?? 1) - (levels[0] ?? 0)) + 1e-9))));
-  const times = $derived(timeTicks(span[0], span[1], Math.max(1, Math.floor((width - LEFT) / 70))));
-  const clock = $derived(new Intl.DateTimeFormat(locale.current, { hour: "2-digit", minute: "2-digit" }));
+  const times = $derived(timeTicks(span[0], span[1], Math.max(1, Math.floor((width - LEFT) / 70)), zone));
   const name = $derived(t(`capture.night.${value}`));
   const summary = $derived(
     t("capture.night.summary", {
@@ -102,7 +104,7 @@
       {/each}
       {#each times as at (at)}
         <line x1={toX(at)} x2={toX(at)} y1="0" y2={HEIGHT - BOTTOM} />
-        <text x={Math.min(toX(at), width - 18)} y={HEIGHT - 6} text-anchor="middle">{clock.format(at)}</text>
+        <text x={Math.min(toX(at), width - 18)} y={HEIGHT - 6} text-anchor="middle">{clock(at, zone, locale.current)}</text>
       {/each}
       {#each paths as path, index (index)}
         <path d={path.d} style:stroke={path.color} />

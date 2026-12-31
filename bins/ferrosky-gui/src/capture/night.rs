@@ -26,7 +26,7 @@ const INTERVAL: Duration = Duration::from_secs(5);
 /// Shortest distance of the value marks in the plot's own shortest step.
 const VALUE_STEP: f64 = 4.0;
 /// Distance in points at which a grid line would have its full strength: never, the points matter.
-const GRID_FADE: egui::Rangef = egui::Rangef {
+pub(crate) const GRID_FADE: egui::Rangef = egui::Rangef {
     min: 8.0,
     max: 2500.0,
 };
@@ -57,7 +57,7 @@ const MARKERS: [MarkerShape; 8] = [
 
 /// A value that has its own plot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Value {
+pub(crate) enum Value {
     Hfr,
     Stars,
     Background,
@@ -65,9 +65,9 @@ enum Value {
 }
 
 impl Value {
-    const ALL: [Self; 4] = [Self::Hfr, Self::Stars, Self::Background, Self::Guiding];
+    pub(crate) const ALL: [Self; 4] = [Self::Hfr, Self::Stars, Self::Background, Self::Guiding];
 
-    fn of(self, image: &ImageSummary) -> Option<f64> {
+    pub(crate) fn of(self, image: &ImageSummary) -> Option<f64> {
         match self {
             Self::Hfr => image.hfr_px,
             Self::Stars => image.star_count.map(f64::from),
@@ -76,7 +76,7 @@ impl Value {
         }
     }
 
-    fn name(self, l: Language) -> &'static str {
+    pub(crate) fn name(self, l: Language) -> &'static str {
         match self {
             Self::Hfr => l.t("capture-night-hfr"),
             Self::Stars => l.t("focus-stars"),
@@ -341,6 +341,34 @@ impl Night {
     }
 }
 
+/// One value of the light frames of a past night over time, oldest first, with the filters below.
+pub(crate) fn report_chart(
+    ui: &mut egui::Ui,
+    items: &[ImageSummary],
+    value: Value,
+    theme: Theme,
+    l: Language,
+) {
+    let Some((first, last)) = items.first().zip(items.last()) else {
+        return;
+    };
+    let filters = filters(items);
+    legend(ui, &filters, theme, l);
+    let seconds = |image: &ImageSummary| image.captured_at.0.as_second() as f64;
+    let chart = Chart {
+        items,
+        filters: &filters,
+        span: (seconds(first) - 60.0, seconds(last) + 60.0),
+        chosen: Uuid::nil(),
+        theme,
+        language: l,
+    };
+    let height = theme::tokens(ui.ctx()).size.plot_height;
+    let (pointed, _) = chart.plot(ui, value, height);
+    let hint = pointed.map_or_else(|| chart.summary(value), |index| describe(&items[index], l));
+    crate::platform::muted(ui, hint);
+}
+
 /// Filter names in the order of their first picture, so a filter keeps its look all night.
 fn filters(items: &[ImageSummary]) -> Vec<Option<&str>> {
     let mut filters = Vec::new();
@@ -435,7 +463,7 @@ fn mark(
 }
 
 /// Marks at full minutes and hours of local time, at most about eight.
-fn time_marks(bounds: (f64, f64), offset_s: f64) -> Vec<GridMark> {
+pub(crate) fn time_marks(bounds: (f64, f64), offset_s: f64) -> Vec<GridMark> {
     let span = bounds.1 - bounds.0;
     let step_size = TIME_STEPS
         .into_iter()
@@ -449,8 +477,15 @@ fn time_marks(bounds: (f64, f64), offset_s: f64) -> Vec<GridMark> {
         .collect()
 }
 
+/// Offset of the local time to UTC at `at_s`, seconds.
+pub(crate) fn zone_offset(at_s: f64) -> f64 {
+    Timestamp::from_second(at_s as i64).map_or(0.0, |at| {
+        f64::from(TimeZone::system().to_offset(at).seconds())
+    })
+}
+
 /// Local time of a mark, unless it is so near the end that half of it would be cut off.
-fn time_text(at_s: f64, range: &std::ops::RangeInclusive<f64>) -> String {
+pub(crate) fn time_text(at_s: f64, range: &std::ops::RangeInclusive<f64>) -> String {
     if range.end() - at_s < (range.end() - range.start()) * EDGE {
         return String::new();
     }
@@ -530,9 +565,7 @@ impl Chart<'_> {
         let t = theme::tokens(ui.ctx());
         let name = value.name(l);
         ui.label(egui::RichText::new(name).small());
-        let offset = Timestamp::from_second(self.span.0 as i64).map_or(0.0, |at| {
-            f64::from(TimeZone::system().to_offset(at).seconds())
-        });
+        let offset = zone_offset(self.span.0);
         let (low, high) = self.value_span(value);
         let mut pointed = None;
         let mut opened = None;

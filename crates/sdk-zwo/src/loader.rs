@@ -36,6 +36,9 @@ impl Library {
                     "native SDK file {}",
                     path.display()
                 ))
+                .with_reason("device-driver-missing")
+                .with_arg("driver", file_name(path))
+                .with_arg("detail", format!("{} is missing", path.display()))
                 .with_source(error));
             }
             Err(error) => return Err(DeviceError::from(error)),
@@ -45,6 +48,9 @@ impl Library {
                 ErrorKind::Driver,
                 format!("could not load native SDK {}: {error}", path.display()),
             )
+            .with_reason("device-driver-unusable")
+            .with_arg("driver", file_name(path))
+            .with_arg("detail", error.to_string())
             .with_source(error)
         })
     }
@@ -215,4 +221,11 @@ mod platform {
     }
 
     pub(super) fn close(_: NonNull<c_void>) {}
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }

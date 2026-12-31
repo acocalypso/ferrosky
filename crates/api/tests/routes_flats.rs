@@ -29,6 +29,11 @@ struct Rig {
 
 impl Rig {
     async fn new(kinds: &[DeviceKind], shutter: bool) -> Self {
+        Self::with(kinds, json!({"mechanicalShutter": shutter})).await
+    }
+
+    /// `camera` adds to the configuration of the simulated camera.
+    async fn with(kinds: &[DeviceKind], camera: Value) -> Self {
         let root = tempfile::tempdir().unwrap();
         let paths = Roots::under(root.path()).paths("routes-flats");
         paths.ensure_dirs().unwrap();
@@ -36,8 +41,12 @@ impl Rig {
         config.api.mdns.enabled = false;
         config.ascom.enabled = false;
         config.paths.claim_runtime_dir = Some(root.path().join("claims"));
+        let mut simulated = json!({"width": 64, "height": 48});
+        if let (Value::Object(all), Value::Object(more)) = (&mut simulated, camera) {
+            all.extend(more);
+        }
         config.sim = Some(json!({
-            "camera": {"width": 64, "height": 48, "mechanicalShutter": shutter},
+            "camera": simulated,
             "sky": {"skyEPerArcsec2S": 26000.0, "starDensityPerSqDeg": 0.0}
         }));
         let log = logging::init(&paths, &config.log, false);
@@ -430,5 +439,38 @@ async fn busy_devices_cancel_and_trained_exposures() {
         client.trained_flat_exposures().await.unwrap().items.len(),
         0
     );
+    rig.stop().await;
+}
+
+/// The panel is bluish: at half scale on average its blue pixels are full.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_flat_with_a_saturated_colour_is_not_kept() {
+    let camera = json!({"color": true, "panelColor": [0.6, 0.6, 3.0]});
+    let rig = Rig::with(&PANEL_RIG, camera).await;
+    let client = rig.client();
+    let mut entry = panel_entry("L", 2, 0);
+    entry.min_exposure_s = Some(0.05);
+    entry.max_exposure_s = Some(3.0);
+    let job = client.flats_start(&run(vec![entry]), None).await.unwrap();
+    rig.finished(job.id).await;
+    let status = flat_run_status(&client.job(job.id).await.unwrap()).unwrap();
+    let entry = &status.entries[0];
+    assert_eq!(entry.state, FlatItemState::Failed, "{entry:?}");
+    assert_eq!(entry.error_reason.as_deref(), Some("flat-blue-clipped"));
+    assert_eq!(entry.frames_done, 0);
+    rig.stop().await;
+
+    // The same panel with a level that leaves room for the blue channel.
+    let camera = json!({"color": true, "panelColor": [0.6, 0.6, 3.0]});
+    let rig = Rig::with(&PANEL_RIG, camera).await;
+    let client = rig.client();
+    let mut entry = panel_entry("L", 2, 0);
+    entry.min_exposure_s = Some(0.05);
+    entry.max_exposure_s = Some(3.0);
+    entry.target_fraction = 0.2;
+    let job = client.flats_start(&run(vec![entry]), None).await.unwrap();
+    rig.finished(job.id).await;
+    let status = flat_run_status(&client.job(job.id).await.unwrap()).unwrap();
+    assert_eq!(status.entries[0].frames_done, 2, "{:?}", status.entries[0]);
     rig.stop().await;
 }

@@ -3,23 +3,25 @@
 
 //! Equipment chooser and profile controls.
 
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{BTreeMap, HashSet},
+    time::Duration,
+};
 
 use crate::devices::connector;
 use crate::i18n::tr;
-use crate::theme::components::{
-    Banner, Button, Dialog, DialogSize, Severity, dialog_actions, status_text,
-};
+use crate::theme::components::{Banner, Button, Dialog, DialogSize, Severity, dialog_actions};
 use crate::ui_preferences::Language;
 use eframe::egui;
 use ferrosky_client::{Client, ClientError, job_result};
 use ferrosky_proto::{
     DeviceDescriptorDto, DeviceKindDto as Kind, DeviceSummaryDto, DevicesSummaryDto,
-    GuiderConnectionRequest, GuiderSourceDto, Job, ProfileCreateRequest, ProfileDto, ProfilePatch,
-    ProfileSummary, Uuid,
+    GenericDeviceStateDto, GuiderConnectionRequest, GuiderSourceDto, Job, ProfileCreateRequest,
+    ProfileDto, ProfilePatch, ProfileSummary, Uuid,
 };
 use serde_json::{Value, json};
 
+mod names;
 mod profiles;
 
 const JOB_TIMEOUT: Duration = Duration::from_secs(90);
@@ -58,6 +60,9 @@ pub(super) struct Panel {
     /// A disconnect that waits for a yes because a job uses the rig.
     confirm_disconnect: Option<Disconnect>,
     profile_dialog: profiles::DialogState,
+    names: names::Names,
+    /// The faulted slot that was asked for its error, and the answer.
+    fault: Option<(Kind, Option<String>)>,
 }
 
 /// What a disconnect ends.
@@ -95,6 +100,8 @@ impl Default for Panel {
             connect_summary: None,
             confirm_disconnect: None,
             profile_dialog: profiles::DialogState::default(),
+            names: names::Names::default(),
+            fault: None,
         }
     }
 }
@@ -116,10 +123,21 @@ pub(super) enum Request {
     SaveAndConnect(Uuid, Kind, String),
     /// Cancel a connect job.
     CancelJob(Uuid),
+    /// Ask a faulted slot for its error.
+    Fault(Kind),
+    /// Give the device `id` an own name, or `None` for the name of its driver.
+    Name(Kind, String, Option<String>),
 }
 
 pub(super) enum Update {
-    Profiles(ProfileDto, Vec<ProfileSummary>),
+    /// The active profile, all profiles and the own names of devices, if the daemon has them.
+    Profiles(
+        ProfileDto,
+        Vec<ProfileSummary>,
+        Option<BTreeMap<String, String>>,
+    ),
+    Names(BTreeMap<String, String>),
+    Fault(Kind, String),
     Devices(Kind, Vec<DeviceDescriptorDto>),
     Action,
     Batch(bool, Option<String>),
@@ -241,6 +259,20 @@ impl Request {
                 client.patch_profile_settings(profile, &patch).await?;
                 Box::pin(Self::Connect(kind, id).run(client)).await
             }
+            Self::Fault(kind) => {
+                let state = client.device_state::<GenericDeviceStateDto>(kind).await?;
+                let why = state.last_error_reason.and_then(|reason| {
+                    crate::i18n::error_language().error_text(&reason, &state.last_error_reason_args)
+                });
+                Ok(Update::Fault(
+                    kind,
+                    why.or(state.last_error).unwrap_or_default(),
+                ))
+            }
+            Self::Name(_, id, name) => {
+                let known = client.set_device_name(&id, name.as_deref()).await?;
+                Ok(Update::Names(known.names))
+            }
             Self::CancelJob(id) => {
                 client.cancel_job(id).await?;
                 Ok(Update::Action)
@@ -270,7 +302,9 @@ impl Request {
 
 async fn profiles(client: &Client) -> Result<Update, ClientError> {
     let (list, profile) = tokio::try_join!(client.profiles(), client.active_profile())?;
-    Ok(Update::Profiles(profile, list.items))
+    // An older daemon has no names; the devices keep those of their drivers.
+    let names = client.device_names().await.ok().map(|known| known.names);
+    Ok(Update::Profiles(profile, list.items, names))
 }
 
 async fn finish(client: &Client, job: Job) -> Result<Update, ClientError> {
@@ -322,6 +356,54 @@ fn guider_source(id: &str) -> Option<GuiderSourceDto> {
         .iter()
         .find(|(key, _, _)| *key == id)
         .map(|(_, _, source)| *source)
+}
+
+/// The guider choices: device id and name.
+pub(super) fn guiders(language: Language) -> impl Iterator<Item = (&'static str, &'static str)> {
+    GUIDERS
+        .iter()
+        .map(move |(id, name, _)| (*id, language.t(name)))
+}
+
+/// A device whose name is not known yet is saved as `sim:mount` or `ascom:ASCOM.OnStep.Telescope`:
+/// show the part people recognize.
+pub(super) fn readable(name: &str) -> String {
+    match name.split_once(':') {
+        Some(("sim", _)) => "Simulator".to_owned(),
+        Some(("ascom", program)) => program
+            .trim_start_matches("ASCOM.")
+            .split('.')
+            .next()
+            .unwrap_or(program)
+            .to_owned(),
+        // The address of the server says more than the number of the device on it.
+        Some(("alpaca", server)) => server
+            .split_once("://")
+            .and_then(|(_, address)| address.split('/').next())
+            .map_or_else(|| "Alpaca".to_owned(), |host| format!("Alpaca, {host}")),
+        _ => name.to_owned(),
+    }
+}
+
+/// The name of the guider choice `id`, else the id itself.
+pub(super) fn guider_name(id: &str, language: Language) -> String {
+    guiders(language)
+        .find(|(key, _)| *key == id)
+        .map_or(id, |(_, name)| name)
+        .to_owned()
+}
+
+/// The name of a found device. A connection that only may lead to the device says so.
+pub(super) fn device_label(device: &DeviceDescriptorDto, language: Language) -> String {
+    if !device.unverified {
+        return device.display_name.clone();
+    }
+    tr!(
+        language,
+        "equipment-maybe",
+        name = device.display_name.as_str(),
+        driver = connector::backend_label(&device.backend, language)
+    )
 }
 
 impl Panel {
@@ -377,7 +459,13 @@ impl Panel {
             self.request_kind.take().unwrap_or(self.kind)
         };
         match update {
-            Update::Profiles(profile, profiles) => {
+            Update::Fault(kind, why) => self.fault = Some((kind, Some(why))),
+            Update::Names(names) => {
+                self.names.saved(names);
+                self.invalidate_discovery();
+            }
+            Update::Profiles(profile, profiles, names) => {
+                self.names.loaded(names);
                 if self.profile.as_ref().is_none_or(|previous| {
                     previous.id != profile.id || self.selected == selection(previous, self.kind)
                 }) {
@@ -443,13 +531,13 @@ impl Panel {
             .unwrap_or(100)
     }
 
-    /// The name of the device `id` in the last scan of `kind`, else the id itself.
+    /// The own name of the device `id`, else its name in the last scan of `kind`, else the id.
     pub(super) fn device_name(&self, kind: Kind, id: &str, language: Language) -> String {
         if kind == Kind::Guider {
-            return GUIDERS
-                .iter()
-                .find(|(key, _, _)| *key == id)
-                .map_or_else(|| id.to_owned(), |(_, name, _)| language.t(name).to_owned());
+            return guider_name(id, language);
+        }
+        if let Some(own) = self.names.of(id) {
+            return own.to_owned();
         }
         self.choices
             .iter()
@@ -493,6 +581,35 @@ impl Panel {
         self.disconnect(kind)
     }
 
+    /// Say why the device of `kind` stopped; asks the daemon once per fault.
+    pub(super) fn fault(
+        &mut self,
+        ui: &mut egui::Ui,
+        kind: Kind,
+        devices: &DevicesSummaryDto,
+        language: Language,
+    ) -> Option<Request> {
+        if !summary(devices, kind).faulted {
+            if self.fault.as_ref().is_some_and(|(slot, _)| *slot == kind) {
+                self.fault = None;
+            }
+            return None;
+        }
+        if let Some((slot, why)) = &self.fault
+            && *slot == kind
+        {
+            let why = why.as_deref().filter(|why| !why.is_empty());
+            let text = why.unwrap_or_else(|| language.t("equipment-device-fault"));
+            Banner::new(Severity::Danger, text).show(ui);
+            return None;
+        }
+        if self.pending {
+            return None;
+        }
+        self.fault = Some((kind, None));
+        self.issue(Some(Request::Fault(kind)))
+    }
+
     /// Why the last request for `kind` failed.
     pub(super) fn failure(&self, ui: &mut egui::Ui, kind: Kind) {
         if let Some((failed, message)) = &self.error
@@ -512,7 +629,10 @@ impl Panel {
     /// Claim a request: it runs now, so the panel is busy until its update arrives.
     fn issue(&mut self, request: Option<Request>) -> Option<Request> {
         let request = request?;
-        self.error = None;
+        // Asking for a fault must not hide why the connection failed.
+        if !matches!(request, Request::Fault(_)) {
+            self.error = None;
+        }
         self.pending = true;
         self.request_kind = Some(match &request {
             Request::Devices(kind, _)
@@ -520,6 +640,8 @@ impl Panel {
             | Request::Connect(kind, _)
             | Request::Setup(kind, _)
             | Request::Disconnect(kind)
+            | Request::Name(kind, ..)
+            | Request::Fault(kind)
             | Request::SaveAndConnect(_, kind, _) => *kind,
             _ => self.kind,
         });
@@ -757,9 +879,8 @@ impl Panel {
         let kind = self.kind;
         let device = summary(devices, kind);
         let guiders: Vec<(String, &str)> = if kind == Kind::Guider {
-            GUIDERS
-                .iter()
-                .map(|(id, name, _)| ((*id).to_owned(), language.t(name)))
+            guiders(language)
+                .map(|(id, name)| (id.to_owned(), name))
                 .collect()
         } else {
             Vec::new()
@@ -775,7 +896,7 @@ impl Panel {
             fixed: (kind == Kind::Guider).then_some(guiders.as_slice()),
             saved: saved.as_deref(),
             connected: device.connected,
-            connected_name: device.name.as_deref(),
+            connected_name: device.display_name.as_deref().or(device.name.as_deref()),
             connecting,
             rescanning: self.rescanning,
             busy: !usable || self.pending,
@@ -784,9 +905,6 @@ impl Panel {
             self.selected.clone_from(&device.device_id);
         }
         let output = connector::show(ui, &mut self.selected, &input, language);
-        if device.faulted {
-            status_text(ui, Severity::Danger, language.t("equipment-device-fault"));
-        }
         if let Some((error_kind, message)) = &self.error
             && *error_kind == kind
         {

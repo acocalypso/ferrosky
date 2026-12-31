@@ -26,6 +26,26 @@ pub(super) struct Snapshot {
     pub(super) coordination: Option<ferrosky_proto::coord::CoordinationDto>,
 }
 
+impl Snapshot {
+    /// The message that a sequence or a flat run uses the equipment, also between its pictures.
+    /// Whoever starts something else then would take the equipment away from it.
+    pub(super) fn occupied(&self) -> Option<&'static str> {
+        occupied(&self.jobs)
+    }
+}
+
+fn occupied(jobs: &[Job]) -> Option<&'static str> {
+    let runs = |kind: &str| {
+        jobs.iter()
+            .any(|job| job.kind == kind && !job.state.is_terminal())
+    };
+    if runs("sequence.run") {
+        Some("shell-why-sequence")
+    } else {
+        runs("flats.run").then_some("shell-why-flats")
+    }
+}
+
 pub(super) struct ImageData {
     pub(super) image: Image,
     pub(super) pixels: RawPixels,
@@ -276,4 +296,31 @@ fn set_commander(
     *slot
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = commander;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sequence_and_a_flat_run_occupy_the_equipment_until_they_end() {
+        let job = |kind: &str, state: &str| -> Job {
+            serde_json::from_value(serde_json::json!({
+                "id": "00000000-0000-0000-0000-000000000001", "kind": kind, "state": state,
+                "progress": {}, "resources": [], "createdAt": "2026-12-31T00:00:00Z",
+            }))
+            .unwrap()
+        };
+        assert_eq!(occupied(&[]), None);
+        assert_eq!(occupied(&[job("camera.expose", "running")]), None);
+        assert_eq!(occupied(&[job("sequence.run", "succeeded")]), None);
+        assert_eq!(
+            occupied(&[job("flats.run", "running"), job("sequence.run", "running")]),
+            Some("shell-why-sequence")
+        );
+        assert_eq!(
+            occupied(&[job("flats.run", "running")]),
+            Some("shell-why-flats")
+        );
+    }
 }

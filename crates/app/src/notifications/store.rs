@@ -8,7 +8,8 @@
 use super::NotificationError;
 use crate::paths::atomic_write;
 use ferrosky_notify::{
-    ChannelConfig, DiscordConfig, NtfyConfig, PushoverConfig, Secret, Violation, WebhookConfig,
+    ChannelConfig, DiscordConfig, EmailConfig, EmailSecurity, NtfyConfig, PushoverConfig, Secret,
+    Violation, WebhookConfig,
 };
 use ferrosky_proto::{
     ChannelSettingsInput, ChannelSettingsView, NotificationChannel, NotificationChannelInput,
@@ -25,9 +26,10 @@ use uuid::Uuid;
 pub const MAX_CHANNELS: usize = 16;
 
 /// Rules a new channel delivers when the request names none: everything except the noisy ones.
-pub(super) const DEFAULT_RULES: [NotificationRule; 8] = [
+pub(super) const DEFAULT_RULES: [NotificationRule; 9] = [
     NotificationRule::SequenceFinished,
     NotificationRule::SequenceFailed,
+    NotificationRule::SequenceWarning,
     NotificationRule::DeviceLost,
     NotificationRule::SafetyUnsafe,
     NotificationRule::GuidingLost,
@@ -49,6 +51,23 @@ pub struct ChannelRecord {
     pub rules: Vec<NotificationRule>,
     /// Service settings, secrets included.
     pub settings: ChannelConfig,
+}
+
+/// Version of the file. Version 2 knows [`NotificationRule::SequenceWarning`].
+const FILE_VERSION: u32 = 2;
+
+/// Channels from before a rule existed also deliver it, when they deliver its closest relative.
+fn with_new_rules(mut doc: FileDoc) -> Vec<ChannelRecord> {
+    if doc.version < 2 {
+        for channel in &mut doc.channels {
+            if channel.rules.contains(&NotificationRule::SequenceFailed)
+                && !channel.rules.contains(&NotificationRule::SequenceWarning)
+            {
+                channel.rules.push(NotificationRule::SequenceWarning);
+            }
+        }
+    }
+    doc.channels
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -94,6 +113,19 @@ impl ChannelRecord {
             ChannelConfig::Webhook(c) => ChannelSettingsView::Webhook {
                 url: set(&c.url),
                 token: opt(c.token.as_ref()),
+            },
+            ChannelConfig::Email(c) => ChannelSettingsView::Email {
+                server: c.server.clone(),
+                port: c.port,
+                security: match c.security {
+                    EmailSecurity::Tls => ferrosky_proto::EmailSecurity::Tls,
+                    EmailSecurity::StartTls => ferrosky_proto::EmailSecurity::StartTls,
+                    EmailSecurity::None => ferrosky_proto::EmailSecurity::None,
+                },
+                username: c.username.clone(),
+                password: opt(c.password.as_ref()),
+                from: c.from.clone(),
+                to: c.to.clone(),
             },
         };
         NotificationChannel {
@@ -185,6 +217,48 @@ fn merge_settings(input: &ChannelSettingsInput, stored: Option<&ChannelConfig>) 
                 token: merge_secret(token.as_ref(), old.and_then(|o| o.token.as_ref())),
             })
         }
+        ChannelSettingsInput::Email {
+            server,
+            port,
+            security,
+            username,
+            password,
+            from,
+            to,
+        } => {
+            let old = match stored {
+                Some(ChannelConfig::Email(old)) => Some(old),
+                _ => None,
+            };
+            let security = match security.unwrap_or_default() {
+                ferrosky_proto::EmailSecurity::Tls => EmailSecurity::Tls,
+                ferrosky_proto::EmailSecurity::StartTls => EmailSecurity::StartTls,
+                ferrosky_proto::EmailSecurity::None => EmailSecurity::None,
+            };
+            let username = trimmed(username.as_ref());
+            // The password was stored for one server: another server must not receive it.
+            let same_server = old.filter(|o| o.server.trim().eq_ignore_ascii_case(server.trim()));
+            ChannelConfig::Email(EmailConfig {
+                server: server.trim().to_owned(),
+                port: port.unwrap_or_else(|| security.port()),
+                security,
+                password: username.as_ref().and_then(|_| {
+                    merge_secret(
+                        password.as_ref(),
+                        same_server.and_then(|o| o.password.as_ref()),
+                    )
+                }),
+                from: trimmed(from.as_ref())
+                    .or_else(|| username.clone())
+                    .unwrap_or_default(),
+                to: to
+                    .iter()
+                    .map(|to| to.trim().to_owned())
+                    .filter(|to| !to.is_empty())
+                    .collect(),
+                username,
+            })
+        }
     }
 }
 
@@ -221,7 +295,7 @@ impl ChannelStore {
             tokio::task::spawn_blocking(move || -> Result<Vec<ChannelRecord>, String> {
                 match std::fs::read_to_string(&read) {
                     Ok(text) => toml::from_str::<FileDoc>(&text)
-                        .map(|doc| doc.channels)
+                        .map(with_new_rules)
                         .map_err(|e| format!("{}: {e}", read.display())),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
                     Err(e) => Err(format!("{}: {e}", read.display())),
@@ -250,7 +324,7 @@ impl ChannelStore {
         let path = self.path.clone();
         let text = {
             let doc = FileDoc {
-                version: 1,
+                version: FILE_VERSION,
                 channels: channels.clone(),
             };
             toml::to_string_pretty(&doc).map_err(|e| NotificationError::Store(e.to_string()))?

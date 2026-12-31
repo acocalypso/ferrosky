@@ -307,6 +307,19 @@ async fn synthetic_nina_export_preserves_two_independent_targets() {
         .collect();
     names.sort_unstable();
     assert_eq!(names, ["Fixture A", "Fixture B"]);
+    // The pictures know where their target is, not only its name.
+    for image in images["items"].as_array().unwrap() {
+        let id = image["id"].as_str().unwrap().parse().unwrap();
+        let record = rig.core.imaging().record(id).unwrap();
+        let at = record.meta.target.coordinates.unwrap();
+        let hours = if image["targetName"] == "Fixture A" {
+            5.0
+        } else {
+            6.0
+        };
+        assert!((at.ra.deg() - hours * 15.0).abs() < 1e-6);
+        assert!((at.dec.deg() - 30.0).abs() < 1e-6);
+    }
     shutdown(&rig.core, Duration::from_secs(3)).await;
 }
 

@@ -256,6 +256,7 @@ fn encode(
     match &entry.event {
         Event::Equipment(event) => equipment(core, &out, event),
         Event::UsbInventoryChanged => out.empty("device.usbChanged"),
+        Event::DeviceNamesChanged => out.empty("device.namesChanged"),
         Event::UpdateChanged => out.empty("update.changed"),
         Event::PlateSolversChanged => {
             out.frame("platesolve.solversChanged", || core.plate_solver_status())
@@ -278,6 +279,9 @@ fn encode(
         Event::AutofocusPoint(point) => out.frame("autofocus.point", || point.clone()),
         Event::AutofocusFit(fit) => out.frame("autofocus.fit", || fit.clone()),
         Event::FlatFrame(frame) => out.frame("flats.frame", || frame.as_ref().clone()),
+        Event::SequenceWarning(warning) => {
+            out.frame("sequence.warning", || warning.as_ref().clone())
+        }
         Event::SequenceNode { id, state } => out.frame("sequence.node", || SequenceNodeEvent {
             id: *id,
             state: state.clone(),
@@ -595,7 +599,7 @@ fn equipment(core: &CoreHandle, out: &Encoder<'_>, event: &EquipmentEvent) -> Op
         EquipmentEvent::AvailableChanged { kind: slot, items } => {
             out.frame("device.availableChanged", || DeviceAvailableChangedEvent {
                 kind: kind(*slot),
-                items: items.iter().map(descriptor).collect(),
+                items: items.iter().map(|item| descriptor(core, item)).collect(),
             })
         }
         EquipmentEvent::StateChanged { kind: slot } => {

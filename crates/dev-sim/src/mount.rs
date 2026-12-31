@@ -739,6 +739,12 @@ impl MountDriver for SimMount {
     }
     async fn park(&mut self) -> DeviceResult<()> {
         self.check()?;
+        if self.world.cfg.mount.park_fails {
+            return Err(DeviceError::new(
+                ErrorKind::Conflict,
+                "the simulated mount cannot park",
+            ));
+        }
         self.world.mount.lock().park();
         Ok(())
     }

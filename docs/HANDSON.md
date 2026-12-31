@@ -55,31 +55,12 @@ dark and what is well placed.
 
 You need no telescope to learn Ferrosky:
 
-1. Open **Settings > Help** and choose **Run setup again**.
-2. Turn on **Select simulator devices for empty equipment slots**.
-3. Close Ferrosky and start it again.
+1. Open **Equipment** and unfold **Practise without a telescope**.
+2. Choose **Practise with simulators**. Ferrosky restarts, which takes a moment.
+3. Choose **Connect all**.
 
-From the command line, `ferroskyd --sim` does the same.
-
-Centring and polar alignment need stars that can be plate solved. For practice, add this to the file `ferroskyd.toml` and
-restart Ferrosky:
-
-```toml
-[platesolve]
-simulator = true
-
-[sim.sky]
-starDensityPerSqDeg = 6000.0
-limitingMag = 10.0
-```
-
-| System | Folder of `ferroskyd.toml` |
-|---|---|
-| Windows | `%APPDATA%\Ferrosky\Ferrosky\config\default\` |
-| Linux | `~/.config/ferrosky/default/`, as a service `/etc/ferrosky/default/` |
-| macOS | `~/Library/Application Support/org.Ferrosky.Ferrosky/default/` |
-
-**Remove `simulator = true` before you use a real camera.** Otherwise pictures are not really solved.
+Centring and polar alignment work with them too. **Stop practising** at the same place takes the simulated devices out again. This works
+in the browser and in the app. In the desktop program the switch is under **Rig > Add another device**.
 
 ## 4. Site and telescope
 
@@ -129,7 +110,8 @@ non-commercial use). Choose **Set up**. When ASTAP or Arcsec is installed, Ferro
 
 1. Point the telescope at a free part of the sky and open **Polar alignment**.
 2. Choose **Start alignment**. Ferrosky takes pictures at several positions and turns the mount in between.
-3. Turn the screws of the mount as shown. The picture and the numbers follow after every exposure.
+3. Turn the screws of the mount as shown. The celestial pole is in the middle of the target, the green ring is the tolerance. Every
+   exposure adds a point, which should move into the green ring.
 4. When the error is inside the tolerance, continue with **Next: focus**.
 
 ![Polar alignment with direction and turns](images/handson/gui-polar-en.webp)
@@ -231,6 +213,17 @@ internet ([details](WEB.md)).
 
 **End session** on the Tonight and Rig pages offers to warm the camera, park the mount and disconnect everything. Warm a cooled
 camera slowly before you switch off its power.
+
+When a sequence ends, Ferrosky writes the report of the night. Open **Sequence > Night reports**. It shows
+
+- what the time went into: exposures, autofocus, centering, waiting, clouds,
+- each target with its sharpest frame, its altitude and the exposure per filter, for this night and for all nights,
+- HFR, stars, background and guiding over the night,
+- **Frames to look at**: the ones that are clearly less sharp or have far fewer stars than the others. Look at them before you stack.
+
+**Save as page** writes one HTML file that opens in every browser. Ferrosky also puts it into the folder `Reports` of your picture folder.
+Under **Settings > Notifications** you choose the language and add a channel, for example email. The report then comes to you in the morning
+with the page attached.
 
 ## 17. Several cameras on one mount
 

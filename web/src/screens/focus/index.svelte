@@ -4,6 +4,7 @@
   import { api, unwrap, type Schemas } from "$core/api";
   import { formatDateTime, formatNumber } from "$core/format";
   import { problemText, t } from "$core/i18n.svelte";
+  import { occupied } from "$core/occupied.svelte";
   import { resource } from "$core/resource.svelte";
   import { Badge, Button, Card, Dialog, EmptyState, ErrorState, NumberInput, ProgressBar, Skeleton } from "$ui";
   import { actions, blocked } from "../guiding/act.svelte";
@@ -47,6 +48,7 @@
   });
 
   const act = actions();
+  const rig = occupied();
   let exposure = $state<number | null>(null);
   let stepSize = $state<number | null>(null);
   let samples = $state<number | null>(null);
@@ -72,6 +74,7 @@
     blocked() ??
       (focuser.data && !focuser.data.connected ? t("focus.needFocuser") : undefined) ??
       (cameraMissing ? t("focus.needCamera") : undefined) ??
+      rig.reason ??
       (evenSamples ? t("core.error.value-odd", { min: 5, max: 31 }) : undefined),
   );
 

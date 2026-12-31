@@ -7,23 +7,13 @@
   import { runJob } from "$core/jobs.svelte";
   import { resource } from "$core/resource.svelte";
   import { session } from "$core/session.svelte";
-  import { Badge, Button, Card, EmptyState, Select, Switch, TextInput, confirm } from "$ui";
+  import { Badge, Button, Card, EmptyState, Segmented, Select, Switch, TextInput, confirm } from "$ui";
   import { blocked, done, fail, known } from "./common";
   import Load from "./Load.svelte";
+  import { FIELDS, fieldOf, lacks, mistakes, settingsOf, type ChannelField } from "./notify";
+  import ReportSettings from "./ReportSettings.svelte";
 
   type Channel = Schemas["NotificationChannel"];
-
-  /** Fields of each kind; `secret` ones are write-only. */
-  const FIELDS: Record<string, { name: string; secret?: boolean; required?: boolean }[]> = {
-    ntfy: [{ name: "server" }, { name: "topic", required: true }, { name: "token", secret: true }],
-    pushover: [
-      { name: "appToken", secret: true, required: true },
-      { name: "userKey", secret: true, required: true },
-      { name: "device" },
-    ],
-    discord: [{ name: "webhookUrl", secret: true, required: true }],
-    webhook: [{ name: "url", secret: true, required: true }, { name: "token", secret: true }],
-  };
 
   const kinds = $derived((session.capabilities?.notificationChannels ?? []).filter((k) => k in FIELDS));
   const channels = resource(async (signal) => (await unwrap(api.GET("/notifications/channels", { signal }))).items);
@@ -93,33 +83,46 @@
   /** Refused values by field name. */
   let refused = $state<Record<string, string>>({});
   let form: HTMLDetailsElement | undefined = $state();
-  const missing = $derived(!name.trim() || FIELDS[kind]!.some((f) => f.required && !values[f.name]?.trim()));
+  /** Fields the user has left: a mistake shows only after that. */
+  let left = $state<Record<string, boolean>>({});
+  const missing = $derived(!name.trim() || lacks(kind, values));
+  const wrong = $derived(mistakes(kind, values));
+  const problemOf = (field: string): string | undefined => {
+    if (refused[field]) return refused[field];
+    // A sender is needed because of the user name, so leaving that one is enough.
+    const seen = left[field] || (field === "from" && left.username);
+    return seen && wrong[field] ? t(`system.notify.${wrong[field]}`) : undefined;
+  };
+  const labelOf = (field: ChannelField) => {
+    const label = t(`system.notify.field.${field.label ?? field.name}`);
+    return field.required || field.explained ? label : `${label} (${t("system.notify.optional")})`;
+  };
+  function clear(): void {
+    values = {};
+    left = {};
+    refused = {};
+    formError = "";
+  }
 
   async function add() {
     adding = true;
     formError = "";
     refused = {};
-    const settings: Record<string, string> = { kind };
-    for (const field of FIELDS[kind]!) {
-      const text = values[field.name]?.trim();
-      if (text) settings[field.name] = text;
-    }
     try {
       await unwrap(
         api.POST("/notifications/channels", {
-          body: { name: name.trim(), settings: settings as unknown as Schemas["ChannelSettingsInput"] },
+          body: { name: name.trim(), settings: settingsOf(kind, values) },
         }),
       );
       name = "";
-      values = {};
+      clear();
       if (form) form.open = false;
       done(t("system.notify.added"));
       await channels.reload();
     } catch (error) {
-      const shown = ["name", ...FIELDS[kind]!.map((field) => field.name)];
       for (const item of error instanceof ApiProblem ? error.errors : []) {
-        const field = item.pointer.split("/").at(-1) ?? "";
-        if (shown.includes(field)) refused[field] = refusedText(item);
+        const field = fieldOf(kind, item.pointer);
+        if (field) refused[field] = refusedText(item);
       }
       if (Object.keys(refused).length === 0) formError = problemText(error);
     } finally {
@@ -164,7 +167,7 @@
         <form
           onsubmit={(event) => {
             event.preventDefault();
-            if (!missing) void add();
+            if (!missing && Object.keys(wrong).length === 0) void add();
           }}
         >
           <Select
@@ -174,27 +177,42 @@
             placeholder={t("system.notify.service")}
             closeLabel={t("system.close")}
             emptyText=""
-            onchange={() => ((values = {}), (refused = {}), (formError = ""))}
+            onchange={clear}
           />
           <TextInput label={t("system.notify.name")} bind:value={name} maxlength={64} error={refused.name} />
           {#each FIELDS[kind]! as field (`${kind} ${field.name}`)}
-            <TextInput
-              label={`${t(`system.notify.field.${field.name}`)}${field.required ? "" : ` (${t("system.notify.optional")})`}`}
-              type={field.secret ? "password" : "text"}
-              autocomplete={field.secret ? "new-password" : "off"}
-              value={values[field.name] ?? ""}
-              error={refused[field.name]}
-              oninput={(next) => (values[field.name] = next)}
-            />
+            {#if field.choice}
+              <Segmented
+                label={labelOf(field)}
+                value={values[field.name] ?? field.choice[0]!}
+                options={field.choice.map((value) => ({ value, label: t(`system.notify.${field.name}.${value}`) }))}
+                error={refused[field.name]}
+                onchange={(next) => (values[field.name] = next)}
+              />
+            {:else}
+              <TextInput
+                label={labelOf(field)}
+                type={field.secret ? "password" : "text"}
+                autocomplete={field.secret ? "new-password" : "off"}
+                inputmode={field.number ? "numeric" : undefined}
+                value={values[field.name] ?? ""}
+                help={field.help && t(`system.notify.${field.help}`)}
+                error={problemOf(field.name)}
+                oninput={(next) => (values[field.name] = next)}
+                onchange={() => (left[field.name] = true)}
+              />
+            {/if}
           {/each}
           <p class="muted">{t("system.notify.secretHint")}</p>
           {#if formError}<p class="problem" role="alert">{formError}</p>{/if}
-          <Button type="submit" variant="primary" busy={adding} disabledReason={blocked("admin") ?? (missing ? t("system.notify.required") : undefined)}>
+          <Button type="submit" variant="primary" explain busy={adding} disabledReason={blocked("admin") ?? (missing ? t("system.notify.required") : Object.keys(wrong).length > 0 ? t("system.notify.fixFields") : undefined)}>
             {t("system.notify.save")}
           </Button>
         </form>
       </details>
     {/if}
+
+    <ReportSettings />
 
     <details>
       <summary>{t("system.notify.deliveries")}</summary>

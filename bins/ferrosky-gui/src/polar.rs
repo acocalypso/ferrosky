@@ -8,11 +8,12 @@ mod knobs;
 mod options;
 mod presentation;
 mod preview;
+mod target;
 #[cfg(test)]
 mod tests;
 mod tppa_view;
 
-use crate::theme::components::{Banner, Button, Card, Severity};
+use crate::theme::components::{Banner, Button, Card, Severity, status_text};
 use crate::ui_preferences::Language;
 use adjuster::Adjuster;
 use eframe::egui;
@@ -158,107 +159,34 @@ enum SessionIssue {
     Failure(String),
 }
 
-/// The frame views with the gauge and the table of errors. A window of normal height puts the
-/// views on the left and the table on the right (stacked when narrow). A short window gives
-/// priority to what is needed while turning the knobs: the zoomed region, the table and the
-/// gauge come first; the whole frame, which only picks another reference star, sits beside them
-/// when there is width for it and below otherwise.
+/// What is needed while turning the knobs comes first and large: the target with the tolerance
+/// and the way to the pole, beside it the errors with their directions. The pictures, which
+/// only pick another reference star, follow below.
 fn view(
     ui: &mut egui::Ui,
     latest: Option<&PolarFrameEvent>,
     displayed: Option<&DisplayFrame>,
     error: Option<&str>,
+    trail: &target::Trail,
     context: preview::Context<'_>,
 ) -> Option<preview::Action> {
-    let Some(measurement) = context.measurement else {
-        return preview::show(ui, latest, displayed, error, context);
-    };
-    if presentation::compact(ui.ctx()) && displayed.is_some_and(DisplayFrame::has_zoom) {
-        return compact_view(ui, latest, displayed, error, context, measurement);
-    }
-    let l = context.l;
-    if !tppa_view::side_by_side(ui) {
-        let action = preview::show(ui, latest, displayed, error, context);
-        tppa_view::readout(ui, l, measurement);
-        return action;
-    }
-    let side = tppa_view::side_width(ui);
-    let left = ui.available_width() - side - ui.spacing().item_spacing.x;
-    let column = egui::Layout::top_down(egui::Align::Min);
-    ui.horizontal_top(|ui| {
-        let action = ui
-            .allocate_ui_with_layout(egui::vec2(left, 0.0), column, |ui| {
-                let action = preview::show(ui, latest, displayed, error, context);
-                tppa_view::gauge_view(ui, l, measurement);
-                action
-            })
-            .inner;
-        ui.allocate_ui_with_layout(egui::vec2(side, 0.0), column, |ui| {
+    if let Some(measurement) = context.measurement {
+        let l = context.l;
+        if tppa_view::side_by_side(ui) {
+            let side = tppa_view::target_side(ui);
+            ui.horizontal_top(|ui| {
+                tppa_view::target_view(ui, l, side, measurement, trail);
+                ui.vertical(|ui| tppa_view::table_view(ui, l, measurement));
+            });
+        } else {
+            let side = ui.available_width().min(tppa_view::target_side(ui));
+            ui.vertical_centered(|ui| {
+                tppa_view::target_view(ui, l, side, measurement, trail);
+            });
             tppa_view::table_view(ui, l, measurement);
-        });
-        action
-    })
-    .inner
-}
-
-/// The short-window layout of [`view`].
-fn compact_view(
-    ui: &mut egui::Ui,
-    latest: Option<&PolarFrameEvent>,
-    displayed: Option<&DisplayFrame>,
-    error: Option<&str>,
-    context: preview::Context<'_>,
-    measurement: &ferrosky_proto::polar::PolarMeasurementEvent,
-) -> Option<preview::Action> {
-    let l = context.l;
-    let mut cursor = context.cursor;
-    let pane = |panes, cursor| preview::Context {
-        panes,
-        l,
-        measurement: Some(measurement),
-        cursor,
-    };
-    let (zoom, table, frame) = tppa_view::compact_widths(ui);
-    let column = egui::Layout::top_down(egui::Align::Min);
-    let mut action = None;
-    ui.horizontal_top(|ui| {
-        ui.allocate_ui_with_layout(egui::vec2(zoom, 0.0), column, |ui| {
-            preview::show(
-                ui,
-                latest,
-                displayed,
-                error,
-                pane(preview::Panes::Zoom, None),
-            );
-            tppa_view::gauge_view(ui, l, measurement);
-        });
-        if let Some(frame) = frame {
-            action = ui
-                .allocate_ui_with_layout(egui::vec2(frame, 0.0), column, |ui| {
-                    preview::show(
-                        ui,
-                        latest,
-                        displayed,
-                        error,
-                        pane(preview::Panes::Frame, cursor.take()),
-                    )
-                })
-                .inner;
         }
-        ui.allocate_ui_with_layout(egui::vec2(table, 0.0), column, |ui| {
-            tppa_view::table_view(ui, l, measurement);
-        });
-    });
-    if frame.is_none() {
-        action = preview::show(
-            ui,
-            latest,
-            displayed,
-            error,
-            pane(preview::Panes::Frame, cursor.take()),
-        );
     }
-    action
+    preview::show(ui, latest, displayed, error, context)
 }
 
 #[derive(Default)]
@@ -279,8 +207,11 @@ pub(super) struct Panel {
     preview_pending: Option<Uuid>,
     preview_error: Option<String>,
     reference_cursor: Option<[f64; 2]>,
+    trail: target::Trail,
     knobs: Knobs,
     adjuster: Adjuster,
+    /// Why nothing can be started now: a sequence or a flat run uses the equipment.
+    pub(super) occupied: Option<&'static str>,
 }
 
 impl Panel {
@@ -290,6 +221,7 @@ impl Panel {
         *self = Self {
             options,
             adjuster,
+            occupied: self.occupied,
             ..Self::default()
         };
     }
@@ -349,6 +281,7 @@ impl Panel {
                         self.preview_requested = None;
                         self.preview_error = None;
                         self.reference_cursor = None;
+                        self.trail.extend(&session);
                         self.session = Some(session);
                     }
                     Err(error) => self.command_error = Some(error),
@@ -366,6 +299,7 @@ impl Panel {
                         {
                             displayed.frame.overlay = frame.overlay;
                         }
+                        self.trail.extend(&session);
                         self.session = Some(session);
                     }
                     Err(error) if error.code() == Some(ProblemCode::NotFound) => {
@@ -454,7 +388,7 @@ impl Panel {
         }
         let Some(session) = self.session.as_ref() else {
             let start = self.show_setup(ui, ready, devices, language);
-            let adjuster = self.adjuster.show(ui, ready, language);
+            let adjuster = self.adjuster.show(ui, ready, self.occupied, language);
             return start
                 .or(adjuster.map(Request::Adjuster))
                 .map(Action::Request);
@@ -478,8 +412,8 @@ impl Panel {
             session.frame.as_ref(),
             self.displayed.as_ref(),
             self.preview_error.as_deref(),
+            &self.trail,
             preview::Context {
-                panes: preview::Panes::Both,
                 l: language,
                 measurement: session.measurement.as_ref(),
                 cursor: allow_reference.then_some(&mut self.reference_cursor),
@@ -535,14 +469,18 @@ impl Panel {
                     .show(ui);
                 }
                 let request = self.options.request();
-                let can_start =
-                    ready && has_camera && (!requires_mount || has_mount) && request.is_some();
+                let can_start = ready
+                    && self.occupied.is_none()
+                    && has_camera
+                    && (!requires_mount || has_mount)
+                    && request.is_some();
                 let start =
                     Button::primary(l.t("polar-start-alignment")).loading(self.session_pending);
-                if ui
-                    .add_enabled(can_start && !self.session_pending, start)
-                    .clicked()
-                {
+                let start = ui.add_enabled(can_start && !self.session_pending, start);
+                if let Some(why) = self.occupied {
+                    status_text(ui, Severity::Info, l.t(why));
+                }
+                if start.clicked() {
                     self.session_pending = true;
                     self.command_error = None;
                     request.map(Request::Start)
@@ -566,8 +504,8 @@ impl Panel {
             session.frame.as_ref(),
             self.displayed.as_ref(),
             self.preview_error.as_deref(),
+            &self.trail,
             preview::Context {
-                panes: preview::Panes::Both,
                 l,
                 measurement,
                 cursor: None,

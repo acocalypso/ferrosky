@@ -204,11 +204,8 @@ fn split_host(text: &str) -> DeviceResult<(String, Option<u16>)> {
 
 fn open_serial(path: &str, lines: ControlLines) -> DeviceResult<Port> {
     let failed = |error: serialport::Error| {
-        let kind = match error.kind() {
-            serialport::ErrorKind::NoDevice => ErrorKind::NotFound,
-            _ => ErrorKind::Io,
-        };
-        DeviceError::new(kind, format!("cannot open serial port {path}: {error}"))
+        let missing = error.kind() == serialport::ErrorKind::NoDevice;
+        DeviceError::serial_port(path, missing, error)
     };
     let (dtr, then) = lines.sequence(cfg!(unix));
     let mut writer = serialport::new(path, BAUD_RATE)

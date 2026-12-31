@@ -165,8 +165,8 @@
             />
           </div>
         {/if}
-        {#if g.lastError && !active}
-          <p class="banner danger" lang="en">{g.lastError}</p>
+        {#if g.lastError && !active && g.lastError !== g.lastAlert?.title}
+          <p class="banner danger"><span>{t("guiding.failed")}</span> <small lang="en">{g.lastError}</small></p>
         {/if}
         {#if alertText}
           <div class="banner">

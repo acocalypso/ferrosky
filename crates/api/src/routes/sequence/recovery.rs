@@ -525,6 +525,10 @@ async fn resume_mount(
     if cancel.is_cancelled() || host.safety() == Ok(false) {
         return Ok(());
     }
+    if parked && host.core.is_securing() {
+        // Ferrosky parked it because of the weather. Opening the dome comes first.
+        return Ok(());
+    }
     if parked {
         host.core
             .check_unpark()

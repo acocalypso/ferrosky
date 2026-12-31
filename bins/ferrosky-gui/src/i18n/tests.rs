@@ -269,6 +269,26 @@ mod tests { fn g(ui: &mut Ui) { ui.label("Test text"); } }
     assert_eq!(lint::message_ids(src), [(16, "common-cancel".to_owned())]);
 }
 
+/// Ids that a table holds in quotes, found by how they begin.
+fn tabled(code: &str, ids: &mut BTreeSet<String>) {
+    for start in [
+        "=> \"update-",
+        "=> \"nina-import-",
+        "\"driver-install-",
+        "id: \"device-",
+        "\"flat-red-",
+        "\"flat-green-",
+        "\"flat-blue-",
+    ] {
+        for (at, _) in code.match_indices(start) {
+            let from = at + start.find('"').unwrap_or_default() + 1;
+            if let Some(end) = code[from..].find('"') {
+                ids.insert(code[from..from + end].to_owned());
+            }
+        }
+    }
+}
+
 /// Every `.with_reason("id", ...)` literal in the daemon crates. Reasons of the plugin SDK stay
 /// between a plugin and the daemon.
 fn daemon_reason_ids() -> BTreeSet<String> {
@@ -307,28 +327,20 @@ fn daemon_reason_ids() -> BTreeSet<String> {
                         ids.insert(rest[..end].to_owned());
                     }
                 }
-                // The updater keeps its ids in one table.
-                for (at, _) in code.match_indices("=> \"update-") {
-                    let rest = &code[at + "=> \"".len()..];
-                    if let Some(end) = rest.find('"') {
-                        ids.insert(rest[..end].to_owned());
-                    }
-                }
-                // The N.I.N.A. file reader keeps its ids in one table as well.
-                for (at, _) in code.match_indices("=> \"nina-import-") {
-                    let rest = &code[at + "=> \"".len()..];
-                    if let Some(end) = rest.find('"') {
-                        ids.insert(rest[..end].to_owned());
-                    }
-                }
-                // The advice for a missing driver, and the reason of a stopped one.
-                for start in ["\"driver-install-", "id: \"device-"] {
-                    for (at, _) in code.match_indices(start) {
-                        let from = at + start.find('"').unwrap_or_default() + 1;
-                        if let Some(end) = code[from..].find('"') {
-                            ids.insert(code[from..from + end].to_owned());
-                        }
-                    }
+                // The updater, the N.I.N.A. file reader, the advice for a missing driver, the reason of
+                // a stopped one and saturated flats keep their ids in tables.
+                tabled(code, ids);
+                // Errors without a reason of the driver get a general one here.
+                if path.ends_with("equipment/src/explain.rs") || path.ends_with("core/src/error.rs")
+                {
+                    ids.extend(
+                        code.split('"')
+                            .filter(|part| {
+                                part.starts_with("device-")
+                                    && part.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+                            })
+                            .map(str::to_owned),
+                    );
                 }
                 // Refusals of the instances: the problem code, then the id.
                 for (at, code_name) in code.match_indices("ProblemCode::") {

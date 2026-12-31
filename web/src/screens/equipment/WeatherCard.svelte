@@ -4,6 +4,7 @@
   import { formatNumber } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { Card, Stat } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import type { WeatherState } from "./live.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
 
@@ -12,7 +13,7 @@
 </script>
 
 <Card title={t("equipment.kind.weather")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="weather" device={device.device} />
   {#if !readings}
     <p>{t("equipment.waiting")}</p>
   {:else if readings.length === 0}
@@ -28,10 +29,6 @@
 </Card>
 
 <style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
   .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

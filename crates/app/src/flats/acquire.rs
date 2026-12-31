@@ -78,6 +78,8 @@ impl From<&str> for FlatError {
     }
 }
 
+/// Share of full pixels from which a colour channel counts as clipped. Hot pixels stay below it.
+const CLIPPED: f64 = 0.01;
 /// Probes per frame before a search gives up.
 const ATTEMPTS: u8 = 20;
 /// Poll interval for device state and safety.
@@ -195,6 +197,52 @@ fn calibration_filter(
         )
 }
 
+/// A colour channel of the camera.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Channel {
+    Red,
+    Green,
+    Blue,
+}
+
+impl Channel {
+    /// The channel of a colour camera that reached full scale. The mean over the frame hides it,
+    /// because the other channels are darker.
+    fn clipped(frame: &RawFrame) -> Option<Self> {
+        let pattern =
+            ferrosky_image::BayerPattern::from_sensor(frame.sensor_type, frame.bayer_offset)?;
+        let shares = pattern.clipped(&frame.pixels, frame.width, frame.bit_depth);
+        [Self::Red, Self::Green, Self::Blue]
+            .into_iter()
+            .zip(shares)
+            .filter(|(_, share)| *share > CLIPPED)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(channel, _)| channel)
+    }
+
+    fn error(self) -> FlatError {
+        let (name, reason) = match self {
+            Self::Red => ("red", "flat-red-clipped"),
+            Self::Green => ("green", "flat-green-clipped"),
+            Self::Blue => ("blue", "flat-blue-clipped"),
+        };
+        FlatError::from(format!(
+            "the {name} channel is saturated in the flats: choose a lower target level"
+        ))
+        .with_reason(reason)
+    }
+}
+
+/// What one flat exposure showed.
+struct Reading {
+    /// Mean as a fraction of full scale.
+    level: f64,
+    /// Id of the frame when it was kept.
+    id: Option<Uuid>,
+    /// A saturated colour channel. Such a frame is never kept.
+    clipped: Option<Channel>,
+}
+
 /// One entry's measuring context.
 pub(super) struct Shot<'a> {
     pub core: &'a CoreHandle,
@@ -215,13 +263,14 @@ impl Shot<'_> {
     }
 
     /// Expose once, measure the mean and keep the frame when it is within tolerance
-    /// (`keep_any` keeps every frame). Publishes the reading as status and `flats.frame`.
+    /// (`keep_any` keeps every frame). A flat with a saturated colour channel is never kept.
+    /// Publishes the reading as status and `flats.frame`.
     async fn measure(
         &self,
         seconds: f64,
         brightness: Option<u32>,
         keep_any: bool,
-    ) -> Result<(f64, Option<Uuid>), FlatError> {
+    ) -> Result<Reading, FlatError> {
         let mut request = self.plan.capture.clone();
         request.exposure =
             Duration::try_from_secs_f64(seconds).map_err(|_| "invalid flat exposure")?;
@@ -229,8 +278,9 @@ impl Shot<'_> {
         let tolerance = target * self.tolerance;
         let depth = Arc::new(AtomicU8::new(16));
         let seen = Arc::clone(&depth);
+        let flat = !self.dark;
         let token = self.token().child_token();
-        let (level, id) = guard_capture(
+        let ((level, clipped), id) = guard_capture(
             self.core,
             self.plan.needs_safe,
             &token,
@@ -239,7 +289,9 @@ impl Shot<'_> {
                 move |frame| {
                     seen.store(frame.bit_depth, Ordering::Relaxed);
                     let level = mean_fraction(frame);
-                    (level, keep_any || (level - target).abs() <= tolerance)
+                    let clipped = flat.then(|| Channel::clipped(frame)).flatten();
+                    let keep = keep_any || (level - target).abs() <= tolerance;
+                    ((level, clipped), clipped.is_none() && keep)
                 },
                 &token,
             ),
@@ -279,7 +331,7 @@ impl Shot<'_> {
             accepted: id.is_some(),
             image_id: id,
         });
-        Ok((level, id))
+        Ok(Reading { level, id, clipped })
     }
 }
 
@@ -301,7 +353,10 @@ pub(super) async fn acquire_fixed(
     count: u32,
 ) -> Result<(), FlatError> {
     for _ in 0..count {
-        shot.measure(exposure_s, brightness, true).await?;
+        let reading = shot.measure(exposure_s, brightness, true).await?;
+        if let Some(channel) = reading.clipped {
+            return Err(channel.error());
+        }
     }
     Ok(())
 }
@@ -343,6 +398,7 @@ pub(super) async fn acquire_panel(
     };
     let mut brightness = panel_high.and(initial);
     let mut found = false;
+    let mut clipped = None;
     for _ in 0..ATTEMPTS {
         if auto_brightness {
             brightness = Some(brightness_value(value));
@@ -354,13 +410,14 @@ pub(super) async fn acquire_panel(
         } else {
             exposure = value;
         }
-        let (level, id) = shot.measure(exposure, brightness, false).await?;
-        if id.is_some() {
+        let reading = shot.measure(exposure, brightness, false).await?;
+        if reading.id.is_some() {
             found = true;
             break;
         }
+        clipped = reading.clipped.or(clipped);
         let adjust = if auto_brightness { 1.0 } else { 0.0 };
-        if level < shot.target {
+        if reading.level < shot.target && reading.clipped.is_none() {
             lower = value + adjust;
         } else {
             upper = value - adjust;
@@ -374,6 +431,9 @@ pub(super) async fn acquire_panel(
         }
     }
     if !found {
+        if let Some(channel) = clipped {
+            return Err(channel.error());
+        }
         return Err(
             "flat illumination never reached the requested range at the available settings".into(),
         );
@@ -391,7 +451,10 @@ pub(super) async fn acquire_panel(
     shot.report
         .phase(ferrosky_proto::FlatRunPhase::Acquiring, Some(shot.index));
     for _ in 1..request.count {
-        let (level, id) = shot.measure(exposure, brightness, false).await?;
+        let Reading { level, id, clipped } = shot.measure(exposure, brightness, false).await?;
+        if let Some(channel) = clipped {
+            return Err(channel.error());
+        }
         if id.is_none() {
             return Err(format!(
                 "flat level changed to {:.1}% after calibration",
@@ -451,8 +514,15 @@ async fn sky_frames(
         }
         let mut found = false;
         for _ in 0..ATTEMPTS {
-            let (level, id) = shot.measure(exposure, None, false).await?;
-            let needed = exposure * (shot.target / level.max(0.01)).clamp(0.25, 4.0);
+            let reading = shot.measure(exposure, None, false).await?;
+            let (level, id) = (reading.level, reading.id);
+            let mut needed = exposure * (shot.target / level.max(0.01)).clamp(0.25, 4.0);
+            if let Some(channel) = reading.clipped {
+                if level <= shot.target * (1.0 - shot.tolerance) {
+                    return Err(channel.error());
+                }
+                needed = needed.min(exposure * 0.95);
+            }
             let trend = if id.is_some() {
                 needed_before.map_or(1.0, |before| (needed / before).clamp(0.8, 1.25))
             } else {

@@ -1180,6 +1180,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names the user gave to devices of this computer. */
+        get: operations["getDeviceNames"];
+        /**
+         * Name a device, or go back to the name of its driver. The name holds in every instance on the
+         *     computer. Drivers, image headers and file names keep the name of the driver.
+         */
+        put: operations["setDeviceName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/rotator/halt": {
         parameters: {
             query?: never;
@@ -3280,6 +3301,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/report-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How session reports are written and sent. */
+        get: operations["getReportSettings"];
+        /** Change how session reports are written and sent. */
+        put: operations["replaceReportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/reports": {
         parameters: {
             query?: never;
@@ -3324,6 +3363,24 @@ export interface paths {
         };
         /** Summary report of one imaging session. */
         get: operations["getSessionReport"];
+        put?: never;
+        post?: never;
+        /** Delete the report of an imaging session. Pictures and saved pages stay. */
+        delete: operations["deleteSessionReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/reports/{id}/pictures/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Picture of a target in a session report: its sharpest frame. */
+        get: operations["getSessionReportPicture"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4747,6 +4804,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sequencer/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Likely mistakes in the loaded sequence. They do not keep it from starting. */
+        get: operations["getSequenceAdvice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sequencer/item-types": {
         parameters: {
             query?: never;
@@ -5708,6 +5782,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/instance-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which device belongs to which instance on this computer. It comes from the active profile of each
+         *     instance, so a device shows up whether it is connected or not.
+         */
+        get: operations["listInstanceDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/instances": {
         parameters: {
             query?: never;
@@ -5757,6 +5851,26 @@ export interface paths {
         put?: never;
         /** Port of another instance and a credential for it, so that a client can switch to it. */
         post: operations["accessInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/instances/{name}/devices/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the device of a slot in the active profile of an instance on this computer. It does not
+         *     connect the device.
+         */
+        put: operations["assignInstanceDevice"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5898,6 +6012,23 @@ export interface paths {
         post?: never;
         /** Revoke the access token of the calling paired client (unpair). */
         delete: operations["revokePairedToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Practise with simulated devices, or stop practising. The server program restarts. */
+        put: operations["practice"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6231,6 +6362,21 @@ export interface components {
              */
             id: string;
         };
+        /** @description One piece of advice. */
+        Advice: {
+            /** @description What to look at. */
+            kind: components["schemas"]["AdviceKind"];
+            /**
+             * Format: uuid
+             * @description Item it is about.
+             */
+            node: string;
+        };
+        /**
+         * @description What looks like a mistake.
+         * @enum {string}
+         */
+        AdviceKind: "lights-before-slew" | "endless-loop" | "autofocus-every-light" | "no-meridian-flip" | "flip-without-window" | "dome-closes-over-mount";
         /**
          * @description Mount alignment mode.
          * @enum {string}
@@ -6302,6 +6448,24 @@ export interface components {
          * @enum {string}
          */
         Approach: "inward" | "outward";
+        /** @description `PUT /system/instances/{name}/devices/{kind}`: choose the device of a slot. */
+        AssignDeviceRequest: {
+            /** @description Id of the device, `null` for none. */
+            deviceId?: string | null;
+        };
+        /** @description A device an instance is set up for. */
+        AssignedDeviceDto: {
+            /** @description It is connected. */
+            connected: boolean;
+            /** @description Id of the device. */
+            deviceId: string;
+            /** @description Its slot. */
+            kind: components["schemas"]["DeviceKindDto"];
+            /** @description The user's own name for it, else the name of the driver when a search has found it. */
+            name?: string | null;
+            /** @description Other instances that are set up for the same hardware. Only one can connect it. */
+            sharedWith?: string[];
+        };
         /** @description When the sequence runs autofocus. All fields are independent. */
         AutofocusOptions: {
             /**
@@ -7053,6 +7217,24 @@ export interface components {
             kind: "webhook";
             token?: components["schemas"]["NotificationSecretInput"] | null;
             url?: components["schemas"]["NotificationSecretInput"] | null;
+        } | {
+            /** @description Sender address (default: the user name). */
+            from?: string | null;
+            /** @enum {string} */
+            kind: "email";
+            password?: components["schemas"]["NotificationSecretInput"] | null;
+            /**
+             * Format: int32
+             * @description Port (default 465, 587 or 25, by `security`).
+             */
+            port?: number | null;
+            security?: components["schemas"]["EmailSecurity"] | null;
+            /** @description Host name of the SMTP server. */
+            server: string;
+            /** @description Recipients, 1 to 10. */
+            to: string[];
+            /** @description User name (default: no sign-in). */
+            username?: string | null;
         };
         /** @description Settings of a channel as read: secrets reduced to [`NotificationSecret`]. */
         ChannelSettingsView: {
@@ -7087,6 +7269,26 @@ export interface components {
             token: components["schemas"]["NotificationSecret"];
             /** @description Target URL. */
             url: components["schemas"]["NotificationSecret"];
+        } | {
+            /** @description Sender address. */
+            from: string;
+            /** @enum {string} */
+            kind: "email";
+            /** @description Password. */
+            password: components["schemas"]["NotificationSecret"];
+            /**
+             * Format: int32
+             * @description Port.
+             */
+            port: number;
+            /** @description Protection of the connection. */
+            security: components["schemas"]["EmailSecurity"];
+            /** @description Host name of the SMTP server. */
+            server: string;
+            /** @description Recipients. */
+            to: string[];
+            /** @description User name, `null` without a sign-in. */
+            username?: string | null;
         };
         /**
          * @description Child collection addressed by an insert or move.
@@ -8364,7 +8566,10 @@ export interface components {
             claimedBy?: components["schemas"]["DeviceClaimOwnerDto"] | null;
             /** @description Description. */
             description?: string | null;
-            /** @description Name for display. */
+            /**
+             * @description Name for display: the user's own name for the device (`PUT /devices/names`), else the
+             *     driver's.
+             */
             displayName: string;
             /** @description Driver info. */
             driverInfo?: string | null;
@@ -8378,8 +8583,15 @@ export interface components {
             kind: components["schemas"]["DeviceKindDto"];
             /** @description Device name. */
             name: string;
+            /** @description `display_name` is the user's own name. */
+            renamed?: boolean;
             /** @description Supported custom actions. */
             supportedActions: string[];
+            /**
+             * @description The driver offers this connection because one of its devices may sit behind it, but
+             *     nothing says so. It is checked when the device is connected.
+             */
+            unverified?: boolean;
         };
         /** @description `device.disconnected`. */
         DeviceDisconnectedEvent: {
@@ -8404,6 +8616,23 @@ export interface components {
          * @enum {string}
          */
         DeviceKindDto: "camera" | "guideCamera" | "mount" | "focuser" | "filterWheel" | "rotator" | "dome" | "flatDevice" | "guider" | "safetyMonitor" | "switch" | "weather";
+        /** @description `PUT /devices/names`: name a device, or go back to the name of its driver. */
+        DeviceNameRequest: {
+            /** @description Id of the device. */
+            deviceId: string;
+            /** @description Own name, 1 to 64 characters. `null` forgets it. */
+            name?: string | null;
+        };
+        /**
+         * @description `GET /devices/names`: the names a user gave to devices of this computer. All instances on the
+         *     computer share them.
+         */
+        DeviceNamesDto: {
+            /** @description Own name by device id. */
+            names: {
+                [key: string]: string;
+            };
+        };
         /** @description Driver-specific device property. */
         DevicePropertyDto: {
             /** @description Allowed values for `choice`. */
@@ -9088,14 +9317,31 @@ export interface components {
             connected: boolean;
             /** @description Selected/connected device id. */
             deviceId?: string | null;
+            /** @description Name for display: the user's own name for the device, else `name`. */
+            displayName?: string | null;
             /** @description Device is faulted. */
             faulted: boolean;
             /** @description Kind. */
             kind: components["schemas"]["DeviceKindDto"];
-            /** @description Device name. */
+            /** @description Device name as the driver reports it. */
             name?: string | null;
+            /** @description `display_name` is the user's own name. */
+            renamed?: boolean;
             /** @description Coarse state (`idle`, `exposing`, ...). */
             state?: string | null;
+        };
+        /** @description The devices one instance is set up for. */
+        DevicesOfInstanceDto: {
+            /** @description `PUT /system/instances/{name}/devices/{kind}` can change its devices. */
+            assignable: boolean;
+            /** @description The slots with a chosen device. */
+            devices: components["schemas"]["AssignedDeviceDto"][];
+            /** @description Name of the instance. */
+            instance: string;
+            /** @description Its settings could be read. Without them `devices` is empty. */
+            known: boolean;
+            /** @description Name of its active profile. */
+            profile?: string | null;
         };
         /** @description Body of `GET /devices`: one summary per kind. */
         DevicesSummaryDto: {
@@ -9265,6 +9511,11 @@ export interface components {
             /** @description Revision after the edit. */
             structureRevision: string;
         };
+        /**
+         * @description How an email channel protects the connection to the mail server.
+         * @enum {string}
+         */
+        EmailSecurity: "tls" | "startTls" | "none";
         /** @description `{}` payload. */
         EmptyEvent: Record<string, unknown>;
         EntryRequest: {
@@ -12049,7 +12300,7 @@ export interface components {
         GuiderStateDto: {
             /** @description Calibrated. */
             calibrated: boolean;
-            /** @description Guide camera or PHD2 equipment name. */
+            /** @description Guide camera (with the user's own name for it) or PHD2 equipment name. */
             cameraName?: string | null;
             /** @description Connected. */
             connected: boolean;
@@ -12662,6 +12913,13 @@ export interface components {
             models?: string[];
             /** @description Driver or device display name. */
             name: string;
+            /** @description Package of the distribution that installs the driver, where it is known and missing. */
+            package?: string | null;
+            /**
+             * @description Attached USB serial adapters that this driver may belong to. The adapter does not say what
+             *     it is connected to, so the user has to choose.
+             */
+            possibleFor?: string[];
             /** @description Attached USB devices that need this driver: no other driver for them is installed. */
             suggestedFor?: string[];
             /** @description Installed catalogue entry's version. */
@@ -12809,6 +13067,14 @@ export interface components {
         InstanceAccessRequest: {
             /** @description Name of the asking device, shown in the list of signed-in devices. */
             clientName: string;
+        };
+        /**
+         * @description `GET /system/instance-devices`: which device belongs to which instance on this computer, from
+         *     the active profile of each, connected or not.
+         */
+        InstanceDevicesDto: {
+            /** @description The instances in the order of `GET /system/instances`. */
+            instances: components["schemas"]["DevicesOfInstanceDto"][];
         };
         /** @description Identity of this daemon instance. */
         InstanceInfo: {
@@ -13954,12 +14220,90 @@ export interface components {
          * @enum {string}
          */
         MountWriteResult: "set" | "unsupported" | "skipped";
+        /** @description A point of an altitude curve. */
+        NightAltitude: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /**
+             * Format: double
+             * @description Altitude of the Moon, degrees.
+             */
+            moonDeg?: number | null;
+            /**
+             * Format: double
+             * @description Altitude of the target, degrees.
+             */
+            targetDeg: number;
+        };
         /** @description Horizon or twilight crossings within the forecast window. */
         NightCrossings: {
             /** @description UTC times when the body falls through the threshold. */
             falling: string[];
             /** @description UTC times when the body rises through the threshold. */
             rising: string[];
+        };
+        /** @description The details of a night. */
+        NightDetails: {
+            /** @description Autofocus runs that fitted a curve. */
+            autofocus: components["schemas"]["NightFocus"][];
+            /** @description Connected devices. */
+            devices: components["schemas"]["NightDevice"][];
+            /** @description Saved light frames in the order of their exposure, at most 3000. */
+            frames: components["schemas"]["NightFrame"][];
+            /** @description Profile that was active. */
+            profile?: string | null;
+            /** @description Quality of all light frames. */
+            quality: components["schemas"]["NightQuality"];
+            /** @description The course of the night without gaps; short stretches are merged into their neighbours. */
+            spans: components["schemas"]["NightSpan"][];
+            /** @description Details per target, in the order of `targets`. */
+            targets: components["schemas"]["NightTarget"][];
+            /** @description Where the time went, largest first. */
+            time: components["schemas"]["NightTime"][];
+            /**
+             * Format: int32
+             * @description Offset of the local time to UTC at the start, minutes. Reports show local time.
+             */
+            utcOffsetMin: number;
+            /**
+             * Format: double
+             * @description Exposure time as a share of the usable time (the session without unsafe and offline
+             *     time), 0 to 1. `null` for a session without usable time.
+             */
+            yieldShare?: number | null;
+        };
+        /** @description A device that was connected during the session. */
+        NightDevice: {
+            /** @description Slot, for example `camera`. */
+            kind: string;
+            /** @description Name. */
+            name: string;
+        };
+        /** @description One autofocus run that fitted a curve. */
+        NightFocus: {
+            /**
+             * Format: date-time
+             * @description When the curve was fitted.
+             */
+            at: string;
+            /**
+             * Format: double
+             * @description Best position, focuser steps.
+             */
+            position: number;
+            /**
+             * Format: double
+             * @description Quality of the fit, up to 1.
+             */
+            rSquared: number;
+            /**
+             * Format: double
+             * @description Expected value of the focus metric there (HFR in pixels, or contrast).
+             */
+            value: number;
         };
         /** @description Twilight and darkness forecast for the active observing site. */
         NightForecast: {
@@ -13996,6 +14340,111 @@ export interface components {
              */
             windowStart: string;
         };
+        /** @description One saved light frame. */
+        NightFrame: {
+            /**
+             * Format: double
+             * @description Altitude of the telescope, degrees.
+             */
+            altitudeDeg?: number | null;
+            /**
+             * Format: date-time
+             * @description Start of the exposure.
+             */
+            at: string;
+            /**
+             * Format: double
+             * @description Median pixel value: the brightness of the background.
+             */
+            background?: number | null;
+            /**
+             * @description Much less sharp than the frames of the same target and filter: the HFR is above 1.3 times
+             *     their median.
+             */
+            blurred?: boolean;
+            /**
+             * Format: double
+             * @description Median eccentricity, 0 (round) to 1.
+             */
+            eccentricity?: number | null;
+            /**
+             * Format: double
+             * @description Exposure time, seconds.
+             */
+            exposureS: number;
+            /** @description Far fewer stars than the frames of the same target and filter: below half their median. */
+            fewStars?: boolean;
+            /** @description Filter. */
+            filter?: string | null;
+            /**
+             * Format: int32
+             * @description Focuser position.
+             */
+            focuserPosition?: number | null;
+            /**
+             * Format: double
+             * @description Median full width at half maximum, pixels.
+             */
+            fwhmPx?: number | null;
+            /**
+             * Format: double
+             * @description Guiding error (RMS) during the exposure, arcseconds.
+             */
+            guidingArcsec?: number | null;
+            /**
+             * Format: double
+             * @description Median half-flux radius, pixels.
+             */
+            hfrPx?: number | null;
+            /**
+             * Format: double
+             * @description Sensor temperature, degrees Celsius.
+             */
+            sensorC?: number | null;
+            /**
+             * Format: int32
+             * @description Stars found.
+             */
+            stars?: number | null;
+            /**
+             * Format: int32
+             * @description Index into `targets`.
+             */
+            target: number;
+            /**
+             * Format: double
+             * @description Temperature at the focuser, or of the weather station without one, degrees Celsius.
+             */
+            temperatureC?: number | null;
+        };
+        /** @description An earlier session with the same target. */
+        NightHistory: {
+            /**
+             * Format: double
+             * @description Exposure time, seconds.
+             */
+            exposureS: number;
+            /**
+             * Format: int32
+             * @description Frames.
+             */
+            frames: number;
+            /**
+             * Format: double
+             * @description Median HFR, pixels.
+             */
+            medianHfrPx?: number | null;
+            /**
+             * Format: date-time
+             * @description When it began.
+             */
+            openedAt: string;
+            /**
+             * Format: uuid
+             * @description Its report.
+             */
+            reportId: string;
+        };
         /** @description Geometric topocentric Moon position at the requested instant. */
         NightMoon: {
             /**
@@ -14016,6 +14465,123 @@ export interface components {
              */
             illuminationFraction?: number | null;
         };
+        /** @description Quality of a set of frames. A measurement no frame had is `null`. */
+        NightQuality: {
+            background?: components["schemas"]["NightRange"] | null;
+            eccentricity?: components["schemas"]["NightRange"] | null;
+            fwhmPx?: components["schemas"]["NightRange"] | null;
+            guidingArcsec?: components["schemas"]["NightRange"] | null;
+            hfrPx?: components["schemas"]["NightRange"] | null;
+            stars?: components["schemas"]["NightRange"] | null;
+        };
+        /** @description Smallest, largest and typical value of a measurement. */
+        NightRange: {
+            /**
+             * Format: double
+             * @description Largest value.
+             */
+            max: number;
+            /**
+             * Format: double
+             * @description Median.
+             */
+            median: number;
+            /**
+             * Format: double
+             * @description Smallest value.
+             */
+            min: number;
+            /**
+             * Format: double
+             * @description Standard deviation as a share of the mean; `null` for one value or a mean of 0.
+             */
+            variation?: number | null;
+        };
+        /** @description A stretch of the night with one use. */
+        NightSpan: {
+            /**
+             * Format: date-time
+             * @description Start.
+             */
+            from: string;
+            /** @description What happened. */
+            kind: components["schemas"]["NightUse"];
+            /**
+             * Format: int32
+             * @description Index into `targets` of an exposure span.
+             */
+            target?: number | null;
+            /**
+             * Format: date-time
+             * @description End.
+             */
+            to: string;
+        };
+        /** @description More about one target, in the order of `SessionReport::targets`. */
+        NightTarget: {
+            /** @description Altitude during the session, empty without coordinates or a site. */
+            altitude: components["schemas"]["NightAltitude"][];
+            /**
+             * Format: double
+             * @description Declination (J2000), degrees.
+             */
+            decDeg?: number | null;
+            /**
+             * Format: date-time
+             * @description Start of the first frame.
+             */
+            firstAt: string;
+            /** @description Earlier sessions with a target of this name, newest first. */
+            history: components["schemas"]["NightHistory"][];
+            /**
+             * Format: date-time
+             * @description End of the last frame.
+             */
+            lastAt: string;
+            /** @description A picture is stored: `GET /notifications/reports/{id}/pictures/{index}`. */
+            picture: boolean;
+            /**
+             * Format: double
+             * @description Position angle of the frame, degrees.
+             */
+            positionAngleDeg?: number | null;
+            /** @description Quality of its frames. */
+            quality: components["schemas"]["NightQuality"];
+            /**
+             * Format: double
+             * @description Right ascension (J2000), degrees.
+             */
+            raDeg?: number | null;
+            /** @description The same per filter; frames without a filter count under an empty name. */
+            totalByFilter: {
+                [key: string]: number;
+            };
+            /**
+             * Format: double
+             * @description Exposure time of all sessions with this target, this one included, seconds.
+             */
+            totalExposureS: number;
+        };
+        /** @description Time spent on one use. */
+        NightTime: {
+            /**
+             * Format: int32
+             * @description How often it happened; 0 when it cannot be counted.
+             */
+            count: number;
+            /** @description What happened. */
+            kind: components["schemas"]["NightUse"];
+            /**
+             * Format: double
+             * @description Seconds. The sum over all entries is the length of the session.
+             */
+            seconds: number;
+        };
+        /**
+         * @description What the time of the night went into. An instant belongs to exactly one use.
+         * @enum {string}
+         */
+        NightUse: "exposure" | "unsafe" | "offline" | "flip" | "autofocus" | "centering" | "guiding" | "calibration" | "devices" | "waiting" | "other";
         /** @description Stable definition of one container, instruction, condition or trigger. */
         Node: {
             /**
@@ -14241,7 +14807,7 @@ export interface components {
          * @description An event that can raise a notification. A channel lists the rules it delivers.
          * @enum {string}
          */
-        NotificationRule: "sequenceFinished" | "sequenceFailed" | "jobFailed" | "deviceLost" | "safetyUnsafe" | "guidingLost" | "meridianFlipFailed" | "promptOpened" | "imageSaveFailed" | "sessionReport";
+        NotificationRule: "sequenceFinished" | "sequenceFailed" | "jobFailed" | "deviceLost" | "safetyUnsafe" | "guidingLost" | "meridianFlipFailed" | "promptOpened" | "imageSaveFailed" | "sessionReport" | "sequenceWarning";
         /** @description Description of one rule (`GET /notifications/rules`). */
         NotificationRuleInfo: {
             /**
@@ -14370,7 +14936,10 @@ export interface components {
                 claimedBy?: components["schemas"]["DeviceClaimOwnerDto"] | null;
                 /** @description Description. */
                 description?: string | null;
-                /** @description Name for display. */
+                /**
+                 * @description Name for display: the user's own name for the device (`PUT /devices/names`), else the
+                 *     driver's.
+                 */
                 displayName: string;
                 /** @description Driver info. */
                 driverInfo?: string | null;
@@ -14384,8 +14953,15 @@ export interface components {
                 kind: components["schemas"]["DeviceKindDto"];
                 /** @description Device name. */
                 name: string;
+                /** @description `display_name` is the user's own name. */
+                renamed?: boolean;
                 /** @description Supported custom actions. */
                 supportedActions: string[];
+                /**
+                 * @description The driver offers this connection because one of its devices may sit behind it, but
+                 *     nothing says so. It is checked when the device is connected.
+                 */
+                unverified?: boolean;
             }[];
             /** @description Opaque cursor of the next page, `null` at the end. */
             nextCursor?: string | null;
@@ -14563,6 +15139,13 @@ export interface components {
                 models?: string[];
                 /** @description Driver or device display name. */
                 name: string;
+                /** @description Package of the distribution that installs the driver, where it is known and missing. */
+                package?: string | null;
+                /**
+                 * @description Attached USB serial adapters that this driver may belong to. The adapter does not say what
+                 *     it is connected to, so the user has to choose.
+                 */
+                possibleFor?: string[];
                 /** @description Attached USB devices that need this driver: no other driver for them is installed. */
                 suggestedFor?: string[];
                 /** @description Installed catalogue entry's version. */
@@ -16765,6 +17348,11 @@ export interface components {
             /** @description Echoed id. */
             id?: string | null;
         };
+        /** @description Practise with simulated devices. */
+        PracticeRequest: {
+            /** @description `true` fills the empty equipment slots with simulated devices, `false` removes them. */
+            enabled: boolean;
+        };
         /** @description The simulated night. */
         Preview: {
             /** @description The night as visits and waits. */
@@ -17352,6 +17940,11 @@ export interface components {
             unit: string;
         };
         /**
+         * @description Language of a report page.
+         * @enum {string}
+         */
+        ReportLanguage: "en" | "de";
+        /**
          * @description The [`RunOptions`] of a report. API clients of version 0.2.27 and earlier refuse a report with an
          *     option they do not know, so a new option gets its own field in [`RunReport`].
          */
@@ -17443,6 +18036,24 @@ export interface components {
         ReportSendRequest: {
             /** @description Channels to send to (default: every enabled channel). */
             channelIds?: string[] | null;
+        };
+        /** @description How night reports are written (`GET` and `PUT /notifications/report-settings`). */
+        ReportSettings: {
+            /**
+             * @description Attach the page to messages of channels that can carry a file (email and Discord).
+             * @default true
+             */
+            attachPage?: boolean;
+            /**
+             * @description Language of the messages and of the pages that are sent or saved.
+             * @default en
+             */
+            language?: components["schemas"]["ReportLanguage"];
+            /**
+             * @description Save each report as an HTML page in the folder `Reports` of the picture folder.
+             * @default true
+             */
+            savePage?: boolean;
         };
         /** @description One line of the report list and the payload of `report.created`. */
         ReportSummary: {
@@ -18109,6 +18720,18 @@ export interface components {
             /** @description Targets in imaging order, at most 256. May be empty for a calibration-only sequence. */
             targets?: components["schemas"]["TargetSpec"][];
         };
+        /** @description `sequence.warning`. */
+        SequenceWarningEvent: {
+            /** @description What needs attention. */
+            kind: components["schemas"]["SequenceWarningKind"];
+            /** @description Explanation with the cause. */
+            message: string;
+        };
+        /**
+         * @description What needs attention while a sequence goes on.
+         * @enum {string}
+         */
+        SequenceWarningKind: "autofocusRepeated" | "recenterFailed" | "diskLow" | "domeReopened";
         /** @description One interface found by the operating system. */
         SerialPortDto: {
             /** @description Type of interface. */
@@ -18178,6 +18801,7 @@ export interface components {
              * @description When the session was closed.
              */
             closedAt: string;
+            details?: components["schemas"]["NightDetails"] | null;
             /** @description Meridian flips. */
             flips: components["schemas"]["ReportFlips"];
             /** @description Guiding. */
@@ -19019,6 +19643,11 @@ export interface components {
              *     plugin host; false (the default) on an older daemon.
              */
             pluginsAvailable?: boolean;
+            /**
+             * @description Whether a client switched the simulated devices on with `PUT /system/practice`. `false`
+             *     with an enabled simulator means the command line or the configuration file did.
+             */
+            practice?: boolean;
             /** @description Whether the current platform supports serial enumeration. */
             serialPortsSupported: boolean;
             /** @description Whether simulator devices were enabled at startup. */
@@ -23771,6 +24400,77 @@ export interface operations {
             };
             /** @description Unpark is unsupported */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getDeviceNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own names by device id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceNamesDto"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setDeviceName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Own names by device id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceNamesDto"];
+                };
+            };
+            /** @description Invalid name or missing id */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32223,6 +32923,68 @@ export interface operations {
             };
         };
     };
+    getReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSettings"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replaceReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSettings"];
+            };
+        };
+        responses: {
+            /** @description The new settings; a field left out gets its default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSettings"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listSessionReports: {
         parameters: {
             query?: {
@@ -32237,7 +32999,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Stored reports, newest first (the newest 100 are kept) */
+            /** @description Stored reports, newest first (the newest 365 are kept) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32310,6 +33072,10 @@ export interface operations {
             query?: {
                 /** @description `json` (default), `markdown` or `html`. */
                 format?: string;
+                /** @description Language of the `html` page, `en` or `de` (default: the report settings). */
+                lang?: string;
+                /** @description Leave the details out of the `json` form with `false` (default: `true`). */
+                details?: boolean;
             };
             header?: never;
             path?: never;
@@ -32335,7 +33101,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown format */
+            /** @description Unknown format or language */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -32360,6 +33126,10 @@ export interface operations {
             query?: {
                 /** @description `json` (default), `markdown` or `html`. */
                 format?: string;
+                /** @description Language of the `html` page, `en` or `de` (default: the report settings). */
+                lang?: string;
+                /** @description Leave the details out of the `json` form with `false` (default: `true`). */
+                details?: boolean;
             };
             header?: never;
             path: {
@@ -32388,8 +33158,90 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown format */
+            /** @description Unknown format or language */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSessionReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Report id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown report (notification-report-not-found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSessionReportPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Report id */
+                id: string;
+                /** @description Index of the target in `targets` */
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG, at most 1024 px wide */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["BinaryBody"];
+                };
+            };
+            /** @description Unknown report, or no picture for this target (notification-report-no-picture) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38217,6 +39069,35 @@ export interface operations {
             };
         };
     };
+    getSequenceAdvice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What to look at before the start */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"][];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listSequenceItemTypes: {
         parameters: {
             query?: never;
@@ -41776,6 +42657,43 @@ export interface operations {
             };
         };
     };
+    listInstanceDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceDevicesDto"];
+                };
+            };
+            /** @description The main instance does not answer (instance-unreachable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listInstances: {
         parameters: {
             query?: never;
@@ -41954,6 +42872,68 @@ export interface operations {
                 };
             };
             /** @description Invalid client name (client-name-invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assignInstanceDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Equipment kind in kebab-case */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown instance (instance-unknown) or equipment kind */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The slot is connected there (instance-device-connected), the instance is starting or stopping (instance-not-running) or was not started by Ferrosky (instance-not-managed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid device */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -42392,6 +43372,44 @@ export interface operations {
             };
             /** @description Unable to update the token store */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    practice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

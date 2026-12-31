@@ -22,28 +22,9 @@ pub(super) enum Action {
 /// What the views need besides the frame: the language, the latest measurement for the tolerance
 /// and the selection cursor while the operator may pick another star.
 pub(super) struct Context<'a> {
-    pub(super) panes: Panes,
     pub(super) l: Language,
     pub(super) measurement: Option<&'a PolarMeasurementEvent>,
     pub(super) cursor: Option<&'a mut Option<[f64; 2]>>,
-}
-
-/// Which of the two canvases to draw: the zoomed correction region, the whole frame or both.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Panes {
-    Both,
-    /// The zoomed region; the whole frame when no correction is known yet.
-    Zoom,
-    Frame,
-}
-
-impl DisplayFrame {
-    /// Whether a zoomed correction region exists, so the whole frame can be shown separately.
-    pub(super) fn has_zoom(&self) -> bool {
-        self.frame
-            .overlay
-            .is_some_and(|overlay| overlay.correction.is_some())
-    }
 }
 
 /// Height of both canvases: the room the central area has (it does not change while the page
@@ -66,15 +47,12 @@ pub(super) fn show(
     context: Context<'_>,
 ) -> Option<Action> {
     let Context {
-        panes,
         l,
         measurement,
         cursor,
     } = context;
     let latest = latest?;
-    if let Some(error) = error
-        && panes != Panes::Frame
-    {
+    if let Some(error) = error {
         let message = tr!(l, "polar-alignment-frame-unavailable", error = error);
         if Banner::new(Severity::Warning, &message)
             .action(l.t("polar-retry-frame"))
@@ -85,7 +63,7 @@ pub(super) fn show(
         }
     }
     let Some(frame) = displayed else {
-        if error.is_none() && panes != Panes::Frame {
+        if error.is_none() {
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(l.t("polar-loading-alignment-frame"));
@@ -94,11 +72,11 @@ pub(super) fn show(
         return None;
     };
     let current = latest.image_id == frame.frame.image_id;
-    if !current && panes != Panes::Frame {
+    if !current {
         ui.label(l.t("polar-showing-last-available-alignment-frame"));
     }
     frame
-        .show(ui, panes, l, measurement, cursor.filter(|_| current))
+        .show(ui, l, measurement, cursor.filter(|_| current))
         .map(Action::Select)
 }
 
@@ -108,7 +86,6 @@ impl DisplayFrame {
     fn show(
         &self,
         ui: &mut egui::Ui,
-        panes: Panes,
         l: Language,
         measurement: Option<&PolarMeasurementEvent>,
         cursor: Option<&mut Option<[f64; 2]>>,
@@ -121,20 +98,7 @@ impl DisplayFrame {
         let region = overlay
             .and_then(|overlay| overlay.correction)
             .map(|correction| tppa_view::crop_region(&correction));
-        if panes == Panes::Zoom
-            && let (Some(region), Some(overlay)) = (region, overlay)
-        {
-            let size = egui::vec2(ui.available_width(), height);
-            let zoom = Zoom {
-                region,
-                overlay,
-                tolerance,
-                size,
-            };
-            self.zoomed(ui, &tokens, l, &zoom);
-            return None;
-        }
-        let zoom_width = if region.is_some() && panes == Panes::Both {
+        let zoom_width = if region.is_some() {
             height.min(ui.available_width() * 0.4)
         } else {
             0.0
@@ -148,8 +112,7 @@ impl DisplayFrame {
         };
         let response = ui
             .horizontal(|ui| {
-                if let (Some(region), Some(overlay), true) = (region, overlay, panes == Panes::Both)
-                {
+                if let (Some(region), Some(overlay)) = (region, overlay) {
                     let zoom = Zoom {
                         region,
                         overlay,

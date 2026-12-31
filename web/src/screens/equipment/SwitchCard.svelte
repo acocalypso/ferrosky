@@ -5,6 +5,7 @@
   import { formatNumber } from "$core/format";
   import { t } from "$core/i18n.svelte";
   import { Card, NumberInput, Stat, Switch } from "$ui";
+  import DeviceName from "./DeviceName.svelte";
   import { actions, blocked, type SwitchState } from "./live.svelte";
   import DeviceSettings from "./DeviceSettings.svelte";
 
@@ -26,7 +27,7 @@
 </script>
 
 <Card title={t("equipment.kind.switch")}>
-  <p class="name">{device.device?.displayName}</p>
+  <DeviceName kind="switch" device={device.device} />
   {#if !channels}
     <p>{t("equipment.waiting")}</p>
   {:else if channels.length === 0}
@@ -44,10 +45,3 @@
   {/if}
   <DeviceSettings kind="switch" />
 </Card>
-
-<style>
-  .name {
-    color: var(--color-ink-muted);
-    overflow-wrap: anywhere;
-  }
-</style>

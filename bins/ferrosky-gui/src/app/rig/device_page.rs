@@ -22,6 +22,9 @@ use ferrosky_proto::DeviceKindDto as Kind;
 /// Content width from which operation and settings stand side by side.
 const TWO_COLUMNS_FROM: f32 = 640.0;
 
+/// Characters from which a device name stands above its kind and state.
+const LONG_NAME: usize = 24;
+
 /// What the page asks the Rig to do after the frame.
 #[derive(Default)]
 pub(in crate::app) struct Output {
@@ -84,6 +87,11 @@ impl App {
             &mut output,
             language,
         );
+        // The controls of a connected device show its fault themselves.
+        if !summary.connected {
+            let fault = self.equipment.fault(ui, kind, &facts.devices, language);
+            output.equipment.extend(fault);
+        }
         if choosing {
             let request =
                 self.equipment
@@ -103,7 +111,7 @@ impl App {
         {
             ui.columns(2, |columns| {
                 self.controls(&mut columns[0], kind, facts, language, &mut output);
-                self.device_settings(&mut columns[1], kind, language, &mut output);
+                self.device_settings(&mut columns[1], kind, facts, usable, language, &mut output);
             });
         } else {
             if summary.connected {
@@ -114,7 +122,7 @@ impl App {
             ui.add_space(space.inline);
             ui.scope(|ui| {
                 ui.set_max_width(ui.available_width().min(PAGE_WIDTH));
-                self.device_settings(ui, kind, language, &mut output);
+                self.device_settings(ui, kind, facts, usable, language, &mut output);
             });
         }
         self.properties_section(ui, kind, summary.connected, language, &mut output);
@@ -151,9 +159,15 @@ impl App {
         &mut self,
         ui: &mut egui::Ui,
         kind: Kind,
+        facts: &Facts,
+        usable: bool,
         language: Language,
         output: &mut Output,
     ) {
+        let named = self
+            .equipment
+            .own_name(ui, kind, &facts.devices, usable, language);
+        output.equipment.extend(named);
         title(ui, TitleLevel::Section, language.t(sheet::heading(kind)));
         if kind == Kind::Guider
             && ui
@@ -216,16 +230,27 @@ impl App {
             });
         }
         ui.add_space(space.stack);
+        let connected = Kind::ALL
+            .into_iter()
+            .any(|kind| slot(&facts.devices, kind).connected);
+        let why = self.occupied().or_else(|| {
+            (connected && !self.equipment_discovery.practising())
+                .then_some("equipment-practice-connected")
+        });
+        output.discovery =
+            self.equipment_discovery
+                .practice(ui, why.map(|why| language.t(why)), language);
         egui::CollapsingHeader::new(language.t("rig-add-network"))
             .id_salt("rig-add-network")
             .show(ui, |ui| {
                 let alpaca_found = self.equipment.alpaca_found();
-                output.discovery = self.equipment_discovery.show(
+                let discovery = self.equipment_discovery.show(
                     ui,
                     usable && !self.equipment.busy(),
                     &alpaca_found,
                     language,
                 );
+                output.discovery = output.discovery.take().or(discovery);
                 let context = self.settings_context();
                 self.settings.show(ui, &sheet::COMBINED, context);
             });
@@ -318,20 +343,29 @@ impl App {
                         output.equipment.extend(self.equipment.disconnect(kind));
                     }
                 }
-                ui.with_layout(
-                    egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
-                    |ui| {
+                let state = (known || connecting)
+                    .then(|| Self::state_words(faulted, connected, connecting, language));
+                let details = |ui: &mut egui::Ui| {
+                    if name != label {
+                        ui.weak(label);
+                    }
+                    if let Some((state, words)) = state {
+                        ui.add(Chip::new(state, words));
+                    }
+                };
+                let row = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+                // A long name has lines of its own; the rest follows below.
+                if name.chars().count() > LONG_NAME {
+                    ui.vertical(|ui| {
                         title(ui, TitleLevel::Section, &name);
-                        if name != label {
-                            ui.weak(label);
-                        }
-                        if known || connecting {
-                            let (state, words) =
-                                Self::state_words(faulted, connected, connecting, language);
-                            ui.add(Chip::new(state, words));
-                        }
-                    },
-                );
+                        ui.horizontal_wrapped(details);
+                    });
+                } else {
+                    ui.with_layout(row, |ui| {
+                        title(ui, TitleLevel::Section, &name);
+                        details(ui);
+                    });
+                }
             });
         });
         ui.add_space(tokens.space.inline);

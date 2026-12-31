@@ -14,11 +14,12 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use ferrosky_coord::config::{FollowerMount, PeerRole, PeersConfig};
+use ferrosky_core::kind::DeviceKind;
 use ferrosky_profile::Profile;
 use ferrosky_profile::settings::{DeviceSelection, DeviceSelections, IndiMode};
 use ferrosky_proto::instances::{
-    CreateInstanceRequest, GroupRequest, InstanceAccessDto, InstancesDto, LocalInstanceDto,
-    LocalInstanceState,
+    CreateInstanceRequest, DevicesOfInstanceDto, GroupRequest, InstanceAccessDto,
+    InstanceDevicesDto, InstancesDto, LocalInstanceDto, LocalInstanceState,
 };
 use ferrosky_proto::{PairedClientDto, ProblemCode, Scope};
 use futures::future::BoxFuture;
@@ -29,6 +30,7 @@ use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::sync::watch;
 use uuid::Uuid;
 
+use super::devices::{self, Rig};
 use super::group::{self, GroupFile, invalid};
 use super::link::{Line, Question, Shared, Side, Status};
 use super::{Command, EXIT_RESTART, Refusal, Text, admit, own};
@@ -49,6 +51,16 @@ const RETRY: [Duration; 4] = [
 const STEADY: Duration = Duration::from_secs(120);
 /// Time an instance gets to save its images and disconnect its devices.
 const STOP: Duration = Duration::from_secs(20);
+/// Longest wait for the devices of a running instance; its files tell the rest.
+const LIVE: Duration = Duration::from_secs(3);
+
+/// Whether the program of an instance does not run and will not start on its own.
+fn rests(state: LocalInstanceState) -> bool {
+    matches!(
+        state,
+        LocalInstanceState::Stopped | LocalInstanceState::Failed
+    )
+}
 
 /// Which ports the started instances get.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -489,6 +501,13 @@ impl Main {
                 let access = self.access(&core, &name, client).await?;
                 serde_json::to_value(access).map_err(Refusal::internal)
             }
+            Command::Devices => {
+                let instances = self.devices(&core).await?;
+                serde_json::to_value(InstanceDevicesDto { instances }).map_err(Refusal::internal)
+            }
+            Command::Assign { name, kind, device } => {
+                self.assign(&core, &name, kind, device).await.map(done)
+            }
             Command::Form { request, force } => self.form(&core, request, force).await.map(done),
             Command::Dissolve { force } => self.dissolve(&core, &caller, force).await.map(done),
             Command::Password { hash } => {
@@ -557,6 +576,81 @@ impl Main {
             supported: true,
             instances,
         })
+    }
+
+    async fn devices(
+        self: &Arc<Self>,
+        core: &CoreHandle,
+    ) -> Result<Vec<DevicesOfInstanceDto>, Refusal> {
+        let list = self.list(core).await?.instances;
+        let rigs = list.into_iter().map(|instance| async move {
+            if instance.main {
+                return (instance.name, true, Some(Rig::of(core)));
+            }
+            let line = self
+                .entries
+                .lock()
+                .get(&instance.name)
+                .and_then(|entry| entry.line.clone())
+                .filter(|_| instance.state == LocalInstanceState::Running);
+            if let Some(line) = line
+                && let Ok(Ok(rig)) = tokio::time::timeout(LIVE, line.ask(Question::Devices)).await
+                && let Ok(rig) = serde_json::from_value(rig)
+            {
+                return (instance.name, true, Some(rig));
+            }
+            let folder = self.launcher.paths(&instance.name).profiles;
+            let saved = blocking(move || Ok(ferrosky_profile::read_active(&folder)));
+            let saved = saved.await.ok().flatten();
+            let rig = saved.map(|profile| Rig::saved(core, &profile));
+            let assignable = instance.managed && rests(instance.state);
+            (instance.name, assignable, rig)
+        });
+        let rigs = futures::future::join_all(rigs).await;
+        Ok(devices::overview(core, rigs))
+    }
+
+    async fn assign(
+        &self,
+        core: &CoreHandle,
+        name: &str,
+        kind: DeviceKind,
+        device: Option<String>,
+    ) -> Result<(), Refusal> {
+        if name == core.instance().name {
+            return devices::assign(core, kind, device.as_deref());
+        }
+        // It must not start while its files change.
+        let _one = self.changing.lock().await;
+        let known = self
+            .entries
+            .lock()
+            .get(name)
+            .map(|entry| (entry.state, entry.line.clone()));
+        match known {
+            Some((LocalInstanceState::Running, Some(line))) => line
+                .ask(Question::Assign { kind, device })
+                .await
+                .map(|_| ()),
+            Some((state, _)) if rests(state) => {
+                let folder = self.launcher.paths(name).profiles;
+                devices::assign_saved(core, folder, kind, device.as_deref()).await
+            }
+            Some(_) => Err(Refusal::not_running(name)),
+            None => {
+                let (roots, looked) = (self.launcher.roots.clone(), name.to_owned());
+                let known = blocking(move || instance::registered(&roots)).await?;
+                if !known.iter().any(|(name, _)| *name == looked) {
+                    return Err(Refusal::unknown(name));
+                }
+                Err(Refusal::new(
+                    ProblemCode::InvalidState,
+                    "instance-not-managed",
+                    format!("the instance {name} was not started by Ferrosky"),
+                )
+                .with("instance", name))
+            }
+        }
     }
 
     async fn create(
@@ -744,14 +838,6 @@ impl Main {
             .lock()
             .get(name)
             .map(|entry| (entry.state, entry.port, entry.line.clone()));
-        let not_running = || {
-            Refusal::new(
-                ProblemCode::InvalidState,
-                "instance-not-running",
-                format!("the instance {name} is not running"),
-            )
-            .with("instance", name)
-        };
         let Some((state, port, line)) = known else {
             let (roots, looked) = (self.launcher.roots.clone(), name.to_owned());
             let port = blocking(move || {
@@ -766,7 +852,7 @@ impl Main {
         };
         let line = line
             .filter(|_| state == LocalInstanceState::Running)
-            .ok_or_else(not_running)?;
+            .ok_or_else(|| Refusal::not_running(name))?;
         let client = line.ask(Question::Access { client }).await?;
         let client: PairedClientDto = serde_json::from_value(client).map_err(Refusal::internal)?;
         Ok(InstanceAccessDto {
@@ -1153,7 +1239,9 @@ impl Side for MainSide {
                 Question::Main { command } => {
                     self.main.clone().run(self.name.clone(), command).await
                 }
-                Question::Access { .. } => Err(Refusal::unsupported()),
+                Question::Access { .. } | Question::Devices | Question::Assign { .. } => {
+                    Err(Refusal::unsupported())
+                }
             }
         })
     }

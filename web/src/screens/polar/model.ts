@@ -18,6 +18,8 @@ export interface View {
   session: Session | null;
   /** The latest measurement with errors; it stays while later frames fail. */
   good: Sample | null;
+  /** The latest usable measurements, oldest first, for the way to the pole. */
+  trail: Measurement[];
   /** The latest measurement of any status. */
   last: Sample | null;
   /** Seconds between the last two measurements. */
@@ -26,7 +28,10 @@ export interface View {
   skewMs: number;
 }
 
-export const EMPTY: View = { session: null, good: null, last: null, gapS: null, skewMs: 0 };
+export const EMPTY: View = { session: null, good: null, trail: [], last: null, gapS: null, skewMs: 0 };
+
+/** Measurements that the target view keeps. */
+const TRAIL = 40;
 
 /** The view after one `polar.*` event of its session. */
 export function apply(view: View, topic: string, data: unknown, at: number): View {
@@ -57,6 +62,7 @@ export function apply(view: View, topic: string, data: unknown, at: number): Vie
         session: { ...session, measurement: m },
         last: sample,
         good: usable ? sample : view.good,
+        trail: usable ? [...view.trail, m].slice(-TRAIL) : view.trail,
         gapS: view.last ? (at - view.last.at) / 1000 : null,
       };
     }
