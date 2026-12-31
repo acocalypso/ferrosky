@@ -70,6 +70,8 @@ pub struct MountModel {
     offset: [f64; 2],
     slew: Option<Slew>,
     parked: bool,
+    /// False until the first sync of a mount that starts without a position.
+    synced: bool,
     at_home: bool,
     pier_override: Option<PierSide>,
     park_hor: Horizontal,
@@ -190,6 +192,7 @@ impl MountModel {
             offset: [0.0; 2],
             slew: None,
             parked: false,
+            synced: !cfg.mount.unsynced,
             at_home: false,
             pier_override: None,
             // Pointing at the pole.
@@ -399,10 +402,13 @@ impl MountModel {
     /// Start a slew to equatorial coordinates of any epoch.
     ///
     /// # Errors
-    /// Parked, or coordinates out of range.
+    /// Parked, not synced yet, or coordinates out of range.
     pub fn slew_to(&mut self, target: Equatorial) -> DeviceResult<()> {
         self.advance(Instant::now());
         self.require_free()?;
+        if !self.synced {
+            return Err(DeviceError::invalid("sync a known position before slewing"));
+        }
         if !(-90.0..=90.0).contains(&target.dec.deg()) {
             return Err(DeviceError::invalid("declination outside -90..90"));
         }
@@ -466,6 +472,7 @@ impl MountModel {
             Angle::from_deg(self.ra - truth.ra.deg()).wrap_pm180().deg(),
             self.dec - truth.dec.deg(),
         ];
+        self.synced = true;
         Ok(())
     }
 
@@ -654,7 +661,7 @@ impl MountModel {
         MountStatus {
             coordinates: jnow,
             coordinates_j2000: jnow,
-            pointing_known: true,
+            pointing_known: self.synced,
             clock_offset_s: None,
             alt: hor.alt,
             az: hor.az,

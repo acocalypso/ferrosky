@@ -13,6 +13,10 @@ under a new version heading.
 ### Fixed
 
 - Web interface: the target of the polar alignment no longer moves a little sideways with every measurement.
+- Centering works with a mount that does not know where it points, such as a DWARF mini after switching it on. Ferrosky takes a picture,
+  solves it and syncs the mount before the first slew. Before, a sequence stopped with the message of the driver.
+- The live stack page opens the session that is stacking. With several sessions the web interface showed the oldest one.
+- Web interface: on a phone the polar alignment shows both direction arrows without scrolling.
 
 ## [0.2.56] - 2026-12-31
 

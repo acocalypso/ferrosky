@@ -35,6 +35,10 @@ struct Rig {
 }
 
 async fn rig() -> Rig {
+    rig_with(false).await
+}
+
+async fn rig_with(unsynced: bool) -> Rig {
     let dir = tempfile::tempdir().unwrap();
     let paths = Roots::under(dir.path()).paths("test");
     paths.ensure_dirs().unwrap();
@@ -58,6 +62,7 @@ async fn rig() -> Rig {
                 "slewRateDegS": 30.0,
                 "pointingErrorRaArcsec": ERROR_RA_ARCSEC,
                 "pointingErrorDecArcsec": ERROR_DEC_ARCSEC,
+                "unsynced": unsynced,
             }
         })),
         platesolve: Some(PlateSolveConfig {
@@ -177,6 +182,24 @@ async fn center_converges_on_a_pointing_error_within_three_iterations() {
         }
     }
     assert_eq!((started, finished), (iterations, iterations));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn centering_first_finds_out_where_an_unsynced_mount_points() {
+    let rig = rig_with(true).await;
+    let mount = rig.core.equipment().mount().unwrap();
+    assert!(!mount.state().status.unwrap().pointing_known);
+    let refused = mount
+        .slew(target(), &ferrosky_core::CancellationToken::new())
+        .await;
+    assert!(refused.is_err());
+    let job = rig
+        .core
+        .center_job(CenterOptions::new(target(), capture()))
+        .unwrap();
+    let value = result(&done(&rig.core, &job).await);
+    assert!(value["errorArcsec"].as_f64().unwrap() <= 30.0, "{value}");
+    assert!(mount.state().status.unwrap().pointing_known);
 }
 
 #[tokio::test(flavor = "multi_thread")]

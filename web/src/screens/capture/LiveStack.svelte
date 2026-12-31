@@ -31,7 +31,9 @@
   });
   let selected = $state("");
   const items = $derived(sessions.data?.items ?? []);
-  const current = $derived(items.find((s) => s.id === selected) ?? items.at(-1));
+  const active = (s: Session) => s.state === "waiting" || s.state === "running";
+  // The list starts with the newest session; the one that is collecting frames goes first.
+  const current = $derived(items.find((s) => s.id === selected) ?? items.find(active) ?? items[0]);
 
   const dropped = $derived(sessions.data?.droppedFrames ?? 0);
   const reasons = $derived([
@@ -135,7 +137,6 @@
   }
 
   const missing = $derived(sessions.error instanceof ApiProblem && sessions.error.status === 404);
-  const active = (s: Session) => s.state === "waiting" || s.state === "running";
 </script>
 
 <h2 class="sr-only">{t("capture.view.stack")}</h2>

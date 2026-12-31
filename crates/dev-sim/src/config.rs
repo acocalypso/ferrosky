@@ -186,6 +186,8 @@ pub struct MountCfg {
     pub pointing_error_ra_arcsec: f64,
     /// Reported minus true declination until the first sync, in arcseconds (default 0).
     pub pointing_error_dec_arcsec: f64,
+    /// The mount does not know where it points and refuses to slew until the first sync.
+    pub unsynced: bool,
     /// Initial polar-axis azimuth error in arcminutes, east-positive about the selected pole.
     #[serde(deserialize_with = "polar_error_arcmin")]
     pub polar_azimuth_error_arcmin: f64,
@@ -218,6 +220,7 @@ impl Default for MountCfg {
             initial_dec_deg: 41.269,
             pointing_error_ra_arcsec: 0.0,
             pointing_error_dec_arcsec: 0.0,
+            unsynced: false,
             polar_azimuth_error_arcmin: 0.0,
             polar_altitude_error_arcmin: 0.0,
             east_lean_arcmin: 0.0,

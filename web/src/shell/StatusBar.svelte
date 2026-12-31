@@ -237,7 +237,8 @@
     color: var(--color-ink);
     text-decoration: none;
     font-size: var(--text-caption);
-    line-height: 1.2;
+    /* The text is cut at three lines: a tighter line would cut the tails of its last one too. */
+    line-height: 1.4;
     text-align: center;
   }
 

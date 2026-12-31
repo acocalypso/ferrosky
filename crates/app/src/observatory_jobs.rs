@@ -18,6 +18,8 @@ use ferrosky_proto::platesolve::{
 pub const DEFAULT_CENTER_ATTEMPTS: u8 = 5;
 /// Most exposures of one centering run.
 pub const MOST_CENTER_ATTEMPTS: u8 = 10;
+/// Exposures to find out where a mount without a position points.
+const POSITION_ATTEMPTS: u8 = 3;
 /// Search radius around the mount position for hinted solves.
 const HINT_RADIUS_DEG: f64 = 5.0;
 
@@ -28,6 +30,7 @@ const HINT_RADIUS_DEG: f64 = 5.0;
 /// within `rotation_tolerance`). Otherwise the mount is synced to the solution and slewed to
 /// the target again. Without sync, or when the mount rejects it, the next slew target is
 /// offset by the measured error instead. An exposure that does not solve uses up an attempt.
+/// A mount that does not know where it points is solved and synced before the first slew.
 #[derive(Clone, Debug)]
 pub struct CenterOptions {
     /// Desired sky position in J2000 coordinates.
@@ -462,6 +465,55 @@ impl CoreHandle {
         result
     }
 
+    /// Solve where the telescope points and sync the mount, when it does not know that itself.
+    /// Such a mount (a DWARF mini after power-on, for example) refuses every slew.
+    async fn find_position(
+        &self,
+        mount: &MountHandle,
+        capture: &CaptureRequest,
+        ctx: &JobCtx,
+    ) -> Result<(), JobOutcome> {
+        let state = mount.state();
+        let can = |ask: fn(&ferrosky_equipment::MountCaps) -> bool| {
+            state.capabilities.as_ref().is_some_and(ask)
+        };
+        let Some(status) = state
+            .status
+            .as_ref()
+            .filter(|status| !status.pointing_known)
+        else {
+            return Ok(());
+        };
+        if !can(|caps| caps.can_sync) {
+            return Ok(());
+        }
+        ctx.progress(Some(0.0), Some("Finding out where the telescope points"));
+        if !status.tracking && can(|caps| caps.can_set_tracking) {
+            // Some mounts track only after a sync; a short exposure solves without it too.
+            if let Err(error) = mount
+                .set_tracking(ferrosky_equipment::TrackingMode::Sidereal)
+                .await
+            {
+                tracing::debug!(%error, "no tracking before the first sync");
+            }
+        }
+        let mut attempt = 1;
+        let (_, solution) = loop {
+            match self.capture_solve(capture.clone(), ctx).await {
+                Ok(solved) => break solved,
+                Err(JobOutcome::Failed {
+                    kind: ErrorKind::NotFound | ErrorKind::Timeout | ErrorKind::Driver,
+                    ..
+                }) if attempt < POSITION_ATTEMPTS => attempt += 1,
+                Err(outcome) => return Err(outcome),
+            }
+        };
+        if ctx.token.is_cancelled() {
+            return Err(JobOutcome::Cancelled);
+        }
+        dev(mount.sync(solution.geometry.center).await)
+    }
+
     #[allow(
         clippy::too_many_lines,
         reason = "one control loop: solve, judge, rotate, correct and re-slew"
@@ -493,6 +545,9 @@ impl CoreHandle {
                 .is_some_and(|capabilities| !capabilities.can_sync);
         let mut command = options.target;
         let mut history: Vec<CenterIteration> = Vec::new();
+        if options.sync {
+            self.find_position(&mount, &options.capture, ctx).await?;
+        }
         ctx.progress(Some(0.0), Some("Slewing to the target"));
         dev(mount.slew(command, &ctx.token).await)?;
         while attempt < attempts {

@@ -55,6 +55,13 @@
     margin-inline: auto;
   }
 
+  /* An upright phone shows both direction arrows under the target without scrolling. */
+  @media (max-width: 559px) and (min-height: 741px) {
+    svg {
+      max-width: 30vh;
+    }
+  }
+
   .ring {
     fill: none;
     stroke: var(--color-line);

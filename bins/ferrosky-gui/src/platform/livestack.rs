@@ -236,6 +236,20 @@ fn channel_labels(language: Language) -> [&'static str; 3] {
 }
 
 /// The words of a session state.
+/// The session to open: the one that is stacking, else the newest (the list starts with it).
+fn opened_first(sessions: &[LivestackSession]) -> Option<Uuid> {
+    sessions
+        .iter()
+        .find(|session| {
+            matches!(
+                session.state,
+                LivestackSessionState::Waiting | LivestackSessionState::Running
+            )
+        })
+        .or_else(|| sessions.first())
+        .map(|session| session.id)
+}
+
 fn state_words(state: LivestackSessionState, language: Language) -> (Status, &'static str) {
     match state {
         LivestackSessionState::Waiting => (Status::Idle, language.t("platform-live-waiting")),
@@ -271,7 +285,7 @@ impl Panel {
     #[cfg(test)]
     pub(crate) fn set_list(&mut self, list: LivestackSessionList) {
         self.started = true;
-        self.selected = list.items.first().map(|session| session.id);
+        self.selected = opened_first(&list.items);
         self.list = Some(Ok(Box::new(list)));
     }
 
@@ -331,7 +345,7 @@ impl Panel {
                         .selected
                         .is_some_and(|id| list.items.iter().any(|s| s.id == id))
                 {
-                    self.selected = list.items.first().map(|session| session.id);
+                    self.selected = opened_first(&list.items);
                     self.preview_stale = true;
                 }
                 self.list = Some(result);
@@ -1013,6 +1027,19 @@ mod tests {
             );
         h.run_steps(5);
         h
+    }
+
+    #[test]
+    fn the_session_that_is_stacking_opens_first() {
+        let mut items: Vec<LivestackSession> = (1..=3)
+            .map(|id| serde_json::from_value(session(id)).unwrap())
+            .collect();
+        items[0].state = LivestackSessionState::Stopped;
+        items[2].state = LivestackSessionState::Failed;
+        assert_eq!(opened_first(&items), Some(Uuid::from_u128(2)));
+        items[1].state = LivestackSessionState::Stopped;
+        assert_eq!(opened_first(&items), Some(Uuid::from_u128(1)));
+        assert_eq!(opened_first(&[]), None);
     }
 
     #[test]

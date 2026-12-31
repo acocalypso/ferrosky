@@ -256,6 +256,20 @@ test("polar adjustment readout at every size, live, German and stale", async ({ 
   });
 });
 
+test("polar adjustment on an upright phone shows both arrows without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.addInitScript(() => localStorage.setItem("ferrosky.locale", "de"));
+  await canned(page, { northern: true, az: -101.5, alt: 89.7 });
+  await page.goto(`${daemon.url}/#/polar`);
+  const bar = await page.getByRole("navigation").last().boundingBox();
+  for (const name of ["azimuth", "altitude"] as const) {
+    await expect(axis(page, name)).toBeVisible();
+    const card = await axis(page, name).boundingBox();
+    expect(card!.y + card!.height).toBeLessThanOrEqual(bar!.y);
+  }
+  await shot(page, "polar-phone");
+});
+
 test("polar adjustment close to the pole and its result at every size", async ({ page }) => {
   await canned(page, { northern: true, az: -1.383, alt: 1.883 });
   await check(page, "polar", "polar-close", async (p) => {

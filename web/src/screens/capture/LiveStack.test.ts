@@ -52,4 +52,12 @@ describe("LiveStack", () => {
     expect(screen.getByRole("button", { name: "Start again" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Stop stacking" })).toBeNull();
   });
+
+  it("opens the session that is stacking, not a stopped one", async () => {
+    const running = { ...session, id: "s2", state: "running", filter: "Duo-Band" };
+    const other = { ...session, id: "s3", filter: "Astro" };
+    fakeFetch(() => json({ items: [other, running, session], droppedFrames: 0 }));
+    render(LiveStack);
+    expect(await screen.findByText("M 42, Duo-Band: running")).toBeTruthy();
+  });
 });
