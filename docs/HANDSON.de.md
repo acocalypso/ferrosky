@@ -285,5 +285,5 @@ enthält alles, was in den letzten Tagen passiert ist, von den Geräten bis zur 
 [Issue](https://github.com/acocalypso/ferrosky/issues), gern auf Deutsch. Sieh dir die Datei an, bevor du sie anhängst, denn ein Issue ist öffentlich.
 Schreib, was du getan hast, was du erwartet hast und was passiert ist, dazu System, Version und Gerät.
 
-Das ist eine Vorabversion: Vieles wurde bisher nur mit simulierten Geräten geprüft. Bleib in den ersten Nächten beim Teleskop und
+Ferrosky ist in aktiver Entwicklung, und nicht jedes Gerät können wir selbst testen. Bleib in den ersten Nächten beim Teleskop und
 probiere Schwenks und den Meridianflip zuerst bei Tageslicht mit abgedecktem Teleskop aus.

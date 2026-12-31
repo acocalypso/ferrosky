@@ -273,5 +273,5 @@ browser. The file holds everything that happened in the last days, from the devi
 [issue](https://github.com/acocalypso/ferrosky/issues). Look through the file before you attach it, because an issue is public. Say
 what you did, what you expected and what happened, with system, version and device.
 
-This is a pre-release: a lot has been tried only with simulated devices so far. Stay near the telescope on the first nights, and
+Ferrosky is in active development, and we cannot test every device ourselves. Stay near the telescope on the first nights, and
 first try slews and the meridian flip in daylight, with the telescope covered.

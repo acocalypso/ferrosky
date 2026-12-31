@@ -145,9 +145,9 @@ coming night, which is a quick way to try the planner with the simulator.
 
 Ferrosky is in active development and not yet 1.0. The daemon, the API, the command line
 and the desktop app cover the features above. They are tested against the built-in
-simulator, Sky Simulator, the INDI simulators and on a Raspberry Pi 5. Still to be verified
-on real hardware: vendor SDK devices, physical flat panels and hubs, the Windows installer
-and the macOS bundle (the Linux packages passed tests in containers) and a real observing night.
+simulator, Sky Simulator, the INDI simulators and on a Raspberry Pi 5. We cannot try every
+feature with every device ourselves, so reports from real rigs help a lot: please open an
+[issue](https://github.com/acocalypso/ferrosky/issues) when something does not work with yours.
 The plugin SDK is on [crates.io](https://crates.io/crates/ferrosky-plugin). The
 [plugin catalogue](https://github.com/acocalypso/ferrosky-plugins), with
 [Lucky Imaging](https://github.com/acocalypso/ferrosky-lucky-imaging) as its first plugin, opens
