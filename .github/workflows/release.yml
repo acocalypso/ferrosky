@@ -1,10 +1,16 @@
 name: Release
 
 # Started by hand only, by the owner: Actions > Release > Run workflow. It builds every package of
-# the version in Cargo.toml, signs the release feed and leaves a draft that the owner publishes.
-# Until then no Ferrosky sees the new version. See packaging/README.md.
+# the version in Cargo.toml, signs the release feed and the Android app, and leaves a draft of a
+# pre-release that the owner publishes. Until then no Ferrosky sees the new version. See
+# docs/UPDATES.md.
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: With the packages for the Mac
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -12,6 +18,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+
+concurrency: release
 
 jobs:
   shared:
@@ -24,9 +32,23 @@ jobs:
       - uses: actions/checkout@v7
       - id: version
         name: The changelog must describe the version in Cargo.toml
+        env:
+          PACKAGE_EMAIL: ${{ vars.FERROSKY_PACKAGE_EMAIL }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          grep -m1 '^## \[[0-9]' CHANGELOG.md | grep -qF "[$version]"
+          if ! grep -m1 '^## \[[0-9]' CHANGELOG.md | grep -qF "[$version]"; then
+            echo "::error::The newest version in CHANGELOG.md is not $version"
+            exit 1
+          fi
+          sh packaging/release/notes.sh "$version" true > /dev/null
+          if [ -z "$PACKAGE_EMAIL" ]; then
+            echo "::error::The repository variable FERROSKY_PACKAGE_EMAIL is missing"
+            exit 1
+          fi
+          if [ -n "$(git ls-remote origin "refs/tags/v$version")" ]; then
+            echo "::error::v$version is released already"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
@@ -35,6 +57,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci && npm run build
         working-directory: web
+      - run: rustup toolchain install
       - run: cargo install cargo-about --locked --version 0.9.3 --features cli
       - run: cargo xtask licences
       - uses: actions/upload-artifact@v7
@@ -74,6 +97,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: shared
+      - run: rustup toolchain install
       - run: cargo xtask release
       - name: Pack
         run: |
@@ -111,6 +135,7 @@ jobs:
           path: in
       - name: Pack
         env:
+          SOURCE_DATE_EPOCH: ${{ needs.shared.outputs.epoch }}
           VERSION: ${{ needs.shared.outputs.version }}
         run: |
           useradd -m builder
@@ -133,13 +158,15 @@ jobs:
         with:
           name: shared
       # For ferrosky-devhost, which runs 32-bit ASCOM drivers.
-      - run: rustup target add i686-pc-windows-msvc
+      - run: rustup toolchain install && rustup target add i686-pc-windows-msvc
       - run: cargo xtask release
       - name: Pack
         shell: pwsh
         env:
           VERSION: ${{ needs.shared.outputs.version }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:PATH += ";$HOME\.dotnet\tools"
           dotnet tool install --global wix --version 5.0.2
           wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Firewall.wixext/5.0.2
           ./packaging/windows/build-msi.ps1 -Version $env:VERSION -BinaryDirectory target/release -OutputDirectory out
@@ -153,6 +180,7 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }}
     needs: shared
+    if: inputs.macos
     strategy:
       matrix:
         include:
@@ -167,6 +195,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: shared
+      - run: rustup toolchain install
       - run: cargo xtask release
       - run: sh packaging/macos/build-dmg.sh ${{ matrix.arch }} "$VERSION" target/release out
       - uses: actions/upload-artifact@v7
@@ -175,36 +204,130 @@ jobs:
           path: out/*.dmg
           if-no-files-found: error
 
+  # Builds the app without its key, so that neither npm nor Gradle can ever reach it. The job `draft` signs it.
+  android:
+    name: Android
+    needs: shared
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.shared.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Install the packages
+        run: |
+          npm ci --prefix web
+          npm ci --prefix mobile
+      # Also refuses a build.gradle whose version does not follow Cargo.toml.
+      - run: npm run bundle
+        working-directory: mobile
+      - run: npx cap sync android
+        working-directory: mobile
+      - run: ./gradlew --no-daemon assembleRelease
+        working-directory: mobile/android
+      - run: |
+          mkdir out
+          mv mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk "out/Ferrosky-$VERSION.apk"
+          mv mobile/ferrosky-app-"$VERSION"-shell*.zip out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-unsigned
+          path: out/
+          if-no-files-found: error
+
   draft:
     name: Sign and prepare the release
-    needs: [shared, linux, arch, windows, macos]
+    needs: [shared, linux, arch, windows, macos, android]
+    # A skipped macOS job is fine, a failed one is not.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
-    # Protect this environment: only the owner may let it use the key.
+    # Protect this environment: only the owner may let it use the keys.
     environment: release
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.shared.outputs.version }}
+      # The certificate of every app so far. Android installs an update only when it has the same.
+      ANDROID_CERTIFICATE: 0d90bc8bb17e63409c07db3bc5fb65c2e2c804e420c49100795cb19266c91896
     steps:
       - uses: actions/checkout@v7
+      - name: There must be no release or draft of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id")" ]; then
+            echo "::error::v$VERSION exists already. Delete the old draft first."
+            exit 1
+          fi
       - uses: actions/download-artifact@v8
         with:
-          pattern: "{linux-*,arch,windows,macos-*}"
+          pattern: "{linux-*,arch,windows,macos-*,android-unsigned}"
           path: out
           merge-multiple: true
+      - name: Every package must be there
+        env:
+          MACOS: ${{ inputs.macos }}
+        run: |
+          shell=$(sed -n 's/.*versionName "\([0-9]*\)\..*/\1/p' mobile/android/app/build.gradle)
+          set -- "Ferrosky-$VERSION-x64.msi" "Ferrosky-$VERSION.apk" "ferrosky-app-$VERSION-shell$shell.zip"
+          for name in ferrosky ferrosky-gui; do
+            set -- "$@" "${name}_${VERSION}_amd64.deb" "${name}_${VERSION}_arm64.deb" "$name-$VERSION-1-x86_64.pkg.tar.zst"
+          done
+          for arch in x86_64 aarch64; do
+            set -- "$@" "Ferrosky-$VERSION-$arch.AppImage" "ferrosky-$VERSION-linux-$arch.tar.gz"
+          done
+          if [ "$MACOS" = true ]; then
+            set -- "$@" "Ferrosky-$VERSION-arm64.dmg" "Ferrosky-$VERSION-x86_64.dmg"
+          fi
+          diff <(printf '%s\n' "$@" | sort) <(ls out | sort)
+      - name: Sign the Android app
+        env:
+          KEYSTORE: ${{ secrets.FERROSKY_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FERROSKY_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The environment release has no Android key"
+            exit 1
+          fi
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          keystore=$(mktemp "$RUNNER_TEMP/keystore.XXXXXX")
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$keystore"
+          apk="out/Ferrosky-$VERSION.apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias ferrosky \
+            --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false "$apk"
+          "$tools/apksigner" verify --print-certs "$apk" | tee certificate.txt
+          grep -qi "certificate SHA-256 digest: $ANDROID_CERTIFICATE\$" certificate.txt
+      - run: rustup toolchain install
       - run: cargo xtask release-feed out
       - name: Sign the feed
         env:
-          VERSION: ${{ needs.shared.outputs.version }}
           FERROSKY_PLUGIN_KEY: ${{ secrets.FERROSKY_RELEASE_KEY }}
           FERROSKY_PLUGIN_KEY_PASSWORD: ${{ secrets.FERROSKY_RELEASE_KEY_PASSWORD }}
         run: |
           mkdir tools
           tar -xzf "out/ferrosky-$VERSION-linux-x86_64.tar.gz" -C tools --strip-components 1
           tools/bin/ferrosky plugin sign out/ferrosky-release.json
+      - name: The installed versions must accept the feed
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          key=$(sed -n '/pub const OFFICIAL_KEY/,/;/s/.*Some("\([^"]*\)").*/\1/p' crates/app/src/updates/feed.rs)
+          minisign -V -P "$key" -m out/ferrosky-release.json
+          cd out && sha256sum --check --strict SHA256SUMS
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.shared.outputs.version }}
+          MACOS: ${{ inputs.macos }}
         run: |
-          sed -n "/^## \[$VERSION\]/,/^## \[/p" CHANGELOG.md | sed '1d;$d' > notes.md
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Ferrosky $VERSION" \
-            --notes-file notes.md out/*
+          sh packaging/release/notes.sh "$VERSION" "$MACOS" > notes.md
+          gh release create "v$VERSION" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Ferrosky $VERSION (pre-release)" --notes-file notes.md out/*

@@ -103,10 +103,12 @@ to one with a suffix such as `0.4.0-beta.1`. Pre-releases have plain numbers and
 
 1. Give the changes under **Unreleased** in `CHANGELOG.md` the heading `## [<version>] - <date>`, with the
    version from `Cargo.toml`.
-2. Start the workflow **Release** on GitHub by hand. It builds all packages, writes the feed with
-   `cargo xtask release-feed`, signs it and creates a draft.
-3. Read the draft, try the packages and publish it. From then on every Ferrosky finds it; marked as a
-   pre-release, only those on the Beta channel do.
+2. Start the workflow **Release** on GitHub by hand, with or without the packages for the Mac. It builds all
+   packages and the Android app. Then it waits until the owner lets it use the keys. It signs the app, writes the
+   feed with `cargo xtask release-feed`, signs it, checks both against the keys of the installed versions and
+   creates a draft marked as a pre-release. It stops when a file is missing or the version exists already.
+3. Read the draft, try the packages and publish it. From then on every Ferrosky on the Beta channel finds it. For
+   a finished version, take the mark away before you publish: then every Ferrosky finds it.
 
 The same without the workflow, with all packages in one folder:
 
@@ -115,7 +117,9 @@ cargo xtask release-feed <folder>
 FERROSKY_PLUGIN_KEY_PASSWORD=... ferrosky plugin sign --key ferrosky-release.key <folder>/ferrosky-release.json
 ```
 
-Put the feed and its `.minisig` into the release together with the packages.
+Put the feed and its `.minisig` into the release together with the packages, `Ferrosky-<version>.apk` and
+`ferrosky-app-<version>-shell<n>.zip`. `SHA256SUMS` lists the last two as well, the feed does not: run
+`release-feed` after the app is signed.
 
 What the maintainer has to do once:
 
@@ -125,7 +129,11 @@ What the maintainer has to do once:
   releases signed with the key it was built with, so a lost key means installing the next version by hand.
 - Put the key and its password into the secrets `FERROSKY_RELEASE_KEY` and
   `FERROSKY_RELEASE_KEY_PASSWORD` of the environment `release`, allow that environment only for the
-  owner, and set the variable `FERROSKY_PACKAGE_EMAIL` to the address for the Debian packages.
+  owner and the branch `main`, and set the repository variable `FERROSKY_PACKAGE_EMAIL` to the address for the
+  Debian packages.
+- Put the keystore of the Android app (PKCS #12, alias `ferrosky`), encoded with Base64, into
+  `FERROSKY_ANDROID_KEYSTORE_BASE64` and its password into `FERROSKY_ANDROID_KEYSTORE_PASSWORD` of the same
+  environment. Android refuses an update signed with another key, so the workflow compares the certificate.
 
 ## Another source, for tests
 

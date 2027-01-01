@@ -28,10 +28,12 @@ Every package contains the web interface from `web/dist`. It stays off until som
 
 ## A release
 
-The workflow **Release** (`.github/workflows/release.yml`) builds all packages, writes and signs the feed that
-Ferrosky reads to find an update, and leaves a draft for the maintainer. It is started by hand only. The steps
-and the keys are in [Updates](../docs/UPDATES.md#publishing-a-release). The same by hand, with all packages in
-`target/installers`:
+The workflow **Release** (`.github/workflows/release.yml`) builds all packages and the Android app, signs the app
+and the feed that Ferrosky reads to find an update, and leaves the draft of a pre-release for the maintainer. It is
+started by hand only. The steps and the keys are in [Updates](../docs/UPDATES.md#publishing-a-release). The text of
+the release comes from `release/notes.md` and `CHANGELOG.md`; look at it with
+`sh packaging/release/notes.sh 0.2.58 true` (`false` without packages for the Mac). The feed by hand, with all
+packages in `target/installers`:
 
 ~~~sh
 cargo xtask release-feed target/installers

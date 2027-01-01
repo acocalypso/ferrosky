@@ -131,6 +131,16 @@ fn classify(name: &str, version: &str) -> Option<Option<[&'static str; 4]>> {
             return Some(Some(["ferrosky", os, arch, format]));
         }
     }
+    if name == format!("Ferrosky-{version}.apk") {
+        return Some(None);
+    }
+    // The app finds its pages through the release itself, not through the feed.
+    let pages = name
+        .strip_prefix(format!("ferrosky-app-{version}-shell").as_str())
+        .and_then(|rest| rest.strip_suffix(".zip"));
+    if pages.is_some_and(|shell| !shell.is_empty() && shell.bytes().all(|b| b.is_ascii_digit())) {
+        return Some(None);
+    }
     part(format!("ferrosky-{version}-linux-"), ".tar.gz").map(|_| None)
 }
 
@@ -183,6 +193,11 @@ mod tests {
             Some(Some(["ferrosky", "macos", "aarch64", "dmg"]))
         );
         assert_eq!(kind("ferrosky-0.3.0-linux-x86_64.tar.gz"), Some(None));
+        // The checksum is for people; an installed Ferrosky must not see them as packages.
+        assert_eq!(kind("Ferrosky-0.3.0.apk"), Some(None));
+        assert_eq!(kind("ferrosky-app-0.3.0-shell1.zip"), Some(None));
+        assert_eq!(kind("Ferrosky-0.2.9.apk"), None);
+        assert_eq!(kind("ferrosky-app-0.3.0-shell.zip"), None);
         assert_eq!(kind("ferrosky_0.2.9_amd64.deb"), None);
         assert_eq!(kind("notes.txt"), None);
     }

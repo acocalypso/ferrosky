@@ -33,6 +33,8 @@ ASCOM drivers need the [ASCOM Platform](https://ascom-standards.org/). Cameras n
 
 ## macOS
 
+The packages for the Mac are new and not tested on a real rig yet.
+
 1. Open the DMG file and drag Ferrosky into **Applications**.
 2. Open Ferrosky. macOS says that it cannot check the app for malicious software, because the project does not
    take part in Apple's paid developer program. Close the message with **Done**.

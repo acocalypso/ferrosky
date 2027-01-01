@@ -20,6 +20,18 @@ const android = find("android/app/build.gradle", /versionName "(\d+)\./g);
 const ios = find("ios/App/App.xcodeproj/project.pbxproj", /MARKETING_VERSION = (\d+)\./g);
 if (android !== ios) throw new Error(`Android has shell ${android}, iOS has shell ${ios}`);
 
+// Android installs an update only when its number grows: 0.2.58 is 2058.
+const [major, minor, patch] = version.split(".").map(Number);
+const code = String(major * 1_000_000 + minor * 1000 + patch);
+const gradle = {
+  versionCode: find("android/app/build.gradle", /versionCode (\d+)/g),
+  versionName: find("android/app/build.gradle", /versionName "(.+)"/g),
+};
+if (gradle.versionCode !== code || gradle.versionName !== `${android}.0.${code}`)
+  throw new Error(
+    `build.gradle has ${gradle.versionCode} and ${gradle.versionName}, ${version} needs ${code} and ${android}.0.${code}`,
+  );
+
 // The updater refuses pages below the native version unless told that both are counted apart.
 const { plugins } = JSON.parse(readFileSync(file("capacitor.config.json"), "utf8"));
 if (plugins.CapacitorUpdater.builtinMinimum !== false) throw new Error("the app could not install its updates");
