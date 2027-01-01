@@ -10,10 +10,23 @@ under a new version heading.
 
 ## [Unreleased]
 
-## [0.2.58] - 2027-01-01
+## [0.2.59] - 2027-01-01
+
+### Added
+
+- The official plugin catalogue is switched on. Plugins from it can be found and installed under Settings, Plugins, in the desktop app and the
+  web interface.
 
 ### Fixed
 
+- Windows: the desktop app no longer crashes at the start because of a faulty Vulkan or OpenGL driver. It now loads only Direct3D 12.
+  Another interface can be chosen with the environment variable `WGPU_BACKEND`.
+- Cooling can be ended at any time. While the camera cooled down, warming was refused and the desktop app locked the controls of the camera
+  for the whole time. Warming now takes over from a running cooling, and the other way round.
+- Desktop app: the camera has a button that switches the cooler off at once. In the web interface the button is always there, also when the
+  driver does not report whether the cooler is on.
+- The filter names stored in a filter wheel are used: a profile without filters takes names, positions and focus offsets from the wheel when it
+  connects. Filters that are already in the profile stay as they are.
 - Web interface: the target of the polar alignment no longer moves a little sideways with every measurement.
 - Centering works with a mount that does not know where it points, such as a DWARF mini after switching it on. Ferrosky takes a picture,
   solves it and syncs the mount before the first slew. Before, a sequence stopped with the message of the driver.

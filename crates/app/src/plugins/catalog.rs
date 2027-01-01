@@ -12,8 +12,9 @@ use tokio_util::sync::CancellationToken;
 
 /// The official catalogue.
 pub const OFFICIAL_URL: &str = "https://acocalypso.github.io/ferrosky-plugins/index.json";
-/// The key that signs the official catalogue. `None` until the catalogue is public.
-pub const OFFICIAL_KEY: Option<&str> = None;
+/// The key that signs the official catalogue.
+pub const OFFICIAL_KEY: Option<&str> =
+    Some("RWSkr8z8K9QU7k3oV0gSU3UTb0yqR+DaW5F+UI254MBuWjTnwPF8NYic");
 
 /// Largest index accepted.
 const MAX_INDEX: u64 = 16 * 1024 * 1024;

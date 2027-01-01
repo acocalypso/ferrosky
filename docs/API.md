@@ -1773,8 +1773,8 @@ DeviceState<camera> = {
 |---|---|---|
 | PATCH `/devices/camera/config` `{"gain":120,"offset":12,"binning":2,"readoutMode":1,"usbLimit":40,"dewHeaterOn":true,"coolerOn":true}` | control | merge semantics; each field is applied in order; 200 `DeviceState`; 422 out of range; 501 `not-supported`; 409 `resource-busy` while exposing (binning/readout) |
 | (automatic) | - | Job `camera.configure` (since 0.2.35): a change of `camera` or `guideCamera` in the settings of the active profile is passed on to the connected camera (`gain`, `offset`, `binning`, `readoutMode`, `bayerOverride`, `downloadTimeoutS`), after a running exposure. The same values are set when the camera connects; what the camera does not have is left out |
-| POST `/devices/camera/cooling` `{"targetC":-10,"durationS":300}` | control | 202 Job `camera.cooling` (ramped set point, cooler on); `durationS` omitted → settings `camera.coolingDurationS`; holds `cameraCooler`, not `camera`: exposures run during the ramp (since 0.2.13) |
-| POST `/devices/camera/warming` `{"durationS":300}` | control | 202 Job `camera.warming` (ramp to ambient, then cooler off) |
+| POST `/devices/camera/cooling` `{"targetC":-10,"durationS":300}` | control | 202 Job `camera.cooling` (ramped set point, cooler on); `durationS` omitted → settings `camera.coolingDurationS`; holds `cameraCooler`, not `camera`: exposures run during the ramp (since 0.2.13). Replaces a running cooling or warming job, which ends as cancelled (since 0.2.59; `409 busy` before) |
+| POST `/devices/camera/warming` `{"durationS":300}` | control | 202 Job `camera.warming` (ramp to ambient, then cooler off); replaces a running cooling or warming job like `cooling` |
 | POST `/devices/camera/abort` | control | 200 `DeviceState`; cancels the running capture job too; 409 `invalid-state` if not exposing |
 
 ### 10.6 Imaging
@@ -1863,6 +1863,9 @@ Focuser status: `{"position","moving","temperatureC","temperatureCompensation","
 Profile filters use their UUIDs. A slot reported by the wheel without a profile filter uses
 `slot:<index>` as its ID, with a zero-based index. Both ID forms can be passed as `filter` to
 the select endpoint.
+
+When a wheel connects and the profile has no filters, `settings.filters` takes the names, slots and
+focus offsets of the wheel (since 0.2.59; not from the simulated or the manual wheel).
 
 ### 10.10 Events (topics and payloads)
 

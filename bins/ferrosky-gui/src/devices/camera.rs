@@ -34,18 +34,27 @@ pub(crate) enum Request {
     Cool(CoolingRequest),
     /// Ramp toward ambient and switch the cooler off.
     Warm(WarmingRequest),
+    /// Switch the cooler off at once. A running ramp ends.
+    CoolerOff,
 }
 
 impl Request {
+    /// Whether this runs for minutes beside everything else the camera does.
+    pub(crate) const fn is_ramp(&self) -> bool {
+        matches!(self, Self::Cool(_) | Self::Warm(_))
+    }
+
     /// Dispatch the operation and wait for its daemon job to complete.
     pub(crate) async fn execute(self, client: &Client, guide: bool) -> Result<(), String> {
         let job = match self {
-            Self::Usb(_) | Self::Dew(_) => {
+            Self::Usb(_) | Self::Dew(_) | Self::CoolerOff => {
                 let mut patch = ferrosky_proto::CameraConfigPatch::default();
                 if let Self::Usb(limit) = self {
                     patch.usb_limit = Some(limit);
                 } else if let Self::Dew(on) = self {
                     patch.dew_heater_on = Some(on);
+                } else {
+                    patch.cooler_on = Some(false);
                 }
                 return if guide {
                     client.guide_camera_config(&patch).await
@@ -107,8 +116,7 @@ impl Panel {
         enabled: bool,
     ) -> Option<Request> {
         device_card(ui, state, language, |ui, caps, status| {
-            let ready =
-                enabled && status.state == CameraStateKind::Idle && !status.temperature_ramp.active;
+            let ready = enabled && status.state == CameraStateKind::Idle;
             // What changes during the night comes first, then what the camera is.
             let has_temperature = status.temperature_c.is_some() || caps.can_set_temperature;
             let mut request = None;
@@ -126,7 +134,7 @@ impl Panel {
             let usb = self.usb_limit(ui, caps, status, language, ready);
             let has_controls =
                 caps.can_set_temperature || caps.has_dew_heater || caps.usb_limit.can_set;
-            if !ready && has_controls && !status.temperature_ramp.active {
+            if !ready && has_controls {
                 ui.weak(language.t("capture-mode-busy"));
             }
             request.or(usb)
@@ -230,21 +238,25 @@ impl Panel {
                 enabled,
                 Button::primary(language.t("devices-cool-to-target")),
             );
-            let cooling = status.cooler_on != Some(false);
-            // The row of the capture page has no room for a button that cannot do anything.
-            let warm = (cooling || !in_a_row).then(|| {
-                ui.add_enabled(
-                    enabled && cooling,
-                    Button::secondary(language.t("devices-warm-camera")),
-                )
-            });
+            // A driver can report the cooler wrongly, so the card always offers to end cooling.
+            // The row of the capture page has no room for buttons that should have no effect.
+            let cooling = status.cooler_on != Some(false) || status.temperature_ramp.active;
+            let mut button = |text| {
+                (cooling || !in_a_row)
+                    .then(|| ui.add_enabled(enabled, Button::secondary(language.t(text))))
+                    .is_some_and(|button| button.clicked())
+            };
+            let warm = button("devices-warm-camera");
+            let off = button("devices-switch-cooler-off");
             if cool.clicked() {
                 Some(Request::Cool(CoolingRequest {
                     target_c,
                     duration_s: None,
                 }))
-            } else if warm.is_some_and(|warm| warm.clicked()) {
+            } else if warm {
                 Some(Request::Warm(WarmingRequest::default()))
+            } else if off {
+                Some(Request::CoolerOff)
             } else {
                 None
             }
@@ -460,12 +472,41 @@ mod tests {
 
         let camera_panel = exercise_thermal_controls(&client).await;
         exercise_mount_controls(&client).await;
+        check_ramp_can_be_ended(client.camera_state().await.unwrap());
         check_controls(
             camera_panel,
             client.camera_state().await.unwrap(),
             client.mount_state().await.unwrap(),
         );
         daemon.shutdown().await.unwrap();
+    }
+
+    /// A running ramp must not lock the buttons that end it.
+    fn check_ramp_can_be_ended(mut camera: CameraStateDto) {
+        let status = camera.status.as_mut().unwrap();
+        status.temperature_ramp.active = true;
+        status.cooler_on = Some(true);
+        let mut panel = Panel::default();
+        let mut harness = Harness::builder()
+            .with_size([520.0, 640.0])
+            .build_ctx_state(
+                move |ctx, request: &mut Option<Request>| {
+                    Theme::Night.apply(ctx);
+                    egui::CentralPanel::default().show(&mut crate::test_window::root(ctx), |ui| {
+                        if let Some(new) = panel.show(ui, Some(&camera), Language::English, true) {
+                            *request = Some(new);
+                        }
+                    });
+                },
+                None,
+            );
+        harness.run_steps(3);
+        harness.get_by_label("Warm camera").click();
+        harness.run_steps(2);
+        assert!(matches!(harness.state(), Some(Request::Warm(_))));
+        harness.get_by_label("Switch cooler off").click();
+        harness.run_steps(2);
+        assert!(matches!(harness.state(), Some(Request::CoolerOff)));
     }
 
     fn check_controls(

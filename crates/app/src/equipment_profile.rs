@@ -246,6 +246,7 @@ impl CoreHandle {
                 self.prepare_mount().await;
             }
             self.prepare_camera(kind).await;
+            self.adopt_filters(self.0.profiles.active().id, kind);
             Ok(())
         } else {
             self.0.equipment.disconnect(kind).await

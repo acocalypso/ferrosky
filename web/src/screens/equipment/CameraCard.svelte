@@ -89,9 +89,8 @@
       <div class="row">
         <Button variant="primary" busy={act.busy("cool")} {...extra} onclick={cool}>{t("equipment.cool")}</Button>
         <Button busy={act.busy("warm")} {...extra} onclick={warm}>{t("equipment.warm")}</Button>
-        {#if status.coolerOn}
-          <Button busy={act.busy("coolerOff")} {...extra} onclick={() => patch("coolerOff", { coolerOn: false })}>{t("equipment.coolerSwitchOff")}</Button>
-        {/if}
+        <!-- Always there: a driver can report the cooler wrongly. -->
+        <Button busy={act.busy("coolerOff")} {...extra} onclick={() => patch("coolerOff", { coolerOn: false })}>{t("equipment.coolerSwitchOff")}</Button>
       </div>
     {/if}
     {#if caps.hasDewHeater}

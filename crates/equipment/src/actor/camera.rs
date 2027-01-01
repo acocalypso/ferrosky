@@ -585,6 +585,10 @@ impl<D: CameraDriver> CameraActor<D> {
     /// Start a temperature ramp. It runs beside exposures: [`Self::advance_ramp`] moves the set
     /// point from the poll and from the status steps of an exposure.
     async fn start_ramp(&mut self, ramp: Ramp) {
+        // A cancelled ramp makes room at once for the one that replaces it.
+        if self.ramp.as_ref().is_some_and(|old| old.ct.is_cancelled()) {
+            self.end_ramp(Err(DeviceError::cancelled())).await;
+        }
         if self.ramp.is_some() {
             let _ = ramp.reply.send(Err(busy()));
             return;

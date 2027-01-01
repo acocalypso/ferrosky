@@ -12,12 +12,17 @@ use ferrosky_app::{
     shutdown::shutdown, tokens::TokenStore,
 };
 use ferrosky_core::coords::Equatorial;
+use ferrosky_core::error::DeviceResult;
 use ferrosky_core::kind::DeviceKind;
 use ferrosky_core::meta::ImageType;
 use ferrosky_core::units::Angle;
-use ferrosky_equipment::{EquipmentEvent, GuideDirection, SlewTarget};
+use ferrosky_equipment::{
+    ActorCtx, AnyHandle, DeviceDescriptor, DeviceProvider, EquipmentEvent, FilterWheelCaps,
+    FilterWheelDriver, FilterWheelStatus, GuideDirection, SlewTarget, spawn_filter_wheel,
+};
 use ferrosky_guiding::{GuiderNotification, GuiderSource, SettleSpec};
 use ferrosky_imaging::{CaptureRequest, ImagingEvent};
+use futures::future::BoxFuture;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -32,6 +37,10 @@ async fn rig(deadman: Duration) -> Rig {
 }
 
 async fn rig_with(deadman: Duration, sim: bool) -> Rig {
+    rig_from(deadman, sim, Vec::new()).await
+}
+
+async fn rig_from(deadman: Duration, sim: bool, providers: Vec<Arc<dyn DeviceProvider>>) -> Rig {
     let dir = tempfile::tempdir().unwrap();
     let roots = Roots::under(dir.path());
     let paths = roots.paths("test");
@@ -66,6 +75,7 @@ async fn rig_with(deadman: Duration, sim: bool) -> Rig {
         },
     );
     opts.sim = sim;
+    opts.extra_providers = providers;
     opts.jog_deadman = deadman;
     let core = Core::start(opts).await.unwrap();
     Rig { core, _dir: dir }
@@ -414,6 +424,147 @@ async fn filter_select_applies_focus_offset() {
         .filter_select_job(FilterSelector::Name("nope".into()), false)
         .unwrap();
     assert_eq!(done(core, &bad).await.state, JobStateKind::Failed);
+}
+
+/// A wheel that keeps the names of its filters, as a Moravian one does.
+struct NamedWheel;
+
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "the driver trait is async, this wheel has nothing to wait for"
+)]
+impl FilterWheelDriver for NamedWheel {
+    async fn connect(&mut self) -> DeviceResult<()> {
+        Ok(())
+    }
+
+    async fn disconnect(&mut self) -> DeviceResult<()> {
+        Ok(())
+    }
+
+    async fn capabilities(&mut self) -> DeviceResult<FilterWheelCaps> {
+        Ok(FilterWheelCaps {
+            names: vec!["L".into(), " ".into(), "Ha ".into()],
+            focus_offsets: vec![0, 0, 120],
+        })
+    }
+
+    async fn status(&mut self) -> DeviceResult<FilterWheelStatus> {
+        Ok(FilterWheelStatus {
+            slot: Some(0),
+            filter_name: Some("L".into()),
+            moving: false,
+        })
+    }
+
+    async fn set_slot(&mut self, _slot: u16) -> DeviceResult<()> {
+        Ok(())
+    }
+}
+
+struct NamedWheelProvider;
+
+impl DeviceProvider for NamedWheelProvider {
+    fn backend(&self) -> &'static str {
+        "named"
+    }
+
+    fn discover(&self, kind: DeviceKind) -> BoxFuture<'_, DeviceResult<Vec<DeviceDescriptor>>> {
+        let found = (kind == DeviceKind::FilterWheel)
+            .then(|| DeviceDescriptor::new("named:wheel", "Wheel", "named", kind));
+        Box::pin(async { Ok(found.into_iter().collect()) })
+    }
+
+    fn open(&self, ctx: ActorCtx) -> BoxFuture<'_, DeviceResult<AnyHandle>> {
+        Box::pin(async { Ok(spawn_filter_wheel(NamedWheel, ctx).into()) })
+    }
+}
+
+#[tokio::test]
+async fn a_profile_without_filters_takes_them_from_the_wheel() {
+    let r = rig_from(
+        Duration::from_millis(400),
+        true,
+        vec![Arc::new(NamedWheelProvider)],
+    )
+    .await;
+    let core = &r.core;
+    let filters = || core.profiles().active().settings.filters.clone();
+    let id = core.profiles().active().id;
+    core.profiles()
+        .update_settings(id, |s| s.filters.clear())
+        .unwrap();
+
+    let wheel = Some("sim:filter-wheel".to_owned());
+    let job = core.connect_job(DeviceKind::FilterWheel, wheel).unwrap();
+    assert_eq!(done(core, &job).await.state, JobStateKind::Succeeded);
+    assert!(filters().is_empty(), "simulated filters are not the user's");
+    core.equipment()
+        .disconnect(DeviceKind::FilterWheel)
+        .await
+        .unwrap();
+
+    let wheel = Some("named:wheel".to_owned());
+    let connect = || core.connect_job(DeviceKind::FilterWheel, wheel.clone());
+    let job = done(core, &connect().unwrap()).await;
+    assert_eq!(job.state, JobStateKind::Succeeded, "{:?}", job.outcome);
+    let found: Vec<_> = filters()
+        .into_iter()
+        .map(|f| (f.slot, f.name, f.focus_offset_steps))
+        .collect();
+    assert_eq!(found, [(0, "L".to_owned(), 0), (2, "Ha".to_owned(), 120)]);
+
+    // Names that are there already stay.
+    core.profiles()
+        .update_settings(id, |s| s.filters[0].name = "Luminance".into())
+        .unwrap();
+    core.equipment()
+        .disconnect(DeviceKind::FilterWheel)
+        .await
+        .unwrap();
+    let job = done(core, &connect().unwrap()).await;
+    assert_eq!(job.state, JobStateKind::Succeeded, "{:?}", job.outcome);
+    assert_eq!(filters()[0].name, "Luminance");
+}
+
+#[tokio::test]
+async fn warming_and_switching_off_end_a_running_cooling_ramp() {
+    let r = rig(Duration::from_millis(400)).await;
+    let core = &r.core;
+    connect(core, DeviceKind::Camera).await;
+    let camera = core.equipment().camera().unwrap();
+    let long = Duration::from_secs(600);
+    let ramp = || camera.state().status.unwrap().temperature_ramp;
+    let cool = || async {
+        let job = core.cooling_job(DeviceKind::Camera, -10.0, long).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while ramp().target_c != Some(-10.0) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        job
+    };
+
+    let cooling = cool().await;
+    let warming = core
+        .warming_job(DeviceKind::Camera, Duration::ZERO)
+        .unwrap();
+    assert_eq!(done(core, &cooling).await.state, JobStateKind::Cancelled);
+    let warming = done(core, &warming).await;
+    assert_eq!(
+        warming.state,
+        JobStateKind::Succeeded,
+        "{:?}",
+        warming.outcome
+    );
+    assert!(!camera.state().status.unwrap().cooler_on);
+
+    let cooling = cool().await;
+    camera.set_cooler(false).await.unwrap();
+    assert_ne!(done(core, &cooling).await.state, JobStateKind::Succeeded);
+    assert!(!camera.state().status.unwrap().cooler_on && !ramp().active);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -353,6 +353,27 @@ fn cooler_name(kind: DeviceKind) -> &'static str {
     }
 }
 
+/// The filters as the wheel names them, without empty slots.
+fn wheel_filters(
+    caps: &ferrosky_equipment::FilterWheelCaps,
+) -> Vec<ferrosky_profile::settings::FilterSettings> {
+    (0..=u16::MAX)
+        .zip(&caps.names)
+        .filter(|(_, name)| !name.trim().is_empty())
+        .map(|(slot, name)| ferrosky_profile::settings::FilterSettings {
+            id: Uuid::now_v7(),
+            name: name.trim().to_owned(),
+            slot,
+            focus_offset_steps: caps
+                .focus_offsets
+                .get(usize::from(slot))
+                .copied()
+                .unwrap_or(0),
+            autofocus: None,
+        })
+        .collect()
+}
+
 fn failed(kind: ErrorKind, message: impl Into<String>) -> JobOutcome {
     if kind == ErrorKind::Cancelled {
         JobOutcome::Cancelled
@@ -1816,6 +1837,44 @@ impl CoreHandle {
         }
     }
 
+    /// Take the filters of a wheel that was just connected into a profile without any, as
+    /// N.I.N.A. does. The planner and the sequence know only the filters of the profile.
+    pub(crate) fn adopt_filters(&self, profile_id: Uuid, kind: DeviceKind) {
+        if kind != DeviceKind::FilterWheel {
+            return;
+        }
+        let (Some(profile), Some(wheel)) = (
+            self.0.profiles.get(profile_id),
+            self.0.equipment.filter_wheel(),
+        ) else {
+            return;
+        };
+        // The manual wheel has its names from the profile, and the simulated filters are not
+        // those of the person.
+        let id = &wheel.descriptor().id;
+        if !profile.settings.filters.is_empty()
+            || id.starts_with("manual:")
+            || id.starts_with("sim:")
+        {
+            return;
+        }
+        let Some(caps) = wheel.state().capabilities else {
+            return;
+        };
+        let filters = wheel_filters(&caps);
+        if filters.is_empty() {
+            return;
+        }
+        let patch = json!({ "filters": filters });
+        match self.0.profiles.patch_settings(profile_id, &patch, None) {
+            Ok((_, pointers)) => self.emit_profile(ProfileEvent::SettingsChanged {
+                id: profile_id,
+                pointers,
+            }),
+            Err(error) => tracing::warn!(%error, "could not store the filters of the wheel"),
+        }
+    }
+
     /// Connect a device (the selected one when `device_id` is `None`). Job `device.connect`;
     /// on success the id is written to `settings.devices.<kind>.deviceId`.
     pub fn connect_job(
@@ -1861,6 +1920,7 @@ impl CoreHandle {
                     core.prepare_mount().await;
                 }
                 core.prepare_camera(kind).await;
+                core.adopt_filters(profile.id, kind);
                 Ok(json!({ "kind": kind.api_path(), "deviceId": d.id, "name": d.name }))
             },
         )
@@ -2172,7 +2232,8 @@ impl CoreHandle {
     }
 
     /// Ramp the camera to `target_c` with the cooler on. Job `camera.cooling`. Claims the
-    /// cooler for the whole ramp; the camera stays free for exposures.
+    /// cooler for the whole ramp; the camera stays free for exposures. A ramp that is running
+    /// ends, so a person can change their mind at any time.
     pub fn cooling_job(
         &self,
         kind: DeviceKind,
@@ -2182,7 +2243,7 @@ impl CoreHandle {
         self.run_job(
             "camera.cooling",
             vec![ResourceId(cooler_name(kind))],
-            Preemption::Never,
+            Preemption::Any,
             move |core, ctx| async move {
                 let cam = core.camera_of(kind)?;
                 dev(cam.cool(target_c, duration, &ctx.token).await)?;
@@ -2191,7 +2252,8 @@ impl CoreHandle {
         )
     }
 
-    /// Ramp the camera to ambient, then switch the cooler off. Job `camera.warming`.
+    /// Ramp the camera to ambient, then switch the cooler off. Job `camera.warming`. Like
+    /// [`Self::cooling_job`] it takes over from a running ramp.
     pub fn warming_job(
         &self,
         kind: DeviceKind,
@@ -2200,7 +2262,7 @@ impl CoreHandle {
         self.run_job(
             "camera.warming",
             vec![ResourceId(cooler_name(kind))],
-            Preemption::Never,
+            Preemption::Any,
             move |core, ctx| async move {
                 let cam = core.camera_of(kind)?;
                 let current = cam

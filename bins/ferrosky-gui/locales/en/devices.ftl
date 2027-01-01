@@ -38,6 +38,7 @@ devices-cool-to-target = Cool to target
 devices-dew-heater = Dew heater
 devices-cooler-power = Cooler power
 devices-warm-camera = Warm camera
+devices-switch-cooler-off = Switch cooler off
 devices-sensor-temperature-trend = Sensor temperature trend
 devices-time-min = Time (min)
 devices-sensor-temperature = Sensor temperature

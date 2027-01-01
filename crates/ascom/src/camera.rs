@@ -49,6 +49,8 @@ pub(super) struct Camera {
     bin: u8,
     can_abort: bool,
     can_stop: bool,
+    /// The last order to the cooler, for drivers that do not report `CoolerOn`.
+    cooler_ordered: bool,
     exposure: Option<Exposure>,
 }
 
@@ -70,6 +72,7 @@ impl Camera {
             bin: 1,
             can_abort: true,
             can_stop: false,
+            cooler_ordered: false,
             exposure: None,
         }
     }
@@ -250,7 +253,8 @@ impl CameraDriver for Camera {
             state,
             temperature_c,
             target_temperature_c,
-            cooler_on: known(self.device.read_bool("CoolerOn").await)?.unwrap_or(false),
+            cooler_on: known(self.device.read_bool("CoolerOn").await)?
+                .unwrap_or(self.cooler_ordered),
             cooler_power_pct: known(self.device.read_float("CoolerPower").await)?,
             at_target_temperature: temperature_c
                 .zip(target_temperature_c)
@@ -387,7 +391,9 @@ impl CameraDriver for Camera {
     }
 
     async fn set_cooler(&mut self, on: bool) -> DeviceResult<()> {
-        self.device.com.set("CoolerOn", ComValue::Bool(on)).await
+        self.device.com.set("CoolerOn", ComValue::Bool(on)).await?;
+        self.cooler_ordered = on;
+        Ok(())
     }
 
     async fn set_target_temperature(&mut self, celsius: f64) -> DeviceResult<()> {

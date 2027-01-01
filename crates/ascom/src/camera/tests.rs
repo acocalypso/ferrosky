@@ -74,11 +74,18 @@ async fn unavailable_cooling_values_are_unknown() {
         .on("SetCCDTemperature", [Reply::Fail(0x8004_0402)])
         .on("CoolerOn", [INVALID_OPERATION])
         .on("CoolerPower", [INVALID_OPERATION]);
-    let status = camera(&mock).await.status().await.unwrap();
+    let mut camera = camera(&mock).await;
+    let status = camera.status().await.unwrap();
     assert_eq!(status.temperature_c, None);
     assert_eq!(status.target_temperature_c, None);
     assert_eq!(status.cooler_power_pct, None);
     assert!(!status.cooler_on);
+    // Without an answer of the driver the last order counts.
+    for on in [true, false] {
+        mock.on("CoolerOn", [done(), INVALID_OPERATION]);
+        camera.set_cooler(on).await.unwrap();
+        assert_eq!(camera.status().await.unwrap().cooler_on, on);
+    }
 }
 
 #[tokio::test]

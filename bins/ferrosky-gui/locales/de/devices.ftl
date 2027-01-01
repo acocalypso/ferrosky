@@ -38,6 +38,7 @@ devices-cool-to-target = Auf Zieltemperatur kühlen
 devices-dew-heater = Tauheizung
 devices-cooler-power = Kühlleistung
 devices-warm-camera = Kamera aufwärmen
+devices-switch-cooler-off = Kühlung ausschalten
 devices-sensor-temperature-trend = Verlauf der Sensortemperatur
 devices-time-min = Zeit (min)
 devices-sensor-temperature = Sensortemperatur

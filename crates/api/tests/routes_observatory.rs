@@ -823,7 +823,8 @@ async fn the_sequence_reopens_the_dome_when_the_user_wants_it() {
     assert!(rig.core.imaging().catalog().len() > before);
     let status = mount.state().status.unwrap();
     assert!(!status.at_park && status.tracking);
-    assert!(following(&rig).await);
+    let followers = || rig.core.jobs().list(None, Some("dome.follow"));
+    assert!(following(&rig).await, "{:?}", followers());
     shutdown(&rig.core, Duration::from_secs(3)).await;
 }
 

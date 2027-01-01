@@ -33,6 +33,7 @@ mod tests;
 #[must_use]
 pub fn gpu_setup(software: bool) -> egui_wgpu::WgpuSetup {
     let mut setup = egui_wgpu::WgpuSetupCreateNew::without_display_handle();
+    setup.instance_descriptor.backends = backends();
     if software {
         setup.native_adapter_selector = Some(std::sync::Arc::new(|adapters, _| {
             adapters
@@ -54,4 +55,38 @@ pub fn gpu_setup(software: bool) -> egui_wgpu::WgpuSetup {
         desc
     });
     egui_wgpu::WgpuSetup::CreateNew(setup)
+}
+
+/// The graphics interfaces that may be loaded; `WGPU_BACKEND` chooses others.
+///
+/// Loading one runs code of the graphics driver, and a fault there ends the whole program. Windows
+/// therefore loads only Direct3D 12, which every supported version has, also without a graphics card.
+#[cfg(feature = "gpu")]
+fn backends() -> egui_wgpu::wgpu::Backends {
+    use egui_wgpu::wgpu::Backends;
+    Backends::from_env().unwrap_or(if cfg!(windows) {
+        Backends::DX12
+    } else {
+        Backends::PRIMARY | Backends::GL
+    })
+}
+
+#[cfg(all(test, feature = "gpu", windows))]
+mod backend_tests {
+    #[test]
+    fn windows_loads_only_direct3d_12() {
+        // A person may have chosen another one for the tests.
+        if std::env::var_os("WGPU_BACKEND").is_some() {
+            return;
+        }
+        for software in [false, true] {
+            let egui_wgpu::WgpuSetup::CreateNew(setup) = super::gpu_setup(software) else {
+                panic!("the app makes its own graphics setup");
+            };
+            assert_eq!(
+                setup.instance_descriptor.backends,
+                egui_wgpu::wgpu::Backends::DX12
+            );
+        }
+    }
 }

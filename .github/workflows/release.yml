@@ -69,9 +69,10 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux ${{ matrix.arch }}
+    name: Linux ${{ matrix.arch == 'aarch64' && 'arm64 (Raspberry Pi)' || matrix.arch }}
     needs: shared
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { arch: x86_64, deb: amd64, runner: ubuntu-24.04, tool: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0, runtime: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d }
@@ -108,13 +109,14 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          mkdir tools
-          curl -fsSL --retry 3 -o tools/appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.arch }}.AppImage
-          curl -fsSL --retry 3 -o tools/runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-${{ matrix.arch }}
-          echo "${{ matrix.tool }}  tools/appimagetool" | sha256sum --check
-          echo "${{ matrix.runtime }}  tools/runtime" | sha256sum --check
-          chmod +x tools/appimagetool
-          PATH="$PWD/tools:$PATH" sh packaging/linux/build-appimage.sh ${{ matrix.arch }} "$VERSION" target/release tools/runtime out
+          # Outside the checkout, which has a folder tools of its own.
+          tools=$(mktemp -d)
+          curl -fsSL --retry 3 -o "$tools/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.arch }}.AppImage
+          curl -fsSL --retry 3 -o "$tools/runtime" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-${{ matrix.arch }}
+          echo "${{ matrix.tool }}  $tools/appimagetool" | sha256sum --check
+          echo "${{ matrix.runtime }}  $tools/runtime" | sha256sum --check
+          chmod +x "$tools/appimagetool"
+          PATH="$tools:$PATH" sh packaging/linux/build-appimage.sh ${{ matrix.arch }} "$VERSION" target/release "$tools/runtime" out
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
@@ -182,6 +184,7 @@ jobs:
     needs: shared
     if: inputs.macos
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { arch: arm64, runner: macos-15 }

@@ -194,6 +194,11 @@ impl Command {
         }
     }
 
+    /// A cooling ramp takes minutes and must not lock its card.
+    fn is_ramp(&self) -> bool {
+        matches!(self, Self::Camera(request) | Self::GuideCamera(request) if request.is_ramp())
+    }
+
     fn is_halt(&self) -> bool {
         matches!(
             self,
@@ -286,6 +291,8 @@ pub(super) struct Panel {
     next_poll: Option<Instant>,
     polling: bool,
     pending: [Option<u64>; N],
+    /// The pending command is a cooling ramp, which leaves its card usable.
+    ramp: [bool; N],
     errors: [Option<String>; N],
     readings: Readings,
     camera: camera::Panel,
@@ -416,10 +423,17 @@ impl Panel {
         }
     }
 
+    /// Whether a command runs that locks the card until it is done.
+    fn busy(&self, index: usize) -> bool {
+        self.pending[index].is_some() && !self.ramp[index]
+    }
+
     fn start(&mut self, index: usize, command: Command) -> Option<Request> {
-        if self.pending[index].is_some() && !command.is_halt() {
+        if self.busy(index) && !command.is_halt() {
             return None;
         }
+        // Another setting beside a ramp: the ramp goes on, but the card follows the new command.
+        self.ramp[index] = command.is_ramp();
         self.ticket = self.ticket.wrapping_add(1);
         self.pending[index] = Some(self.ticket);
         self.errors[index] = None;
@@ -477,11 +491,8 @@ impl Panel {
         if !(caps.can_set_temperature || caps.has_dew_heater) {
             return None;
         }
-        let pending = self.pending[index].is_some();
-        let ready = enabled
-            && !pending
-            && !status.temperature_ramp.active
-            && status.state == ferrosky_proto::CameraStateKind::Idle;
+        let pending = self.busy(index);
+        let ready = enabled && !pending && status.state == ferrosky_proto::CameraStateKind::Idle;
         let request = ui
             .horizontal_wrapped(|ui| {
                 if let Some(temp) = status.temperature_c {
@@ -495,11 +506,10 @@ impl Panel {
             })
             .inner;
         if !ready && !pending {
-            ui.weak(language.t(if status.temperature_ramp.active {
-                "devices-temperature-ramp-running"
-            } else {
-                "capture-mode-busy"
-            }));
+            ui.weak(language.t("capture-mode-busy"));
+        }
+        if status.temperature_ramp.active {
+            ui.weak(language.t("devices-temperature-ramp-running"));
         }
         feedback(
             ui,
@@ -636,7 +646,7 @@ impl Panel {
             return page;
         }
         let online = controls.online;
-        let ready = controls.enabled && self.pending[index].is_none();
+        let ready = controls.enabled && !self.busy(index);
         macro_rules! start {
             ($command:expr) => {
                 if let Some(request) = self.start(index, $command) {
@@ -749,8 +759,7 @@ impl Panel {
                 environment::safety(ui, value(self.readings.safety.as_ref()), language);
             }
         }
-        let (reading_error, pending) =
-            (self.errors[index].as_deref(), self.pending[index].is_some());
+        let (reading_error, pending) = (self.errors[index].as_deref(), self.busy(index));
         match slot {
             Slot::Camera => feedback(
                 ui,

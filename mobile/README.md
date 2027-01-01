@@ -17,7 +17,7 @@ plugins to `node_modules`. Then open `ios/App/App.xcodeproj`, choose your team a
 `npm run bundle` packs the pages as `ferrosky-app-<version>-shell<n>.zip`. The app offers the bundle of a GitHub
 release as an update when its shell number matches; a new shell needs a new app.
 
-`versionCode` and `versionName` in `android/app/build.gradle` follow the version in `Cargo.toml`: 0.2.58 is `2058`
+`versionCode` and `versionName` in `android/app/build.gradle` follow the version in `Cargo.toml`: 0.2.59 is `2059`
 and `1.0.2058`, where the first number is the shell. `npm run bundle` refuses anything else. The workflow
 **Release** builds the app without its key and signs it in a job of its own
 (see [Publishing a release](../docs/UPDATES.md#publishing-a-release)).
