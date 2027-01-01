@@ -210,6 +210,10 @@ export class PanelView {
 }
 
 let views = $state.raw<PanelView[]>([]);
+/** The plugins were read at least once. */
+let known = $state(false);
+/** Names by id, also of plugins that stopped: their open page keeps its title. */
+let names = $state.raw<Readonly<Record<string, string>>>({});
 let users = 0;
 let started = false;
 let loading = false;
@@ -250,6 +254,8 @@ export async function reloadPanels(): Promise<void> {
     const found = await described();
     if (mine === generation) {
       const before = [...views];
+      known = true;
+      names = { ...names, ...Object.fromEntries(found.map((plugin) => [plugin.id, plugin.name])) };
       views = found.flatMap((plugin) =>
         plugin.panels.map((panel) => {
           const same = before.findIndex((view) => view.shows(plugin.id, plugin.name, panel));
@@ -260,8 +266,10 @@ export async function reloadPanels(): Promise<void> {
   } catch (error) {
     if (mine === generation) {
       // A refusal stays; without a usable answer the panels stay and it asks again.
-      if (error instanceof ApiProblem && error.status >= 400 && error.status < 500) views = [];
-      else if (users > 0) retry = setTimeout(() => void reloadPanels(), RETRY_MS);
+      if (error instanceof ApiProblem && error.status >= 400 && error.status < 500) {
+        views = [];
+        known = true;
+      } else if (users > 0) retry = setTimeout(() => void reloadPanels(), RETRY_MS);
     }
   }
   loading = false;
@@ -284,6 +292,8 @@ export function resetPanels(): void {
   generation += 1;
   clearTimeout(retry);
   views = [];
+  known = false;
+  names = {};
 }
 
 onDaemonChange(resetPanels);
@@ -313,3 +323,16 @@ export function usePanels(placement: Placement): { readonly list: PanelView[] } 
     },
   };
 }
+
+/** The running plugins with a page of their own, for the navigation, in the order of the plugins. */
+export function pluginPages(): { id: string; name: string }[] {
+  const pages = new Map<string, string>();
+  for (const view of views) if (view.panel.placement === "toolsPage") pages.set(view.plugin, view.name);
+  return [...pages].map(([id, name]) => ({ id, name }));
+}
+
+/** The name of a plugin that showed something since the page was loaded. */
+export const pluginName = (id: string): string | undefined => (Object.hasOwn(names, id) ? names[id] : undefined);
+
+/** Whether it is known which plugins show something. */
+export const pluginsKnown = (): boolean => known;

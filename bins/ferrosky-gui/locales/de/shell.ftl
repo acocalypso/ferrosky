@@ -213,3 +213,5 @@ shell-job-observatory-secure = Sternwarte sichern
 shell-job-observatory-stop = Alles stoppen
 shell-why-sequence = Eine Sequenz läuft und nutzt die Ausrüstung. Stoppe sie zuerst oder warte, bis sie fertig ist.
 shell-why-flats = Der Flat-Assistent läuft und nutzt die Ausrüstung. Warte, bis er fertig ist.
+shell-room-missing = Der Ordner { $wanted } ist nicht erreichbar. Die Bilder gehen nach { $folder }, bis er wieder da ist.
+shell-room-drive = Ein USB-Stick ist angeschlossen. Die Bilder werden darauf gespeichert.

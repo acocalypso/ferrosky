@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# Opens a Wi-Fi network after a start without a known network. `ferrosky-hotspot on` enables it.
+[Unit]
+Description=Ferrosky hotspot when no known network is there
+Wants=NetworkManager.service
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/ferrosky-hotspot boot
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

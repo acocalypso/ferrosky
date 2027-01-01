@@ -45,6 +45,11 @@ off\t''"
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l mcp -d 'Let AI programs connect (MCP)' -r -f -a "on\t''
 off\t''"
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l indi -d 'Install the INDI server and these driver packages, separated by commas, for example `indi-eqmod,indi-gphoto`. `server` installs the server with its own drivers only (Linux)' -r
+complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l hotspot -d 'Open a Wi-Fi network of its own after a start without a known network, always or never (Linux)' -r -f -a "auto\t'After a start without a known network'
+always\t'After every start'
+off\t'Never'"
+complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l usb -d 'Attach USB drives and save pictures on them while they are there (Linux without a desktop)' -r -f -a "on\t''
+off\t''"
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l instance -d 'Running local instance whose registered port is used' -r
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l url -d 'Daemon root URL, overriding the local instance' -r
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l token -d 'API token with the admin scope' -r
@@ -53,7 +58,7 @@ complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l start -d 'St
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l firewall -d 'Open the port in the firewall of this computer, without asking (ufw or firewalld)'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l password-stdin -d 'Read the access password as one line from standard input, if none is set yet'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -l status -d 'Only show the current state'
-complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -s h -l help -d 'Print help'
+complete -c ferrosky -n "__fish_ferrosky_using_subcommand setup" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand update; and not __fish_seen_subcommand_from service help" -l channel -d 'Which releases count: finished ones (stable) or pre-releases too (beta). Before 1.0 it is beta' -r -f -a "stable\t''
 beta\t''"
 complete -c ferrosky -n "__fish_ferrosky_using_subcommand update; and not __fish_seen_subcommand_from service help" -l check -d 'Only say whether there is a new version'

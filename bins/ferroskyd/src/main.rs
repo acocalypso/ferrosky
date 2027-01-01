@@ -132,6 +132,8 @@ fn real_main(cli: &Cli, launcher: &Launcher) -> Result<LauncherExit, Failure> {
     } else {
         config::load(Some(&config_file))?
     };
+    // A daemon with simulated devices is a test and leaves its computer alone.
+    cfg.security.allow_host_power.get_or_insert(!cli.sim);
     // Each library runs in a process of its own, so a broken one cannot take the daemon along.
     if !cli.sim && cfg.drivers.isolate {
         cfg.sdk.get_or_insert_default().detect_installed();

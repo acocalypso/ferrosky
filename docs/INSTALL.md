@@ -1,5 +1,10 @@
 # Install Ferrosky
 
+[Deutsche Fassung](INSTALL.de.md)
+
+For a Raspberry Pi at the telescope there is a guide that starts at the very beginning:
+[Ferrosky on the Raspberry Pi](RASPBERRY-PI.md).
+
 Ferrosky is available as a **pre-release** for testers on the
 [release page](https://github.com/acocalypso/ferrosky/releases). To build the packages yourself, see the
 [packaging folder](../packaging/README.md).
@@ -19,6 +24,10 @@ itself and offers new versions. Install 0.2.37 by hand over an older version.
 | The same with a desktop | also `ferrosky-gui_<version>_<amd64 or arm64>.deb` |
 | Arch Linux, CachyOS | `ferrosky-<version>-1-x86_64.pkg.tar.zst`, with a desktop also `ferrosky-gui-...` |
 | Another Linux desktop | `Ferrosky-<version>-<x86_64 or aarch64>.AppImage` |
+| Android phone or tablet | `Ferrosky-<version>.apk` |
+
+`amd64` and `x86_64` are normal PCs with Intel or AMD, `arm64` and `aarch64` the Raspberry Pi. Not every version has a file for the
+Mac. iPad and iPhone need no file, they operate Ferrosky in the browser.
 
 ## Windows
 
@@ -73,6 +82,18 @@ chmod +x Ferrosky-*.AppImage
 
 If cameras or mounts are not found, your user probably may not use USB and serial devices. The packages set
 this up; with the AppImage add yourself to the groups `dialout` (Arch: `uucp`), `plugdev` and `video`, then log in again.
+
+## Hotspot for Linux computers without a screen
+
+From version 0.2.60 on, the packages for Debian, Ubuntu, Raspberry Pi OS and Arch can open a Wi-Fi network of their own when the
+computer finds no known network after a start. `sudo ferrosky setup` asks about it. By itself it is:
+
+```sh
+sudo ferrosky-hotspot on
+```
+
+The computer needs Wi-Fi and NetworkManager. Raspberry Pi OS and the usual desktop systems have it, Ubuntu Server and a small Debian mostly
+do not. All commands are in the [guide for the Raspberry Pi](RASPBERRY-PI.md#6-in-the-field-without-wi-fi-the-hotspot).
 
 ## Remove it
 

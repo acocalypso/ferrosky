@@ -120,3 +120,4 @@ settings-page-web = Handy und Web
 settings-page-instances = Instanzen und Gruppe
 settings-page-mcp = KI-Zugriff (MCP)
 settings-page-updates = Aktualisierung
+settings-page-power = Neustart und Ausschalten

@@ -442,8 +442,10 @@ impl Panel {
         self.scan.get_or_insert(Scan::Cached);
     }
 
+    /// Search again after a server was added or removed. The other slots search when they open.
     pub(super) fn rescan(&mut self) {
-        self.scan = Some(Scan::Refresh);
+        self.scanned.clear();
+        self.scan = (self.kind != Kind::Guider).then_some(Scan::Refresh);
     }
 
     pub(super) fn apply(&mut self, update: Update) {

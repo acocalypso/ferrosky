@@ -136,7 +136,7 @@ fn short_rail_reveals_selected_phase_after_resize() {
             area: Area::Calibration,
             ..Nav::default()
         };
-        let _ = rail::show(ui, nav, [Status::Idle; 9], Language::English, true);
+        let _ = rail::show(ui, nav, [Status::Idle; 9], &[], Language::English, true);
     });
     harness.run_steps(3);
     harness.set_size(egui::vec2(64., 300.));
@@ -160,7 +160,7 @@ fn collapsed_rail_exposes_all_destination_names() {
             }
             let mut phases = [Status::Idle; 9];
             phases[Area::Sequence.phase().unwrap()] = Status::Running;
-            let _ = rail::show(ui, Nav::default(), phases, Language::English, true);
+            let _ = rail::show(ui, Nav::default(), phases, &[], Language::English, true);
         });
     harness.run();
     for area in Area::rail().filter(|area| *area != Area::Sequence) {
@@ -170,6 +170,57 @@ fn collapsed_rail_exposes_all_destination_names() {
     let running = status_word(Status::Running, Language::English);
     let _ = harness.get_by_label(&format!("Sequence, {running}"));
     let _ = harness.get_by_label("Settings");
+}
+
+#[test]
+fn plugins_with_a_page_follow_the_phases_in_the_rail() {
+    let long = "A plugin with a very long name that no rail has room for";
+    let mut panels = crate::plugins::Panels::default();
+    let panel = serde_json::json!({"id": "main", "title": "T", "placement": "toolsPage",
+        "items": [{"type": "text", "text": "x"}]});
+    let described = crate::plugins::Described::new("long", long, vec![panel]);
+    panels.loaded(Ok(vec![described]));
+    let plugins = panels.pages();
+    let area = Area::Plugin(plugins[0].0);
+    let opened = std::rc::Rc::new(std::cell::Cell::new(None));
+    let seen = opened.clone();
+    let mut harness = Harness::builder()
+        .with_size([180.0, 550.0])
+        .build_ui(move |ui| {
+            let phases = [Status::Idle; 9];
+            let nav = Nav::default();
+            if let Some(action) = rail::show(ui, nav, phases, &plugins, Language::English, false) {
+                seen.set(Some(action));
+            }
+        });
+    harness.run_steps(3);
+    harness
+        .ctx
+        .memory_mut(|memory| memory.request_focus(rail::row_id(Area::Calibration)));
+    harness.run_steps(2);
+    harness.key_press(Key::ArrowDown);
+    harness.run_steps(5);
+    assert!(
+        harness
+            .ctx
+            .memory(|memory| memory.has_focus(rail::row_id(area)))
+    );
+    let row = harness.get_by_label(long).rect();
+    let settings = harness.get_by_label("Settings").rect();
+    assert!(
+        row.right() <= 180. && row.bottom() <= settings.top(),
+        "{row:?}"
+    );
+    harness.key_press(Key::Enter);
+    harness.run_steps(2);
+    assert_eq!(opened.get(), Some(Action::Open(area)));
+    harness.key_press(Key::ArrowDown);
+    harness.run_steps(2);
+    assert!(
+        harness
+            .ctx
+            .memory(|memory| memory.has_focus(rail::row_id(Area::Settings)))
+    );
 }
 
 /// Two running instances, the first one shown here.

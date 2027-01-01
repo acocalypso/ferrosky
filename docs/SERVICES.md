@@ -91,6 +91,13 @@ template in `/usr/lib/systemd/system`, the installer uses it and does not write 
 elsewhere, add `ReadWritePaths=<dir>` with `sudo systemctl edit ferroskyd@rig2`. The first start prints the initial admin token once
 to the system journal for that unit. Store the token securely.
 
+On a computer without a desktop nothing attaches USB drives. `sudo ferrosky-usb on` (also a question of `ferrosky setup`) does it from then
+on: the first drive is at `/media/ferrosky/usb`, and the service saves pictures in the folder `Ferrosky` on it while it is there. `eject`
+detaches it, `off` ends it. A folder that is set in the profile comes first. `[paths] drive_dir` names another mount point.
+
+Admins can restart and shut down the computer in the apps. A polkit rule of the packages lets the service account do it. To forbid it, set
+`[security] allow_host_power = false` in `ferroskyd.toml`.
+
 The packages also bring `ferrosky-update.path` and `ferrosky-update.service`. They install an update that a
 person has confirmed in an app, see [Updates](UPDATES.md#rights-on-linux).
 

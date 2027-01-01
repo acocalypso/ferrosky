@@ -2,13 +2,14 @@
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
 //! Where the panels of plugins appear: beside the devices of the Rig, beside the image in
-//! Capture, and on the Plugins page of the settings.
+//! Capture, and on a page of the plugin's own, which has an entry in the rail.
 
-use super::{App, CaptureTab, Update};
-use crate::plugins::{self, PanelId};
+use super::{App, CaptureTab, SettingsTab, Update};
+use crate::plugins::{self, PanelId, PluginKey};
+use crate::shell::Action;
 use crate::theme::{
     self,
-    components::{TitleLevel, focus_ring, title},
+    components::{Banner, Severity, TitleLevel, focus_ring, title},
 };
 use crate::ui_preferences::Language;
 use eframe::egui;
@@ -59,12 +60,38 @@ impl App {
 
     /// Draw every panel of a place, one below the other.
     fn plugin_stack(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, place: Placement) {
-        for (index, id) in self.plugin_panels_at(place).into_iter().enumerate() {
+        let panels = self.plugin_panels_at(place);
+        self.plugin_list(ctx, ui, panels);
+    }
+
+    fn plugin_list(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, panels: Vec<PanelId>) {
+        for (index, id) in panels.into_iter().enumerate() {
             if index > 0 {
                 crate::platform::card_gap(ui);
             }
             self.plugin_panel(ctx, ui, id);
         }
+    }
+
+    /// The own page of a plugin. It stays open while the plugin restarts.
+    pub(super) fn plugin_page(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, key: PluginKey) {
+        title(ui, TitleLevel::Area, self.plugin_panels.page_name(key));
+        ui.add_space(theme::tokens(ctx).space.inline);
+        let panels = self.plugin_panels.page(key);
+        if panels.is_empty() {
+            let language = self.interface.language;
+            let answer = Banner::new(Severity::Info, language.t("plugins-page-gone"))
+                .action(language.t("plugins-page-manage"))
+                .show(ui);
+            if answer.action {
+                self.shell_action(ctx, Action::Settings(SettingsTab::Plugins));
+            }
+            return;
+        }
+        egui::ScrollArea::vertical()
+            .id_salt(("plugin-page", key))
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.plugin_list(ctx, ui, panels));
     }
 
     /// The entries of plugins below the devices of the Rig. Returns the one that was chosen.
@@ -146,11 +173,6 @@ impl App {
 
     /// Settings > Plugins.
     pub(super) fn plugins_settings(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
-        // What the user works with comes before what is set up once.
-        if self.plugin_panels.at(Placement::ToolsPage).next().is_some() {
-            self.plugin_stack(ctx, ui, Placement::ToolsPage);
-            crate::platform::card_gap(ui);
-        }
         let ready = self.client.is_some() && self.connection_error.is_none();
         let language = self.interface.language;
         for action in self.plugin_manager.show(ui, language, ready) {

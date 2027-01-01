@@ -9,7 +9,7 @@ use crate::theme;
 use crate::theme::components::{Banner, Card, Severity};
 use crate::ui_preferences::Language;
 use eframe::egui::{self, TextStyle};
-use ferrosky_proto::platform::{ImageStorageDto, SystemMetricsDto};
+use ferrosky_proto::platform::{ImageFolderSource, ImageStorageDto, SystemMetricsDto};
 use std::time::{Duration, Instant};
 
 /// Time between readings while somebody looks at them.
@@ -153,6 +153,18 @@ impl HostLoad {
             .fill_width()
             .title(language.t("shell-room-title"))
             .show(ui, |ui| {
+                if let Some(missing) = &images.missing {
+                    let text = tr!(
+                        language,
+                        "shell-room-missing",
+                        wanted = missing.as_str(),
+                        folder = images.directory.as_str()
+                    );
+                    Banner::new(Severity::Warning, &text).show(ui);
+                }
+                if images.source == ImageFolderSource::Drive {
+                    ui.label(language.t("shell-room-drive"));
+                }
                 if let Some(state) = room(images) {
                     let (severity, text) = match state {
                         Room::Low => (Severity::Warning, "shell-room-low"),
@@ -225,6 +237,8 @@ pub(crate) fn example() -> SystemMetricsDto {
         host_available_memory_bytes: Some(4_900_000_000),
         images: Some(ImageStorageDto {
             directory: "/home/astro/ferrosky/images".into(),
+            source: ImageFolderSource::Default,
+            missing: None,
             total_bytes: 1_000_000_000_000,
             available_bytes: 412_000_000_000,
         }),
@@ -239,6 +253,8 @@ mod tests {
     fn volume(total: u64, free: u64) -> ImageStorageDto {
         ImageStorageDto {
             directory: "images".into(),
+            source: ImageFolderSource::Default,
+            missing: None,
             total_bytes: total * GIB,
             available_bytes: free * GIB,
         }

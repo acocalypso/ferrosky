@@ -55,12 +55,35 @@ pub struct HardwareMetricsDto {
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageStorageDto {
-    /// The folder of the active profile, or the default one.
+    /// The folder new images go to now.
     pub directory: String,
+    /// Why they go there.
+    #[serde(default)]
+    pub source: ImageFolderSource,
+    /// The folder of the active profile while it cannot be used, for example because its drive is
+    /// not attached. Images go to `directory` until it is back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
     /// Total capacity of the volume.
     pub total_bytes: u64,
     /// Capacity available to the daemon.
     pub available_bytes: u64,
+}
+
+/// Why images go to a folder.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ImageFolderSource {
+    /// The active profile names the folder.
+    Profile,
+    /// A USB drive is attached.
+    Drive,
+    /// The default folder of this computer.
+    Default,
+    /// A reason this version does not know.
+    #[default]
+    #[serde(other)]
+    Unknown,
 }
 
 /// Capacity of a mounted volume, in bytes.
@@ -144,6 +167,11 @@ pub struct SystemCapabilitiesDto {
     /// without plugins.
     #[serde(default)]
     pub plugin_protocol: u32,
+    /// Whether an admin client may ask this computer to shut down or restart
+    /// (`POST /system/host/shutdown` and `/system/host/reboot`). The operating system can still
+    /// refuse. False on a daemon that predates this field.
+    #[serde(default)]
+    pub host_power: bool,
 }
 
 /// How the daemon came to know the caller of a request.

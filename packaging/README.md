@@ -3,7 +3,7 @@
 Use the daemon, CLI and GUI from the same release. The desktop packages keep all three
 executables as siblings so the GUI can find the bundled daemon. Build the executables with the
 workspace's pinned Rust toolchain and the web interface with Node.js 22 or newer. Run all commands from the repository root. The
-examples use version 0.2.59; use the version in `Cargo.toml`.
+examples use version 0.2.60; use the version in `Cargo.toml`.
 
 ~~~sh
 (cd web && npm ci && npm run build)
@@ -32,7 +32,7 @@ The workflow **Release** (`.github/workflows/release.yml`) builds all packages a
 and the feed that Ferrosky reads to find an update, and leaves the draft of a pre-release for the maintainer. It is
 started by hand only. The steps and the keys are in [Updates](../docs/UPDATES.md#publishing-a-release). The text of
 the release comes from `release/notes.md` and `CHANGELOG.md`; look at it with
-`sh packaging/release/notes.sh 0.2.59 true` (`false` without packages for the Mac). The feed by hand, with all
+`sh packaging/release/notes.sh 0.2.60 true` (`false` without packages for the Mac). The feed by hand, with all
 packages in `target/installers`:
 
 ~~~sh
@@ -60,10 +60,10 @@ a container of it, as a normal user (`makepkg` comes with `base-devel`):
 
 ~~~sh
 export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-sh packaging/linux/build-tarball.sh x86_64 0.2.59 target/release target/installers
-sh packaging/arch/build.sh 0.2.59 target/installers/ferrosky-0.2.59-linux-x86_64.tar.gz target/installers
-sudo pacman -U target/installers/ferrosky-0.2.59-1-x86_64.pkg.tar.zst
-# with a desktop, also: sudo pacman -U target/installers/ferrosky-gui-0.2.59-1-x86_64.pkg.tar.zst
+sh packaging/linux/build-tarball.sh x86_64 0.2.60 target/release target/installers
+sh packaging/arch/build.sh 0.2.60 target/installers/ferrosky-0.2.60-linux-x86_64.tar.gz target/installers
+sudo pacman -U target/installers/ferrosky-0.2.60-1-x86_64.pkg.tar.zst
+# with a desktop, also: sudo pacman -U target/installers/ferrosky-gui-0.2.60-1-x86_64.pkg.tar.zst
 sudo ferrosky setup
 ~~~
 
@@ -75,7 +75,7 @@ updates go through a release server in the container, signed with a key of the t
 release:
 
 ~~~sh
-bash packaging/test/run.sh target/release 0.2.59 target/installers/test
+bash packaging/test/run.sh target/release 0.2.60 target/installers/test
 ~~~
 
 ## Linux AppImage
@@ -87,7 +87,7 @@ or Wayland session. The image includes the Ferrosky executables, launcher and de
 
 ~~~sh
 export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-sh packaging/linux/build-appimage.sh x86_64 0.2.59 target/release \
+sh packaging/linux/build-appimage.sh x86_64 0.2.60 target/release \
   /path/to/runtime-x86_64 target/installers
 ~~~
 
@@ -104,7 +104,7 @@ Apple Silicon and Intel slices. The script assembles `Ferrosky.app` and a read-o
 an Applications drop target.
 
 ~~~sh
-sh packaging/macos/build-dmg.sh arm64 0.2.59 target/release target/installers
+sh packaging/macos/build-dmg.sh arm64 0.2.60 target/release target/installers
 ~~~
 
 The other architecture choices are `x86_64` and `universal`. The bundle has an ad hoc
@@ -128,8 +128,8 @@ validates the package. WiX v7 requires accepting the Open Source Maintenance Fee
 ~~~powershell
 dotnet tool install --global wix --version 5.0.2
 wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Firewall.wixext/5.0.2
-& .\packaging\windows\build-msi.ps1 -Version 0.2.59 -BinaryDirectory target/release -OutputDirectory target/installers
-wix msi validate -sice ICE38 -sice ICE43 -sice ICE57 target/installers/Ferrosky-0.2.59-x64.msi
+& .\packaging\windows\build-msi.ps1 -Version 0.2.60 -BinaryDirectory target/release -OutputDirectory target/installers
+wix msi validate -sice ICE38 -sice ICE43 -sice ICE57 target/installers/Ferrosky-0.2.60-x64.msi
 ~~~
 
 ICE38, ICE43 and ICE57 report the optional desktop shortcut's machine-wide registry key as
@@ -151,7 +151,7 @@ in the dialog; an unattended install has to name it. For an unattended install, 
 line, for example:
 
 ~~~powershell
-msiexec /i Ferrosky-0.2.59-x64.msi SETUPTYPE=Headless WEBINTERFACE=1 /qn
+msiexec /i Ferrosky-0.2.60-x64.msi SETUPTYPE=Headless WEBINTERFACE=1 /qn
 ~~~
 
 `ADDLOCAL` and `REMOVE` still select the features `Core` (daemon and CLI, always installed),

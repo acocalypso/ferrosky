@@ -154,6 +154,10 @@ fi
 install -m 0644 -- "$repo_dir/packaging/linux/ferroskyd@.service" "$unit_path/"
 install -m 0644 -- "$repo_dir/packaging/linux/72-ferrosky.rules" "$udev_path/"
 if [ -n "$cli" ]; then
+    install -m 0755 -- "$repo_dir/packaging/linux/ferrosky-hotspot" "$root/usr/bin/ferrosky-hotspot"
+    install -m 0644 -- "$repo_dir/packaging/linux/ferrosky-hotspot.service" "$unit_path/"
+    install -m 0755 -- "$repo_dir/packaging/linux/ferrosky-usb" "$root/usr/bin/ferrosky-usb"
+    install -m 0644 -- "$repo_dir/packaging/linux/ferrosky-usb@.service" "$unit_path/"
     # Installs a confirmed update. The link starts the listener with the computer.
     install -m 0644 -- "$repo_dir/packaging/linux/ferrosky-update.path" \
         "$repo_dir/packaging/linux/ferrosky-update.service" "$unit_path/"
@@ -167,7 +171,8 @@ install -m 0644 -- "$package_dir/templates" "$root/DEBIAN/templates"
 for script in postinst prerm postrm; do
     install -m 0755 -- "$package_dir/$script" "$root/DEBIAN/$script"
 done
-install -m 0644 -- "$repo_dir/packaging/linux/50-ferrosky-host-power.rules" "$doc_path/"
+install -D -m 0644 -- "$repo_dir/packaging/linux/50-ferrosky-host-power.rules" \
+    "$root/usr/share/polkit-1/rules.d/50-ferrosky-host-power.rules"
 
 set -- "-e$root/usr/bin/ferroskyd"
 if [ -n "$cli" ]; then
@@ -176,7 +181,7 @@ fi
 write_control 'adduser, ca-certificates, debconf (>= 0.5) | debconf-2.0, init-system-helpers, systemd' 'Headless astrophotography acquisition daemon
  Ferrosky provides equipment control, image acquisition and an HTTP API for
  operating an astrophotography rig.' "$@"
-echo 'Suggests: indi-bin' >> "$root/DEBIAN/control"
+printf 'Recommends: polkitd | policykit-1\nSuggests: indi-bin\n' >> "$root/DEBIAN/control"
 if "$split"; then
     # Pre-release G2 builds shipped the daemon as ferrosky-daemon.
     cat >> "$root/DEBIAN/control" <<EOF

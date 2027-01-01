@@ -113,6 +113,32 @@ pub struct DeviceAddress {
 }
 
 impl DeviceAddress {
+    /// The device that a configured address names as `<server>/api/v1/<class>/<number>`, or
+    /// `None` for the address of a whole server.
+    #[must_use]
+    pub fn from_endpoint(endpoint: &Endpoint) -> Option<Self> {
+        let mut path: Vec<_> = endpoint
+            .url()
+            .path_segments()?
+            .filter(|segment| !segment.is_empty())
+            .collect();
+        let number = path.pop()?.parse().ok()?;
+        let class = path.pop()?;
+        let device_type = DeviceType::ALL
+            .into_iter()
+            .find(|device| device.alpaca_path().eq_ignore_ascii_case(class))?;
+        if path.pop() != Some("v1") || path.pop() != Some("api") {
+            return None;
+        }
+        let mut server = endpoint.url().clone();
+        server.set_path(&path.join("/"));
+        Some(Self {
+            endpoint: Endpoint::new(server).ok()?,
+            device_type,
+            number,
+        })
+    }
+
     fn url(&self, member: &str) -> DeviceResult<Url> {
         if member.is_empty() || !member.bytes().all(|b| b.is_ascii_lowercase()) {
             return Err(DeviceError::invalid("invalid Alpaca device member"));

@@ -6,7 +6,7 @@
 use eframe::egui;
 use ferrosky_client::Client;
 use ferrosky_proto::usb::{UsbDeviceDto, UsbDriverBackend};
-use ferrosky_proto::{IndiServerConfigDto, IndiServerDto};
+use ferrosky_proto::{DeviceKindDto, IndiServerConfigDto, IndiServerDto};
 
 use crate::alpaca_hosts;
 use crate::i18n::tr;
@@ -137,6 +137,7 @@ impl Panel {
         self.alpaca.reset();
     }
 
+    /// Returns whether the devices have to be searched for again.
     pub(super) fn apply(&mut self, update: Update) -> bool {
         if let Response::Practice(result) = update.response {
             self.practice.apply(result);
@@ -171,7 +172,7 @@ impl Panel {
                 }
                 Err(error) => self.indi.error = Some(error),
             },
-            Response::Alpaca(update) => self.alpaca.apply(update),
+            Response::Alpaca(update) => return self.alpaca.apply(update),
             Response::Practice(_) => {}
         }
         false
@@ -278,6 +279,24 @@ impl Panel {
         request.map(|command| Request {
             profile_generation: self.profile_generation,
             command,
+        })
+    }
+
+    /// The Alpaca servers on the page of a device that the search does not find.
+    pub(super) fn show_alpaca(
+        &mut self,
+        ui: &mut egui::Ui,
+        enabled: bool,
+        kind: DeviceKindDto,
+        language: Language,
+    ) -> Option<Request> {
+        let request = self
+            .alpaca
+            .show_on_device(ui, enabled && !self.pending, kind, language)?;
+        self.pending = true;
+        Some(Request {
+            profile_generation: self.profile_generation,
+            command: Command::Alpaca(request),
         })
     }
 

@@ -213,3 +213,5 @@ shell-job-observatory-secure = Securing the observatory
 shell-job-observatory-stop = Stopping everything
 shell-why-sequence = A sequence is running and uses the equipment. Stop it first or wait until it has finished.
 shell-why-flats = The flat wizard is running and uses the equipment. Wait until it has finished.
+shell-room-missing = The folder { $wanted } cannot be reached. Pictures go to { $folder } until it is back.
+shell-room-drive = A USB drive is attached. Pictures are saved on it.

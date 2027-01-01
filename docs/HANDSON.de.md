@@ -31,7 +31,8 @@ Lade die Datei für deinen Rechner von der [Release-Seite](https://github.com/ac
 | Android-Handy oder -Tablet | `Ferrosky-<Version>.apk` |
 
 Windows warnt dich möglicherweise, weil das Projekt kein bezahltes Zertifikat hat: Wähle **Weitere Informationen**, dann **Trotzdem
-ausführen**. Die Schritte für jedes System stehen in [Install Ferrosky](INSTALL.md) (englisch).
+ausführen**. Die Schritte für jedes System stehen in
+[Ferrosky installieren](INSTALL.de.md), für den Raspberry Pi von Anfang an in [Ferrosky auf dem Raspberry Pi](RASPBERRY-PI.de.md).
 
 Dein Rechner braucht die Treiber deiner Geräte: unter Windows die ASCOM Platform mit den ASCOM-Treibern oder die Treiber des
 Kameraherstellers, unter Linux INDI oder die Bibliotheken der Hersteller ([Details](SDK.md), englisch). Was installiert ist,
@@ -89,6 +90,10 @@ gespeichert.
 
 **Ein Gerät taucht nicht auf?** Öffne an derselben Stelle **Gerät wird nicht gefunden? INDI- und Alpaca-Server**. Dort siehst du die
 Geräte am USB, ob ein Treiber für sie installiert ist und sonst, was du installieren musst.
+
+Einen Alpaca-Server, den Ferrosky nicht selbst findet, zum Beispiel in einem anderen Teil des Netzwerks, trägst du in der Desktop-App auf
+der Seite des Geräts ein und im Browser in der Geräteliste unter **Ändern**: **Nicht gefunden? Alpaca-Adresse eingeben**, zum Beispiel
+`192.168.1.20:11111`. Ferrosky sucht danach sofort neu.
 
 Unter Linux laufen viele Montierungen und Zubehörteile über **INDI**:
 
@@ -162,7 +167,7 @@ erreichen: **Auf Zieltemperatur kühlen**.
 
 ![Aufnahme](images/handson/gui-capture-de.webp)
 
-Die Bilder liegen in `Bilder\Ferrosky\<Instanz>`. Ordner und Dateinamen änderst du unter **Einstellungen > Bilder speichern**.
+Die Bilder liegen in `Dokumente\Ferrosky\<Instanz>`. Ordner und Dateinamen änderst du unter **Einstellungen > Bilder speichern**.
 **Verlauf der Nacht** zeigt, wie sich Schärfe, Hintergrund und Guiding entwickeln, **Verkippung** vergleicht die Bildecken.
 
 ## 12. Eine Sequenz laufen lassen

@@ -54,6 +54,7 @@
   "shell.area.targets": "Targets",
   "shell.area.atlas": "Atlas",
   "shell.area.system": "System",
+  "shell.area.plugin": "Plugin",
   "shell.connect.title": "Connect to Ferrosky",
   "shell.connect.foundTitle": "In your network",
   "shell.connect.search.running": "Searching…",

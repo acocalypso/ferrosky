@@ -12,7 +12,7 @@ binaries' runtime libraries. Build the web interface first; the package contains
 cargo build --release --locked --offline -p ferroskyd -p ferrosky -p ferrosky-gui
 export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 export DEBEMAIL='packager@example.org'
-sh packaging/debian/build.sh --split "$(dpkg --print-architecture)" 0.2.59 \
+sh packaging/debian/build.sh --split "$(dpkg --print-architecture)" 0.2.60 \
   target/release/ferroskyd target/debian target/release/ferrosky target/release/ferrosky-gui
 ```
 
@@ -70,9 +70,9 @@ SVBONY and ToupTek for the `ferrosky` group and for the user at the desk. Use th
 distribution device rules for other equipment.
 Install vendor SDK libraries separately. [ZWO ASI Linux manual](https://i.zwoastro.com/zwo-website/manuals/ZWO_ASI_Cameras_Software_Manual_EN%28Linux%20%26%20Mac%29.pdf)
 
-The admin API can restart the daemon through the packaged systemd service. Host shutdown
-and reboot require `[security] allow_host_power = true` plus a local logind authorization
-rule. The package ships an example in
-`/usr/share/doc/ferrosky/50-ferrosky-host-power.rules`. To grant these actions to the
-service account, install that example in `/etc/polkit-1/rules.d/` on hosts where remote
-power control is intended. The package leaves host power disabled by default.
+An admin can restart the daemon, and restart or shut down the computer, in the apps. The polkit
+rule `/usr/share/polkit-1/rules.d/50-ferrosky-host-power.rules` lets the service account do it.
+To forbid it, set `[security] allow_host_power = false` in `/etc/ferrosky/ferroskyd.toml`.
+
+`ferrosky-usb on` (also a question of `ferrosky setup` on a computer without a desktop) attaches
+USB drives at `/media/ferrosky/usb`. While one is there, the service saves pictures on it.

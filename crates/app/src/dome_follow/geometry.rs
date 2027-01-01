@@ -5,7 +5,7 @@
 
 //! Project the offset optical axis onto the dome sphere.
 
-use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::f64::consts::{FRAC_PI_2, PI};
 
 use ferrosky_core::{coords::PierSide, units::Angle};
 use ferrosky_equipment::AlignmentMode;
@@ -155,14 +155,17 @@ pub(super) fn target_coordinates(
         });
     }
     let zero = if hemisphere < 0.0 { PI } else { 0.0 };
+    let azimuth = zero - intersection.y.atan2(intersection.x);
     Ok(DomePoint {
-        azimuth_deg: Some(
-            (zero - intersection.y.atan2(intersection.x))
-                .rem_euclid(TAU)
-                .to_degrees(),
-        ),
+        azimuth_deg: Some(full_circle(azimuth)),
         altitude_deg,
     })
+}
+
+/// An angle in radians as degrees from 0 up to, but not including, 360. `rem_euclid` alone gives
+/// 360 for a tiny negative angle, which happens with a mount parked at the pole.
+fn full_circle(angle: f64) -> f64 {
+    Angle::from_rad(angle).wrap_0_360().deg()
 }
 
 #[cfg(test)]
@@ -171,12 +174,21 @@ mod nina_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::TAU;
 
     fn geometry() -> DomeSettings {
         DomeSettings {
             radius_mm: 1000.0,
             ..DomeSettings::default()
         }
+    }
+
+    #[test]
+    fn north_is_never_360_degrees() {
+        for angle in [-1e-17, -1e-300, -0.0, 0.0, TAU] {
+            assert!(full_circle(angle).abs() < f64::EPSILON, "{angle}");
+        }
+        assert!((full_circle(-FRAC_PI_2) - 270.0).abs() < 1e-9);
     }
 
     #[test]

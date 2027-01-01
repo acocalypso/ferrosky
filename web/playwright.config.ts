@@ -11,5 +11,5 @@ export default defineConfig({
   workers: 2,
   reporter: "list",
   outputDir: process.env.PLAYWRIGHT_OUTPUT ?? "node_modules/.cache/playwright",
-  use: { channel: "chrome", trace: "retain-on-failure" },
+  use: { channel: process.env.PLAYWRIGHT_CHANNEL ?? "chrome", trace: "retain-on-failure" },
 });

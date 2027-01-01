@@ -465,7 +465,7 @@ speaks 2025-03-26 to 2025-11-25 with sessions and 2026-07-28 without.
 |---|---|---|---|
 | `ferroskyd.toml`, `tokens.toml` | `/etc/ferrosky/` | `ProjectDirs::from("org","Ferrosky","Ferrosky")` config dir | `%ProgramData%\Ferrosky\` (service) or the `ProjectDirs` config dir |
 | profiles, guider stores, AF reports, catalog cache, sequences | `/var/lib/ferrosky/` | `ProjectDirs` data dir | `ProjectDirs` data dir (`%APPDATA%\Ferrosky\Ferrosky\data`) |
-| images (default `imaging.directory`) | `/var/lib/ferrosky/images` | `UserDirs` pictures dir + `/Ferrosky` | `%USERPROFILE%\Pictures\Ferrosky` |
+| images (default `imaging.directory`) | `/var/lib/ferrosky/images` | `UserDirs` pictures dir + `/Ferrosky` | `%USERPROFILE%\Documents\Ferrosky`, as a service `%PUBLIC%\Documents\Ferrosky` |
 | logs | journald + `/var/log/ferrosky/` | `ProjectDirs` data dir + `/logs` | same |
 
 - **Per instance** (§15): every per-instance item above lives in an `<instance>/` subdirectory, including `default`:
@@ -765,7 +765,7 @@ pub trait PaStars   { fn closest_star(&self, img: &CapturedImage, near: (f64, f6
 - **TLS**: optional rustls listener (`[api.tls] cert, key`); `ferrosky tls self-signed` generates a pair. The docs recommend Tailscale for remote access.
 - **Filesystem** (`files/`): access only within configured roots (`[files] roots`). Canonicalised paths, symlinks out of a root and `..` are rejected. Writes need the `admin` scope.
 - **No open proxy**, and no state-changing `GET`.
-- **Host power** (`system/host/*`): off by default. It needs the `admin` scope plus `allowHostPower = true`, and runs through a narrowly scoped polkit rule or sudoers entry.
+- **Host power** (`system/host/*`): needs the `admin` scope. On by default, except with simulated devices; `[security] allow_host_power = false` forbids it. Linux asks logind, and a polkit rule in the packages allows the service exactly these actions.
 - **mDNS** advertisement (`_ferrosky._tcp`) can be disabled; it reveals the API version and the TLS flag, never tokens.
 - **MCP** uses the same tokens, and is read-only without a `control` scope (a PINS rule).
 - **Privileges**: the daemon runs unprivileged. On Linux the user is `ferrosky`, which the packages add to the groups for serial ports and cameras that the distribution has (`dialout`, `plugdev`, `video`; `uucp` on Arch). Never root.

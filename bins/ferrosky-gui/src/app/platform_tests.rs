@@ -143,6 +143,11 @@ mod tests {
         let found = vec![crate::plugins::Described::new("ring", "Ring", panels)];
         h.state_mut().plugin_panels.loaded(Ok(found));
         h.run_steps(4);
+        // A page of its own, with an entry in the rail.
+        assert!(!shown(&h, "Text toolsPage"));
+        press(&mut h, "Ring");
+        assert!(matches!(h.state().shell.nav.area, Area::Plugin(_)));
+        let page = h.state().shell.nav.area;
         assert!(shown(&h, "Text toolsPage"));
 
         h.state_mut().shell.nav.area = Area::Rig;
@@ -171,14 +176,26 @@ mod tests {
         for (area, text) in [
             (Area::Capture, "Text imagingSide"),
             (Area::Rig, "Text rigTab"),
-            (Area::Settings, "Text toolsPage"),
+            (page, "Text toolsPage"),
         ] {
             h.state_mut().shell.nav.area = area;
             h.run_steps(6);
             assert!(!shown(&h, text), "{text}");
         }
-        // The page that manages plugins stays.
+        // The page waits for its plugin and leads to the place where plugins are managed.
+        assert!(
+            h.query_by_role_and_label(egui::accesskit::Role::Button, "Ring")
+                .is_none(),
+            "no entry without the plugin"
+        );
+        press(&mut h, language.t("plugins-page-manage"));
+        assert_eq!(h.state().shell.nav.area, Area::Settings);
         assert_eq!(h.state().settings_tab, SettingsTab::Plugins);
+        h.state_mut().shell.nav.area = page;
+        let again = crate::plugins::Described::new("ring", "Ring", vec![panel("toolsPage")]);
+        h.state_mut().plugin_panels.loaded(Ok(vec![again]));
+        h.run_steps(4);
+        assert!(shown(&h, "Text toolsPage"), "the plugin runs again");
     }
 
     fn notifications_flow(app: &mut App, client: &ferrosky_client::Client, language: Language) {

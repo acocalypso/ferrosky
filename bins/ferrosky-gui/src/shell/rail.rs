@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
-//! The rail: the night phases in the order they happen, with a mark on what runs, and Settings in
-//! the footer.
+//! The rail: the night phases in the order they happen, with a mark on what runs, the plugins with a
+//! page of their own, and Settings in the footer.
 
 use super::{Action, Area, Nav, Phases, status_word};
+use crate::plugins::PluginKey;
 use crate::theme::components::{Glyph, Status, focus_ring, paint_glyph};
 use crate::theme::{self, Tokens};
 use crate::ui_preferences::Language;
@@ -24,26 +25,29 @@ pub(crate) fn show(
     ui: &mut egui::Ui,
     nav: Nav,
     phases: Phases,
+    plugins: &[(PluginKey, String)],
     language: Language,
     collapsed: bool,
 ) -> Option<Action> {
     let t = theme::tokens(ui.ctx());
     let modifier = super::modifier(ui.ctx(), language);
-    move_focus(ui);
+    move_focus(ui, plugins);
     let mut action = None;
     // On a short window the rows touch, so they keep the full hit size.
     let short = short_window(ui.ctx(), &t);
     ui.spacing_mut().item_spacing.y = if short { 0.0 } else { t.space.inline / 2.0 };
     let gap = ui.spacing().item_spacing.y;
-    let rows = Area::rail().count() as f32 + 1.0;
+    let rows = (Area::rail().count() + plugins.len()) as f32 + 1.0;
     let line = if short { t.shape.line } else { t.space.inline };
-    let height = ((ui.available_height() - line - (rows + 2.0) * gap) / rows)
+    let lines = if plugins.is_empty() { 1.0 } else { 2.0 };
+    let height = ((ui.available_height() - lines * (line + gap) - (rows + 1.0) * gap) / rows)
         .clamp(t.size.hit_min, t.size.rail_row);
     ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
         if row(
             ui,
             &t,
             Area::Settings,
+            Area::Settings.label(language),
             None,
             nav.area == Area::Settings,
             language,
@@ -63,9 +67,29 @@ pub(crate) fn show(
                             ui,
                             &t,
                             area,
+                            area.label(language),
                             area.phase()
                                 .map(|i| phases[i])
                                 .filter(|status| marked(*status)),
+                            nav.area == area,
+                            language,
+                            collapsed,
+                            (modifier, height),
+                        ) {
+                            action = Some(Action::Open(area));
+                        }
+                    }
+                    if !plugins.is_empty() {
+                        ui.add(egui::Separator::default().spacing(line));
+                    }
+                    for (key, name) in plugins {
+                        let area = Area::Plugin(*key);
+                        if row(
+                            ui,
+                            &t,
+                            area,
+                            name,
+                            None,
                             nav.area == area,
                             language,
                             collapsed,
@@ -90,11 +114,13 @@ pub(crate) fn short_window(ctx: &egui::Context, t: &Tokens) -> bool {
     ctx.content_rect().height() < t.size.short_below
 }
 
-fn move_focus(ui: &egui::Ui) {
+fn move_focus(ui: &egui::Ui, plugins: &[(PluginKey, String)]) {
     if !ui.memory(|memory| memory.is_above_modal_layer(ui.layer_id())) {
         return;
     }
-    let mut order = Area::rail().chain([Area::Settings]);
+    let mut order = Area::rail()
+        .chain(plugins.iter().map(|(key, _)| Area::Plugin(*key)))
+        .chain([Area::Settings]);
     let Some(index) = order
         .clone()
         .position(|area| ui.memory(|memory| memory.has_focus(row_id(area))))
@@ -111,7 +137,11 @@ fn move_focus(ui: &egui::Ui) {
         }
     });
     if let Some(area) = next.and_then(|index| order.nth(index)) {
-        ui.memory_mut(|memory| memory.request_focus(row_id(area)));
+        ui.memory_mut(|memory| {
+            memory.request_focus(row_id(area));
+            // egui would take the same key for a second step.
+            memory.move_focus(egui::FocusDirection::None);
+        });
     }
 }
 
@@ -121,6 +151,7 @@ fn row(
     ui: &mut egui::Ui,
     t: &Tokens,
     area: Area,
+    label: &str,
     status: Option<Status>,
     selected: bool,
     language: Language,
@@ -148,13 +179,10 @@ fn row(
         }
     }
     let name = match status {
-        Some(status) => format!(
-            "{}, {}",
-            area.label(language),
-            status_word(status, language)
-        ),
-        None => area.label(language).to_owned(),
+        Some(status) => format!("{label}, {}", status_word(status, language)),
+        None => label.to_owned(),
     };
+    let plugin = matches!(area, Area::Plugin(_));
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::selected(Role::Button, enabled, selected, &name));
     if ui.is_rect_visible(rect) {
@@ -194,9 +222,13 @@ fn row(
         }
         if !collapsed {
             let left = x + icon / 2.0 + gap;
-            let galley = WidgetText::from(area.label(language)).into_galley(
+            let galley = WidgetText::from(label).into_galley(
                 ui,
-                Some(TextWrapMode::Wrap),
+                Some(if plugin {
+                    TextWrapMode::Truncate
+                } else {
+                    TextWrapMode::Wrap
+                }),
                 (rect.right() - left - mark_size - gap * 2.0).max(0.0),
                 TextStyle::Body,
             );
@@ -207,7 +239,10 @@ fn row(
             );
         }
     }
-    let response = if collapsed {
+    let response = if plugin {
+        // No shortcut, and the row may cut a long name.
+        response.on_hover_text(name)
+    } else if collapsed {
         response.on_hover_text(format!("{name} ({})", area.shortcut(modifier)))
     } else {
         response.on_hover_text(area.shortcut(modifier))
@@ -255,7 +290,12 @@ fn tool_icon(painter: &egui::Painter, area: Area, centre: Pos2, mark_size: f32, 
         Area::Capture => Glyph::Camera,
         Area::Calibration => Glyph::FlatPanel,
         Area::Targets => Glyph::Guider,
-        Area::Tonight | Area::Polar | Area::Atlas | Area::Sequence | Area::Settings => {
+        Area::Tonight
+        | Area::Polar
+        | Area::Atlas
+        | Area::Sequence
+        | Area::Plugin(_)
+        | Area::Settings => {
             let r = mark_size / 2.0 - stroke.width;
             let point = |x, y| centre + vec2(x, y) * r;
             match area {
@@ -276,6 +316,22 @@ fn tool_icon(painter: &egui::Painter, area: Area, centre: Pos2, mark_size: f32, 
                         painter.circle_filled(point(-0.9, y), stroke.width, stroke.color);
                         painter.line_segment([point(-0.4, y), point(1., y)], stroke);
                     }
+                }
+                // A plug, as in the web interface.
+                Area::Plugin(_) => {
+                    for x in [-0.35, 0.35] {
+                        painter.line_segment([point(x, -1.), point(x, -0.4)], stroke);
+                    }
+                    let body = [
+                        (-0.7, -0.4),
+                        (0.7, -0.4),
+                        (0.6, 0.2),
+                        (0., 0.55),
+                        (-0.6, 0.2),
+                    ];
+                    let body = body.map(|(x, y)| point(x, y)).to_vec();
+                    painter.add(egui::Shape::closed_line(body, stroke));
+                    painter.line_segment([point(0., 0.55), point(0., 1.)], stroke);
                 }
                 Area::Atlas => {
                     for axis in [Vec2::X, Vec2::Y] {

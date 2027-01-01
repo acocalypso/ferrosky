@@ -10,6 +10,39 @@ under a new version heading.
 
 ## [Unreleased]
 
+## [0.2.60] - 2027-01-01
+
+### Added
+
+- Hotspot for computers without a screen, such as the Raspberry Pi: when it finds no known network after a start, it opens its own Wi-Fi. `sudo ferrosky setup`
+  asks about it, `sudo ferrosky-hotspot` changes it.
+- Restart Ferrosky, restart the computer or shut it down from the desktop app (Settings, Restart and shut down) and the web interface
+  (System), on Windows, macOS and Linux. With `[security] allow_host_power = false` the computer stays out of reach.
+- Pictures on a USB drive: a Linux computer without a desktop attaches it and saves the pictures on it while it is there, otherwise in the
+  usual folder. `sudo ferrosky setup` asks about it, `sudo ferrosky-usb` changes it.
+- An Alpaca server that is not found automatically can be added where you choose the device, in the desktop app and the web interface. Ferrosky
+  searches for its devices right away. A device of a server that does not list its devices is added with its number. Proposed and written by
+  DiMoGro1 (#2).
+- Alpaca devices of the same kind and name are shown with their address and number.
+- If the picture folder of the profile cannot be reached, pictures go to the usual folder instead of being lost, and both apps say so.
+- Linux service: `sudo ferrosky setup` puts a link `Ferrosky` to the pictures into your home directory.
+- Step-by-step guide for the Raspberry Pi in English and German, and the installation guide in German.
+- A plugin with a page of its own has an entry in the menu of the desktop app and the web interface while it runs. Before, its page was
+  hidden under Settings, Plugins.
+- Plugins: a plugin that is older than Ferrosky keeps working when an answer contains a new value. Only that value is missing for it.
+
+### Changed
+
+- Windows: new pictures go to `Documents\Ferrosky` instead of `Pictures\Ferrosky`, and with the Windows service to
+  `Public\Documents\Ferrosky`. Older pictures stay where they are, and a folder set in the profile counts as before.
+
+### Fixed
+
+- Desktop app: an arrow key in the menu on the left moves by one entry. It moved by two.
+- Installing a plugin no longer fails when the connection breaks once: the download is tried up to three times.
+- The dome keeps following a mount that was parked at the celestial pole. Sometimes an azimuth of 360 instead of 0 degrees was calculated, and
+  following ended with an error. The same rounding is corrected for the rotator.
+
 ## [0.2.59] - 2027-01-01
 
 ### Added

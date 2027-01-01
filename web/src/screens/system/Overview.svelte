@@ -8,6 +8,7 @@
   import { Badge, Card, Icon, Stat } from "$ui";
   import type { IconName } from "$ui";
   import Load from "./Load.svelte";
+  import Power from "./Power.svelte";
   import { diskFor, diskLevel } from "./logic";
 
   let { parts }: { parts: string[] } = $props();
@@ -57,11 +58,18 @@
       info.data?.dataDir,
   );
   // The computer names the folder and its volume itself; an older one leaves both to a guess.
-  const imageDisk = $derived(diskFor(metrics.data?.images?.directory ?? directory, disks));
+  const images = $derived(metrics.data?.images);
+  const imageDisk = $derived(diskFor(images?.directory ?? directory, disks));
   const low = $derived(imageDisk ? diskLevel(imageDisk) : "ok");
 </script>
 
 <div class="overview">
+  {#if images?.missing}
+    <p class="warning" role="alert">
+      <Icon name="alert" />
+      <span>{t("system.disk.missing", { wanted: images.missing, folder: images.directory })}</span>
+    </p>
+  {/if}
   {#if low !== "ok" && imageDisk}
     <p class="warning {low}" role="alert">
       <Icon name="alert" />
@@ -128,7 +136,8 @@
     <Card title={t("system.disk.title")}>
       <Load res={metrics}>
         {#snippet children()}
-          {#if directory}<p class="muted">{t("system.disk.images", { path: metrics.data?.images?.directory ?? directory })}</p>{/if}
+          {#if directory}<p class="muted">{t("system.disk.images", { path: images?.directory ?? directory })}</p>{/if}
+          {#if images?.source === "drive"}<p class="muted">{t("system.disk.drive")}</p>{/if}
           <ul class="disks">
             {#each disks as disk (disk.mountPoint)}
               {const level = $derived(diskLevel(disk))}
@@ -145,6 +154,8 @@
         {/snippet}
       </Load>
     </Card>
+
+    <Power />
   </div>
 </div>
 

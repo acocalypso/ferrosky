@@ -7,6 +7,7 @@
   import { resource } from "$core/resource.svelte";
   import { session } from "$core/session.svelte";
   import { Button, Dialog, ErrorState, Skeleton } from "$ui";
+  import AlpacaAddress from "./AlpacaAddress.svelte";
   import { GUIDER_SOURCES, pathOf, type Kind } from "./kinds";
   import { blocked, fail } from "./live.svelte";
 
@@ -82,6 +83,8 @@
     {:else}
       <Skeleton label={t("equipment.loading")} />
     {/if}
+    <!-- The servers belong to the profile of this instance, not to that of another one. -->
+    {#if !title}<AlpacaAddress {kind} onchanged={rescan} />{/if}
   {/if}
   {#if onrename}
     <Button block onclick={onrename}>{t("equipment.name.rename")}</Button>

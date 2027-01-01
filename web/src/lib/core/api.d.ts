@@ -6929,7 +6929,7 @@ export interface components {
          * @description Camera state machine.
          * @enum {string}
          */
-        CameraStateKind: "idle" | "waiting" | "exposing" | "reading" | "download" | "error";
+        CameraStateKind: "idle" | "waiting" | "exposing" | "reading" | "download" | "error" | "unknown";
         /** @description Camera status. */
         CameraStatusDto: {
             /** @description At target. */
@@ -12353,7 +12353,7 @@ export interface components {
          * @description Guider state.
          * @enum {string}
          */
-        GuiderStateKind: "disconnected" | "connecting" | "stopped" | "looping" | "selected" | "calibrating" | "guiding" | "lostLock" | "reacquiring" | "paused" | "failed";
+        GuiderStateKind: "disconnected" | "connecting" | "stopped" | "looping" | "selected" | "calibrating" | "guiding" | "lostLock" | "reacquiring" | "paused" | "failed" | "unknown";
         /** @description Latest disk and temperature readings provided by the host. */
         HardwareMetricsDto: {
             /** @description Mounted volumes for which storage readings are available. */
@@ -12520,6 +12520,11 @@ export interface components {
              */
             sizeBytes: number;
         };
+        /**
+         * @description Why images go to a folder.
+         * @enum {string}
+         */
+        ImageFolderSource: "profile" | "drive" | "default" | "unknown";
         /** @description Query of `GET /images`. */
         ImageListQuery: {
             /** @description Cursor. */
@@ -12678,8 +12683,15 @@ export interface components {
              * @description Capacity available to the daemon.
              */
             availableBytes: number;
-            /** @description The folder of the active profile, or the default one. */
+            /** @description The folder new images go to now. */
             directory: string;
+            /**
+             * @description The folder of the active profile while it cannot be used, for example because its drive is
+             *     not attached. Images go to `directory` until it is back.
+             */
+            missing?: string | null;
+            /** @description Why they go there. */
+            source?: components["schemas"]["ImageFolderSource"];
             /**
              * Format: int64
              * @description Total capacity of the volume.
@@ -18712,7 +18724,7 @@ export interface components {
          * @description Run state of a sequence as reported in heartbeats (mirrors the sequencer's `RunStatus`).
          * @enum {string}
          */
-        SequenceRunStateDto: "ready" | "running" | "finished" | "failed" | "stopped";
+        SequenceRunStateDto: "ready" | "running" | "finished" | "failed" | "stopped" | "unknown";
         /** @description Input of the sequence builder. */
         SequenceSpec: {
             /** @description Sequence-wide options. */
@@ -19610,6 +19622,12 @@ export interface components {
              *     predates M14.
              */
             gnssSources?: string[];
+            /**
+             * @description Whether an admin client may ask this computer to shut down or restart
+             *     (`POST /system/host/shutdown` and `/system/host/reboot`). The operating system can still
+             *     refuse. False on a daemon that predates this field.
+             */
+            hostPower?: boolean;
             /**
              * @description Whether the daemon serves live stacking (`/livestack/*`). Always true on a daemon that
              *     has it; false (the default) on a daemon that predates M14 wave 6.

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { startDaemon, type Daemon } from "./daemon";
 import { settled } from "./settled";
 
@@ -326,4 +328,50 @@ test("the tilt of an alt-azimuth mount is measured after a question and switched
   } finally {
     await daemon.stop();
   }
+});
+
+test.describe("a device that the search does not find", () => {
+  let daemon: Daemon;
+  let server: Server;
+  test.beforeAll(async () => {
+    daemon = await startDaemon();
+    // An Alpaca server without a list of its devices: only focuser 2 answers.
+    server = createServer((request, response) => {
+      const known = request.url?.startsWith("/api/v1/focuser/2/name");
+      response.writeHead(known ? 200 : 404, { "Content-Type": "application/json" });
+      response.end(known ? JSON.stringify({ ErrorNumber: 0, ErrorMessage: "", Value: "Bare focuser" }) : "");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  });
+  test.afterAll(async () => {
+    server?.close();
+    await daemon?.stop();
+  });
+
+  test("is added in the dialog by its Alpaca address and number", async ({ page }) => {
+    await page.goto(`${daemon.url}/#/equipment`);
+    await slot(page, "focuser").getByRole("button", { name: /: Focuser$/ }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: /Simulator Focuser/ })).toBeVisible();
+    await dialog.getByText("Not found? Enter an Alpaca address").click();
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await dialog.getByRole("button", { name: "Add", exact: true }).scrollIntoViewIfNeeded();
+      expect(await overflow(page)).toEqual([]);
+      await shot(page, "alpaca-empty", false);
+    }
+    expect(await seriousViolations(page)).toEqual([]);
+
+    const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await dialog.getByLabel("Server address").fill(host);
+    await dialog.getByLabel("Device number").fill("2");
+    // Enter in a field is as good as the button.
+    await dialog.getByLabel("Device number").press("Enter");
+    await expect(dialog.getByRole("button", { name: /Bare focuser/ })).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByText(`${host}/api/v1/focuser/2`)).toBeVisible();
+    await shot(page, "alpaca-found", false);
+    await dialog.getByRole("button", { name: /^Remove / }).click();
+    await expect(dialog.getByRole("button", { name: /Bare focuser/ })).toHaveCount(0, { timeout: 15_000 });
+    expect((await daemon.api<{ urls: string[] }>("GET", "/devices/alpaca/hosts")).urls).toEqual([]);
+  });
 });

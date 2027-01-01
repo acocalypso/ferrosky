@@ -33,6 +33,10 @@ _arguments "${_arguments_options[@]}" : \
 '--web=[Operate Ferrosky from a browser on this computer and in the network]:WEB:(on off)' \
 '--mcp=[Let AI programs connect (MCP)]:MCP:(on off)' \
 '*--indi=[Install the INDI server and these driver packages, separated by commas, for example \`indi-eqmod,indi-gphoto\`. \`server\` installs the server with its own drivers only (Linux)]:PACKAGES:_default' \
+'--hotspot=[Open a Wi-Fi network of its own after a start without a known network, always or never (Linux)]:HOTSPOT:((auto\:"After a start without a known network"
+always\:"After every start"
+off\:"Never"))' \
+'--usb=[Attach USB drives and save pictures on them while they are there (Linux without a desktop)]:USB:(on off)' \
 '--instance=[Running local instance whose registered port is used]:INSTANCE:_default' \
 '--url=[Daemon root URL, overriding the local instance]:URL:_default' \
 '--token=[API token with the admin scope]:TOKEN:_default' \
@@ -40,9 +44,9 @@ _arguments "${_arguments_options[@]}" : \
 '--start[Start the daemon now and with the computer, without asking (Linux)]' \
 '--firewall[Open the port in the firewall of this computer, without asking (ufw or firewalld)]' \
 '--password-stdin[Read the access password as one line from standard input, if none is set yet]' \
-'(--web --mcp --start --firewall --password-stdin --indi)--status[Only show the current state]' \
-'-h[Print help]' \
-'--help[Print help]' \
+'(--web --mcp --start --firewall --password-stdin --indi --hotspot --usb)--status[Only show the current state]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (update)

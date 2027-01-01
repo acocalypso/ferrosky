@@ -29,6 +29,9 @@ mod tests;
 
 pub use delivery::NotificationEvent;
 pub use night::{AltitudeFn, RigFn, StepFn};
+
+/// The folder pictures go to now. Called where blocking is allowed.
+pub type FolderFn = Arc<dyn Fn() -> PathBuf + Send + Sync>;
 pub use render::markdown as report_markdown;
 pub use store::{ChannelRecord, MAX_CHANNELS};
 
@@ -140,7 +143,7 @@ pub struct NotificationDeps {
     /// Altitudes of a target and of the Moon.
     pub altitude: AltitudeFn,
     /// The picture folder; pages are saved below it.
-    pub images: PathBuf,
+    pub images: FolderFn,
     /// Tunables.
     pub options: NotificationOptions,
 }
@@ -703,7 +706,7 @@ struct SessionTask {
     picture_timeout: Duration,
     rig: RigFn,
     altitude: AltitudeFn,
-    images: PathBuf,
+    images: FolderFn,
     open_file: PathBuf,
     checkpoint: Duration,
     checkpoint_frame: Duration,

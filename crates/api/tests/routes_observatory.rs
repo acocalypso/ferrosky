@@ -954,6 +954,10 @@ async fn a_sequence_ends_when_its_pictures_cannot_be_saved() {
     // A file stands where the folder of the pictures should be.
     let blocked = rig.root.path().join("blocked");
     std::fs::write(&blocked, b"").unwrap();
+    // The default folder, which takes over then, is gone as well.
+    let paths = Roots::under(rig.root.path()).paths("routes-observatory");
+    std::fs::remove_dir_all(&paths.images).unwrap();
+    std::fs::write(&paths.images, b"").unwrap();
     rig.core
         .profiles()
         .patch_settings(

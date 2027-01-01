@@ -12,6 +12,7 @@ pub(crate) mod livestack;
 pub(crate) mod mcp;
 pub(crate) mod notifications;
 pub(crate) mod planetarium;
+pub(crate) mod power;
 pub(crate) mod site_sync;
 pub(crate) mod update;
 pub(crate) mod web;
@@ -60,6 +61,11 @@ impl Features {
         self.caps
             .as_ref()
             .is_some_and(|caps| caps.plugins_available)
+    }
+
+    /// The daemon may shut down and restart its computer.
+    pub(crate) fn host_power(&self) -> bool {
+        self.caps.as_ref().is_some_and(|caps| caps.host_power)
     }
 
     /// Notification channel kinds the daemon can send to. Empty on an older daemon.

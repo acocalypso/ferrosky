@@ -125,7 +125,7 @@ impl Activity {
     pub(crate) fn follow(
         &self,
         mut events: ferrosky_core::bus::Subscription<Event>,
-        host: impl Fn() -> ferrosky_proto::platform::SystemMetricsDto + Send + 'static,
+        host: impl Fn() -> ferrosky_proto::platform::SystemMetricsDto + Send + Sync + 'static,
         shutdown: CancellationToken,
     ) {
         let activity = self.clone();
@@ -138,6 +138,7 @@ impl Activity {
                 std::env::consts::ARCH
             ),
         );
+        let host = Arc::new(host);
         tokio::spawn(async move {
             let mut load = tokio::time::interval(HOST_EVERY);
             load.tick().await;
@@ -147,7 +148,13 @@ impl Activity {
                         activity.note("daemon", "stopping");
                         break;
                     }
-                    _ = load.tick() => activity.note("host", &host_text(&host())),
+                    _ = load.tick() => {
+                        // Looks at the folder for pictures.
+                        let host = host.clone();
+                        if let Ok(load) = tokio::task::spawn_blocking(move || host()).await {
+                            activity.note("host", &host_text(&load));
+                        }
+                    }
                     event = events.recv() => match event {
                         Ok(event) => {
                             let line = describe(&event.event, &activity.0.nodes.lock());

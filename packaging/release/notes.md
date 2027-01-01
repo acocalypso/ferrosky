@@ -13,6 +13,8 @@
 | Another Linux desktop | `Ferrosky-@VERSION@-x86_64.AppImage` or `Ferrosky-@VERSION@-aarch64.AppImage` |
 | Android phone or tablet | `Ferrosky-@VERSION@.apk`, the remote control for a Ferrosky in the same Wi-Fi |
 
+On a Raspberry Pi take the files with `arm64`; `amd64` is for PCs. A `.deb` is installed, not started: `sudo apt install ./ferrosky_@VERSION@_arm64.deb`.
+
 @MAC@**The Mac packages are new and nobody has tested them on a real rig.** Apple has not notarized them, so macOS refuses to open Ferrosky at first. Close the message and choose **System Settings > Privacy & Security > Open Anyway**. On an iPhone or iPad use the browser.
 @NOMAC@There is no package for the Mac in this version. On an iPhone or iPad use the browser.
 
@@ -41,7 +43,7 @@ The [changelog](@FILES@/CHANGELOG.md) has the earlier versions.
 - **From 0.2.37 or newer, update inside Ferrosky:** open **Updates** in the settings and choose **Check now**. Over an older version, install this one by hand. Pictures, profiles and settings stay.
 - **If the first update from 0.2.37 or 0.2.40 under Linux says that installing failed** (`file changed as we read it`), start it again. Those versions still have this fault. They keep running until then, and the second try works.
 - **An Android app installed before 28 December 2026** needs the new `.apk` by hand once. Later ones update themselves.
-- **The plugin catalogue is still empty.**
+- **Plugins:** open **Plugins** in the settings. The first one in the catalogue is Lucky Imaging, which records videos of the Moon, the Sun and planets.
 - **You can try everything without equipment:** see chapter 3 of the hands-on guide.
 - `SHA256SUMS` lists the checksum of every package. Ferrosky itself reads `ferrosky-release.json` and its signature to find updates; you do not need to download them. `ferrosky-app-@VERSION@-shell1.zip` updates the pages of the Android app; you do not need to download it either.
 

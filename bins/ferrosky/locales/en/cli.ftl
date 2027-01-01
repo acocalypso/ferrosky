@@ -29,7 +29,7 @@ cli-setup-start-question = Ferrosky is not running yet. Start it now, and with t
 cli-setup-not-running-unchanged = Nothing can be set up while Ferrosky is not running. Nothing was changed.
 cli-setup-cannot-start = Cannot start it. This needs administrator rights: sudo ferrosky setup. If it does not start with them either, the log tells why: journalctl -u 'ferroskyd@*'
 cli-setup-service-silent = the service does not answer; see: journalctl -u ferroskyd@{ $instance }
-cli-setup-no-terminal = no terminal to ask in; use --web on|off, --mcp on|off, --password-stdin, --indi PACKAGES, --start, or --status
+cli-setup-no-terminal = no terminal to ask in; use --web on|off, --mcp on|off, --password-stdin, --indi PACKAGES, --hotspot auto|always|off, --usb on|off, --start, or --status
 cli-setup-web-not-installed = the web interface is not installed with this daemon
 cli-setup-on = on
 cli-setup-off = off
@@ -63,6 +63,13 @@ cli-setup-indi-failed = INDI was not installed, the reason is above. Everything 
 cli-setup-indi-next = INDI is ready. Now choose your drivers in Ferrosky: open the page with your devices, then "Device not found?".
 cli-setup-indi-aur = On Arch Linux, further drivers are in the AUR as libindi-<name>, for example for HEQ5 and EQ6 mounts: paru -S libindi-eqmod
 cli-setup-indi-by-hand = Ferrosky can install INDI only on this computer and only with apt or pacman. Install it there with its package manager.
+cli-setup-hotspot-question = This computer can open its own Wi-Fi when it finds no known network after a start, for example in the field. Your phone, tablet or laptop then connects to it directly. Set this up?
+cli-setup-hotspot-impossible = This computer cannot open a hotspot from here. It needs a Linux package of Ferrosky, NetworkManager and Wi-Fi.
+cli-setup-hotspot-failed = The hotspot was not set up, the reason is above. Everything else is set. To try again: sudo ferrosky-hotspot on
+cli-setup-usb-question = This computer has no desktop that attaches USB drives. Ferrosky can do it and save pictures on the drive while it is there. Set this up?
+cli-setup-usb-impossible = USB drives cannot be set up from here. It needs a Linux package of Ferrosky.
+cli-setup-usb-failed = USB drives were not set up, the reason is above. Everything else is set. To try again: sudo ferrosky-usb on
+cli-setup-pictures = Pictures: { $folder }
 
 ## ferrosky mcp config: what to do with the printed entry
 cli-mcp-next-claude = Claude Desktop: Settings > Developer > Edit config. Paste this (if there is an "mcpServers" already, only the entry "ferrosky") and restart Claude.

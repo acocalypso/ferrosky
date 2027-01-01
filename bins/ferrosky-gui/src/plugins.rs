@@ -81,9 +81,16 @@ impl From<ClientError> for Failure {
     }
 }
 
+/// A plugin for as long as the window is open: it stays the same over restarts of the plugin and
+/// over new connections, so an open page finds its plugin again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct PluginKey(usize);
+
 /// The panels on hand.
 #[derive(Default)]
 pub(crate) struct Panels {
+    /// Id and name of every plugin that had a page, at the index of its [`PluginKey`].
+    pages: Vec<(String, String)>,
     views: Vec<(PanelId, View)>,
     last_id: u64,
     current: bool,
@@ -97,6 +104,7 @@ impl Panels {
         // Ids are never used twice, not even across connections.
         *self = Self {
             last_id: self.last_id,
+            pages: std::mem::take(&mut self.pages),
             ..Self::default()
         };
     }
@@ -137,6 +145,13 @@ impl Panels {
             let Ok(panels) = parse_panels("panels", &plugin.panels) else {
                 continue;
             };
+            if panels.iter().any(|p| p.placement == Placement::ToolsPage) {
+                let page = (plugin.id.clone(), plugin.name.clone());
+                match self.pages.iter_mut().find(|(id, _)| *id == plugin.id) {
+                    Some(known) => *known = page,
+                    None => self.pages.push(page),
+                }
+            }
             for panel in panels {
                 let same = before
                     .iter()
@@ -173,6 +188,36 @@ impl Panels {
             .iter()
             .filter(move |(_, view)| view.placement() == place)
             .map(|(id, view)| (*id, view))
+    }
+
+    /// The running plugins with a page of their own, for the rail, in the order of the plugins.
+    pub(crate) fn pages(&self) -> Vec<(PluginKey, String)> {
+        let mut found: Vec<(PluginKey, String)> = Vec::new();
+        for (_, view) in self.at(Placement::ToolsPage) {
+            let index = self.pages.iter().position(|(id, _)| id == view.plugin());
+            if let Some(key) = index.map(PluginKey)
+                && found.iter().all(|(known, _)| *known != key)
+            {
+                found.push((key, view.name().to_owned()));
+            }
+        }
+        found
+    }
+
+    /// The name of a plugin that has or had a page.
+    pub(crate) fn page_name(&self, key: PluginKey) -> &str {
+        self.pages.get(key.0).map_or("", |(_, name)| name)
+    }
+
+    /// The panels of a plugin's own page; none while it does not run.
+    pub(crate) fn page(&self, key: PluginKey) -> Vec<PanelId> {
+        let Some((plugin, _)) = self.pages.get(key.0) else {
+            return Vec::new();
+        };
+        self.at(Placement::ToolsPage)
+            .filter(|(_, view)| view.plugin() == plugin)
+            .map(|(id, _)| id)
+            .collect()
     }
 
     /// Whether a reading ended and nothing changed since.
@@ -253,5 +298,33 @@ mod tests {
         panels.loaded(Err(Failure::Refused));
         assert_eq!(ids(&panels).len(), 0);
         assert!(!panels.due());
+    }
+
+    #[test]
+    fn a_page_finds_its_plugin_again() {
+        let mut panels = Panels::default();
+        let page = |id: &str| {
+            let panel = json!({"id": "main", "title": "T", "placement": "toolsPage",
+                "items": [{"type": "text", "text": "x"}]});
+            let mut second = panel.clone();
+            second["id"] = json!("more");
+            Described::new(id, &id.to_uppercase(), vec![panel, second])
+        };
+        panels.loaded(Ok(vec![page("one"), page("two")]));
+        let pages = panels.pages();
+        let names: Vec<_> = pages.iter().map(|(_, name)| name.as_str()).collect();
+        assert_eq!(names, ["ONE", "TWO"], "one entry per plugin");
+        let two = pages[1].0;
+        assert_eq!(panels.page(two).len(), 2);
+
+        panels.loaded(Ok(vec![page("one")]));
+        assert_eq!(panels.pages().len(), 1);
+        assert_eq!(panels.page(two).len(), 0);
+        assert_eq!(panels.page_name(two), "TWO");
+
+        panels.clear();
+        panels.loaded(Ok(vec![page("two"), page("one")]));
+        assert_eq!(panels.page(two).len(), 2);
+        assert_eq!(panels.pages()[0].0, two);
     }
 }

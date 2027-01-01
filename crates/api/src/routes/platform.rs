@@ -11,7 +11,9 @@ use ferrosky_proto::{
 };
 use utoipa::OpenApi;
 
-use crate::{extract::Json, route, server::RouteTable};
+use ferrosky_proto::ProblemCode;
+
+use crate::{ApiProblem, ApiResult, extract::Json, route, server::RouteTable};
 
 /// Platform resource operations.
 #[derive(OpenApi)]
@@ -30,8 +32,14 @@ pub fn routes() -> RouteTable<CoreHandle> {
 #[utoipa::path(get, path = "/system/metrics", responses((status = 200, body = SystemMetricsDto)),
     security(("bearer" = ["read"]))
 )]
-async fn metrics(State(core): State<CoreHandle>) -> Json<SystemMetricsDto> {
-    Json(core.metrics())
+async fn metrics(State(core): State<CoreHandle>) -> ApiResult<Json<SystemMetricsDto>> {
+    // Looks whether the folder for images is there.
+    let metrics = tokio::task::spawn_blocking(move || core.metrics())
+        .await
+        .map_err(|_| {
+            ApiProblem::new(ProblemCode::Internal, "reading the metrics was interrupted")
+        })?;
+    Ok(Json(metrics))
 }
 
 /// Which optional features this server supports.
@@ -57,6 +65,7 @@ async fn capabilities(State(core): State<CoreHandle>) -> Json<SystemCapabilities
         livestack_available: true,
         plugins_available: true,
         plugin_protocol: ferrosky_proto::plugin::PLUGIN_PROTOCOL,
+        host_power: core.host_power_allowed() && ferrosky_app::power::SUPPORTED,
     })
 }
 

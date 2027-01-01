@@ -4,7 +4,7 @@
 use super::App;
 use crate::app::equipment;
 use crate::app::tests::{pump, runtime_shutdown, workstation_fixture};
-use crate::test_window::{BuildCtxOnly, RunCtx};
+use crate::test_window::{BuildCtx, BuildCtxOnly, RunCtx};
 use crate::theme::{self, Theme};
 use eframe::egui::{self, Event, Key, accesskit::Role};
 use egui_kittest::{
@@ -102,6 +102,175 @@ fn run_for(harness: &mut Harness<'_>, span: Duration) {
         harness.step();
         std::thread::sleep(Duration::from_millis(30));
     }
+}
+
+/// An Alpaca server on this computer. It lists a focuser and a switch. A rotator with the number 2
+/// is missing in its list.
+fn alpaca_server() -> std::net::SocketAddr {
+    use std::io::{BufRead, BufReader, Write};
+    const DEVICES: &str = r#"{"ErrorNumber": 0, "ErrorMessage": "", "Value": [
+        {"DeviceNumber": 0, "DeviceType": "Focuser", "DeviceName": "Attic focuser", "UniqueID": "f-1"},
+        {"DeviceNumber": 0, "DeviceType": "Switch", "DeviceName": "Attic switch", "UniqueID": "s-1"}
+    ]}"#;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let request: Vec<String> = BufReader::new(&stream)
+                .lines()
+                .map_while(Result::ok)
+                .take_while(|line| !line.is_empty())
+                .collect();
+            let (status, body) = match request.first() {
+                Some(line) if line.contains("/management/v1/configureddevices") => {
+                    ("200 OK", DEVICES)
+                }
+                Some(line) if line.contains("/api/v1/rotator/2/name") => {
+                    ("200 OK", r#"{"ErrorNumber": 0, "Value": "Attic rotator"}"#)
+                }
+                _ => ("404 Not Found", ""),
+            };
+            let _ = write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    address
+}
+
+/// Run frames until `done`, like `pump` for an app that a harness holds.
+fn run_until(
+    harness: &mut Harness<'_, &mut App>,
+    what: &str,
+    done: impl Fn(&Harness<'_, &mut App>) -> bool,
+) {
+    let started = Instant::now();
+    harness.run_steps(3);
+    while !done(harness) {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "timed out waiting for {what}"
+        );
+        harness.step();
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Open the page of `kind` with its device chooser.
+fn choose_device(harness: &mut Harness<'_, &mut App>, kind: Kind) {
+    harness.state_mut().rig_state.open_device(kind);
+    harness.run_steps(2);
+    harness.state_mut().rig_state.choosing = true;
+    run_until(harness, "the search", |harness| {
+        !harness.state().equipment.busy()
+    });
+}
+
+#[test]
+fn an_alpaca_server_added_on_a_device_page_is_searched_at_once() {
+    run_fixture(|app, _, _| {
+        let server = alpaca_server();
+        let mut initialize = true;
+        let mut harness = Harness::builder()
+            .with_size([1280.0, 1000.0])
+            .build_ctx_state(
+                move |ctx, app| {
+                    if std::mem::take(&mut initialize) {
+                        app.theme.apply(ctx);
+                        ctx.request_repaint();
+                    } else {
+                        app.show(&mut crate::test_window::root(ctx));
+                    }
+                },
+                app,
+            );
+        let found = |harness: &Harness<'_, &mut App>| harness.state().equipment.alpaca_found();
+
+        // The page of the switch has searched before the server is known.
+        choose_device(&mut harness, Kind::Switch);
+        assert_eq!(found(&harness), Vec::<String>::new());
+
+        choose_device(&mut harness, Kind::Focuser);
+        harness
+            .get_by_label("Not found? Enter an Alpaca address")
+            .click();
+        let address = |harness: &Harness<'_, &mut App>| {
+            harness
+                .query_by_role_and_label(Role::TextInput, "Server address")
+                .is_some_and(|field| !field.accesskit_node().is_disabled())
+        };
+        run_until(&mut harness, "the address field", address);
+        harness
+            .get_by_role_and_label(Role::TextInput, "Server address")
+            .focus();
+        harness.run_steps(2);
+        harness
+            .get_by_role_and_label(Role::TextInput, "Server address")
+            .type_text(&server.to_string());
+        harness.run_steps(2);
+        harness.get_by_role_and_label(Role::Button, "Add").click();
+        // Nobody presses Rescan.
+        run_until(&mut harness, "the focuser of the server", |harness| {
+            found(harness) == ["Attic focuser"]
+        });
+        harness.get_by_label_contains(&server.to_string());
+
+        // Nor on the page of another device of the same server.
+        choose_device(&mut harness, Kind::Switch);
+        run_until(&mut harness, "the switch of the server", |harness| {
+            found(harness) == ["Attic switch"]
+        });
+
+        // A device that the server does not list needs its number.
+        choose_device(&mut harness, Kind::Rotator);
+        assert_eq!(found(&harness), Vec::<String>::new());
+        for (field, text) in [
+            ("Server address", server.to_string()),
+            ("Device number", "no. 2".to_owned()),
+        ] {
+            harness
+                .get_by_role_and_label(Role::TextInput, field)
+                .focus();
+            harness.run_steps(2);
+            harness
+                .get_by_role_and_label(Role::TextInput, field)
+                .type_text(&text);
+            harness.run_steps(2);
+        }
+        harness.get_by_role_and_label(Role::Button, "Add").click();
+        run_until(&mut harness, "the rotator with its number", |harness| {
+            found(harness) == ["Attic rotator"]
+        });
+        let entry = format!("{server}/api/v1/rotator/2");
+        harness.get_by_label_contains(&entry);
+        choose_device(&mut harness, Kind::Switch);
+
+        // A removed server takes its devices with it.
+        run_until(&mut harness, "the server list", |harness| {
+            harness
+                .query_all_by_role_and_label(Role::Button, "Remove")
+                .next()
+                .is_some_and(|button| !button.accesskit_node().is_disabled())
+        });
+        harness
+            .get_all_by_role_and_label(Role::Button, "Remove")
+            .next()
+            .unwrap()
+            .click();
+        run_until(&mut harness, "the switch to go", |harness| {
+            found(harness).is_empty() && !harness.state().equipment.busy()
+        });
+
+        // The guider is chosen from a fixed list.
+        choose_device(&mut harness, Kind::Guider);
+        assert!(
+            harness
+                .query_by_label("Not found? Enter an Alpaca address")
+                .is_none()
+        );
+    });
 }
 
 #[test]

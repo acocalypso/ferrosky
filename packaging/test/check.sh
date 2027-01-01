@@ -27,6 +27,12 @@ ss -ltnp | grep 7420
 ferrosky setup --status
 pid=$(systemctl show -p MainPID --value ferroskyd@default)
 t "completions there" ls /usr/share/bash-completion/completions/ferrosky /usr/share/fish/vendor_completions.d/ferrosky.fish
+t "hotspot script runs" ferrosky-hotspot help
+t "hotspot service is valid" systemd-analyze verify ferrosky-hotspot.service
+t "no hotspot without Wi-Fi" not ferrosky-hotspot possible
+t "usb script runs" ferrosky-usb help
+t "usb service is valid" systemd-analyze verify ferrosky-usb@sda1.service
+t "power rule there" ls /usr/share/polkit-1/rules.d/50-ferrosky-host-power.rules
 t "update" put $new; tail -4 /tmp/o
 sleep 1; t "daemon answers after update" wait_up
 [ "$(systemctl show -p MainPID --value ferroskyd@default)" != "$pid" ] && ok "restarted" || no "restarted"

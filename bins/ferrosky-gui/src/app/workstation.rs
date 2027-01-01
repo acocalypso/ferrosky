@@ -61,7 +61,8 @@ impl App {
             .exact_size(width)
             .resizable(false)
             .show(root, |ui| {
-                shell::rail::show(ui, self.shell.nav, phases, language, narrow)
+                let plugins = self.plugin_panels.pages();
+                shell::rail::show(ui, self.shell.nav, phases, &plugins, language, narrow)
             });
         if let Some(action) = rail.inner {
             self.shell_action(ctx, action);

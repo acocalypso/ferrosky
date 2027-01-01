@@ -44,6 +44,8 @@ pub(crate) enum SettingsTab {
     Plugins,
     /// New versions.
     Updates,
+    /// Restart and shut down.
+    Power,
     /// Appearance of this window.
     Workstation,
     Help,
@@ -169,6 +171,7 @@ enum Update {
     Web(Box<crate::platform::web::Update>),
     Instances(Box<crate::platform::instances::Update>),
     Updates(Option<crate::platform::update::Update>),
+    Power(crate::platform::power::Answer),
     Mcp(crate::platform::mcp::Update),
     /// The panels of all running plugins.
     PluginPanels(Result<Vec<crate::plugins::Described>, crate::plugins::Failure>),
@@ -328,6 +331,7 @@ pub(super) struct App {
     incidents: IncidentsPanel,
     diagnostics: DiagnosticsPanel,
     updates: crate::platform::update::Panel,
+    power: crate::platform::power::Panel,
     /// The end of an update on this computer; it outlives a connection.
     update_steps: (
         mpsc::Sender<update_views::Step>,
@@ -343,6 +347,11 @@ pub(super) struct App {
     jog_commands: devices::CommandSlot,
     session_end: session_end::Panel,
     observatory_open: observatory_open::Panel,
+}
+
+/// The address to try first.
+fn first_address() -> String {
+    std::env::var("FERROSKY_URL").unwrap_or_else(|_| "http://127.0.0.1:7420".into())
 }
 
 impl App {
@@ -659,8 +668,7 @@ impl App {
             preference_writer: Arc::new(tokio::sync::Mutex::new(())),
             shell: shell::Shell::default(),
             prompts: prompts::Panel::default(),
-            address: std::env::var("FERROSKY_URL")
-                .unwrap_or_else(|_| "http://127.0.0.1:7420".into()),
+            address: first_address(),
             token: std::env::var("FERROSKY_TOKEN").unwrap_or_default(),
             max_texture,
             snapshot: None,
@@ -700,6 +708,7 @@ impl App {
             coach: CoachPanel::default(),
             incidents: IncidentsPanel::default(),
             diagnostics: DiagnosticsPanel::default(),
+            power: crate::platform::power::Panel::default(),
             updates: crate::platform::update::Panel::new(
                 &ferrosky_app::updates::installation::Installation::detect(),
             ),
@@ -1020,6 +1029,7 @@ impl App {
                     self.updates.apply(update);
                 }
             }
+            Update::Power(answer) => self.power.apply(answer, self.interface.language),
             Update::Mcp(update) => self.mcp.apply(update),
             Update::PluginPanels(answer) => self.plugin_panels.loaded(answer),
             Update::PluginManager(answer) => self.plugin_manager.apply(*answer),
@@ -2038,6 +2048,7 @@ impl App {
                 Area::Focus => self.focus_area(ctx, ui),
                 Area::Calibration => self.show_flats(ctx, ui),
                 Area::Capture => self.imaging(ctx, ui),
+                Area::Plugin(key) => self.plugin_page(ctx, ui, key),
             }
         });
         self.settings_poll(ctx);
@@ -2625,6 +2636,164 @@ mod tests {
                     harness.render().unwrap().save(path).unwrap();
                 }
             }
+        }
+    }
+
+    /// Writes pictures of settings pages that need a daemon to the directory set by the caller.
+    #[test]
+    #[ignore = "requires a GPU adapter and FERROSKY_SHELL_SCREENSHOTS"]
+    fn settings_screenshots() {
+        use crate::test_window::BuildCtxOnly as _;
+        use crate::ui_preferences::{Change, Language};
+        use egui_kittest::{Harness, kittest::Queryable};
+
+        let output =
+            std::path::PathBuf::from(std::env::var_os("FERROSKY_SHELL_SCREENSHOTS").unwrap());
+        std::fs::create_dir_all(&output).unwrap();
+        let (daemon, mut app, ctx, _profile, _temp) = workstation_fixture();
+        pump(&mut app, &ctx, "features", |app| app.features.plugins());
+        // Only the page may offer it: the simulator daemon keeps refusing.
+        let client = app.client.clone().unwrap();
+        let mut caps = app.runtime.block_on(client.system_capabilities()).unwrap();
+        caps.host_power = true;
+        app.features.set(caps);
+        pump(&mut app, &ctx, "plugins", |app| {
+            app.plugin_panels.read_once()
+        });
+        let panels = [("Recording", 1), ("Preview", 2)].map(|(title, n)| {
+            serde_json::json!({"id": format!("p{n}"), "title": title, "placement": "toolsPage", "items": [
+                {"type": "text", "text": "Choose the camera and the length of the recording."},
+                {"type": "button", "label": "Start", "route": "/start"}]})
+        });
+        let name = "Planetenaufnahme mit langem Namen";
+        let described = crate::plugins::Described::new("planets", name, panels.to_vec());
+        app.plugin_panels.loaded(Ok(vec![described]));
+        let plugin = app.plugin_panels.pages()[0].0;
+        for (theme, language, size) in [
+            (Theme::Day, Language::English, [1900.0, 900.0]),
+            (Theme::Dark, Language::German, [810.0, 550.0]),
+            (Theme::Night, Language::German, [810.0, 550.0]),
+        ] {
+            app.apply_interface(&ctx, Change::Theme(theme));
+            app.apply_interface(&ctx, Change::Language(language));
+            for page in [
+                Some(SettingsTab::Images),
+                Some(SettingsTab::Plugins),
+                Some(SettingsTab::Power),
+                None,
+            ] {
+                // Without a settings page: the own page of a plugin.
+                let tab = page.unwrap_or_default();
+                app.settings_tab = tab;
+                app.shell.nav.area = page.map_or(Area::Plugin(plugin), |_| Area::Settings);
+                let mut first = true;
+                let mut h = Harness::builder()
+                    .with_size(egui::Vec2::from(size))
+                    .build_ctx(|ctx| {
+                        if std::mem::take(&mut first) {
+                            app.theme.apply(ctx);
+                            ctx.request_repaint();
+                        } else {
+                            app.show(&mut crate::test_window::root(ctx));
+                        }
+                    });
+                for _ in 0..40 {
+                    h.step();
+                    std::thread::sleep(Duration::from_millis(25));
+                }
+                let what = page.map_or("Plugin".to_owned(), |tab| format!("{tab:?}"));
+                let name = format!("{theme:?}-{}-{what}", size[0]);
+                h.render()
+                    .unwrap()
+                    .save(output.join(format!("{name}.png")))
+                    .unwrap();
+                if page == Some(SettingsTab::Power) {
+                    h.get_by_label(language.t("platform-power-off")).click();
+                    h.run_steps(6);
+                    h.render()
+                        .unwrap()
+                        .save(output.join(format!("{name}-ask.png")))
+                        .unwrap();
+                }
+            }
+        }
+        runtime_shutdown(daemon, app);
+    }
+
+    /// Installs Lucky Imaging from the public catalogue, as a user does.
+    #[test]
+    #[ignore = "needs the internet and the public plugin catalogue"]
+    fn a_plugin_of_the_public_catalogue_is_installed() {
+        use super::visual_slice4::pump_render;
+        use crate::test_window::BuildCtx as _;
+        use crate::ui_preferences::Language;
+        use egui_kittest::{Harness, kittest::Queryable};
+
+        let (daemon, mut app, ctx, _profile, _temp) = workstation_fixture();
+        pump(&mut app, &ctx, "features", |app| app.features.plugins());
+        app.apply_interface(
+            &ctx,
+            crate::ui_preferences::Change::Language(Language::English),
+        );
+        app.shell.nav.area = Area::Settings;
+        app.settings_tab = SettingsTab::Plugins;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut first = true;
+            let mut h = Harness::builder()
+                .with_size(egui::vec2(1280., 900.))
+                .build_ctx_state(
+                    move |ctx, app| {
+                        if std::mem::take(&mut first) {
+                            app.theme.apply(ctx);
+                            ctx.request_repaint();
+                        } else {
+                            app.show(&mut crate::test_window::root(ctx));
+                        }
+                    },
+                    &mut app,
+                );
+            let t = |id| Language::English.t(id);
+            pump_render(&mut h, "plugin page", |h| {
+                h.query_by_label(t("plugins-refresh")).is_some()
+            });
+            h.get_by_label(t("plugins-refresh")).click();
+            pump_render(&mut h, "catalogue", |h| {
+                h.query_by_label_contains("Install version").is_some()
+            });
+            h.get_by_label_contains("Install version").click();
+            pump_render(&mut h, "question about the permissions", |h| {
+                h.query_by_role_and_label(egui::accesskit::Role::Button, "Install")
+                    .is_some()
+            });
+            h.get_by_role_and_label(egui::accesskit::Role::Button, "Install")
+                .click();
+            pump_render(&mut h, "running plugin", |h| {
+                h.query_by_label_contains(t("plugins-state-running"))
+                    .is_some()
+            });
+            pump_render(&mut h, "entry in the rail", |h| {
+                h.query_by_role_and_label(egui::accesskit::Role::Button, "Lucky imaging")
+                    .is_some()
+            });
+            h.get_by_role_and_label(egui::accesskit::Role::Button, "Lucky imaging")
+                .click();
+            pump_render(&mut h, "page of the plugin", |h| {
+                h.query_all_by_label_contains("Start preview")
+                    .next()
+                    .is_some()
+            });
+            if let Some(output) = std::env::var_os("FERROSKY_SHELL_SCREENSHOTS") {
+                let path = std::path::PathBuf::from(output).join("plugin-installed.png");
+                h.render().unwrap().save(path).unwrap();
+            }
+            let rpc = h.state().client.clone().unwrap();
+            let plugins = h.state().runtime.block_on(rpc.list_plugins()).unwrap();
+            assert_eq!(plugins.items.len(), 1);
+            assert_eq!(plugins.items[0].id, "lucky-imaging");
+        }));
+        runtime_shutdown(daemon, app);
+        if let Err(panic) = result {
+            std::panic::resume_unwind(panic);
         }
     }
 

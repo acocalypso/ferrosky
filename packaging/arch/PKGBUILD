@@ -28,6 +28,7 @@ package_ferrosky() {
     pkgdesc='Astrophotography suite: daemon for the equipment, command line and web interface'
     depends=(ca-certificates glibc gcc-libs systemd)
     optdepends=('ferrosky-gui: desktop app'
+                'polkit: restart and shut down the computer from the apps'
                 'libindi: mounts, focusers and other devices through INDI')
     install=ferrosky.install
     backup=(etc/ferrosky/setup.toml)
@@ -38,6 +39,8 @@ package_ferrosky() {
     for path in "${_gui[@]}"; do
         rm -r "${pkgdir:?}/usr/$path"
     done
+    # The mode and the group (polkitd) that the polkit package gives this folder.
+    install -d -o root -g 102 -m 750 "$pkgdir/usr/share/polkit-1/rules.d"
     install -Dm644 "$startdir/ferrosky.sysusers" "$pkgdir/usr/lib/sysusers.d/ferrosky.conf"
     install -Dm644 "$startdir/setup.toml" "$pkgdir/etc/ferrosky/setup.toml"
 }

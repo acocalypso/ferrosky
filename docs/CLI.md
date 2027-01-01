@@ -35,7 +35,7 @@ so scripts that read messages should set `FERROSKY_LANG=en`.
 
 | Command | Purpose |
 |---|---|
-| `ferrosky setup` | first steps on a computer without a screen: start the daemon, answer who may connect, set the access password, open the firewall, install the INDI server and drivers, sign in a phone. `--status` shows the state; `--web on\|off`, `--mcp on\|off`, `--password-stdin`, `--indi PACKAGES`, `--start` and `--firewall` answer without questions |
+| `ferrosky setup` | first steps on a computer without a screen: start the daemon, answer who may connect, set the access password, open the firewall, install the INDI server and drivers, set up a hotspot, attach USB drives for pictures, link the pictures in the home directory, sign in a phone. `--status` shows the state; `--web on\|off`, `--mcp on\|off`, `--password-stdin`, `--indi PACKAGES`, `--hotspot auto\|always\|off`, `--usb on\|off`, `--start` and `--firewall` answer without questions |
 | `ferrosky api list [TEXT]` | operations of the running daemon, with the scope each one needs |
 | `ferrosky api show OPERATION` | parameters and body fields; `*` marks required ones |
 | `ferrosky api call OPERATION [NAME=VALUE]...` | run an operation |

@@ -442,9 +442,11 @@ pub struct SecurityConfig {
     pub allow_from: Vec<ipnet::IpNet>,
     /// Cap every principal to read-only.
     pub read_only: bool,
-    /// Permit admin clients to request host shutdown or reboot through the OS policy.
+    /// Permit admin clients to shut down and restart this computer through the OS policy. Without
+    /// a value `ferroskyd` permits it, except with `--sim`; a core started by another program,
+    /// such as a test, never does.
     #[serde(alias = "allowHostPower")]
-    pub allow_host_power: bool,
+    pub allow_host_power: Option<bool>,
     /// Permit admin clients to set the host clock through the OS policy (Linux timedate1).
     /// Without it a time sync only installs a daemon clock offset.
     #[serde(alias = "allowHostClock")]
@@ -461,7 +463,7 @@ impl Default for SecurityConfig {
             trust_loopback: true,
             allow_from: Vec::new(),
             read_only: false,
-            allow_host_power: false,
+            allow_host_power: None,
             allow_host_clock: false,
             paired_token_expiry_days: None,
         }
@@ -476,6 +478,9 @@ pub struct PathsConfig {
     pub data_dir: Option<PathBuf>,
     /// Images root override (an `<instance>/` subdirectory is still appended).
     pub images_dir: Option<PathBuf>,
+    /// Mount point of a USB drive that takes the pictures while it is attached. The Linux service
+    /// uses `/media/ferrosky/usb` without it.
+    pub drive_dir: Option<PathBuf>,
     /// Shared claim runtime for daemons running under different service modes or users.
     pub claim_runtime_dir: Option<PathBuf>,
 }

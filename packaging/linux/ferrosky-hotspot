@@ -1,0 +1,298 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# A Wi-Fi network of its own for a computer at the telescope. Needs NetworkManager, which
+# Raspberry Pi OS, Ubuntu Desktop, Arch and most desktop systems use.
+#
+#   sudo ferrosky-hotspot on        from now on, after a start without a known network
+#   sudo ferrosky-hotspot on --always      after every start
+#   sudo ferrosky-hotspot off       never again
+#   sudo ferrosky-hotspot start     now, until the next start
+#   sudo ferrosky-hotspot stop      back to the known Wi-Fi
+#   ferrosky-hotspot status
+
+set -eu
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+case "${FERROSKY_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+    de*) german=true ;;
+    *) german=false ;;
+esac
+# nmcli translates its words, and this script reads them.
+export LC_ALL=C
+
+profile=ferrosky-hotspot
+keyfile=/etc/NetworkManager/system-connections/$profile.nmconnection
+# Not in /etc/ferrosky: that folder belongs to the daemon, and this script runs as root.
+settings=/etc/default/ferrosky-hotspot
+unit=ferrosky-hotspot.service
+address=10.42.0.1
+port=7420
+
+# say <English> <German>
+say() { if "$german"; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
+fail() { say "$1" "$2" >&2; exit 1; }
+
+usage() {
+    say 'usage: ferrosky-hotspot on [--always] [--name NAME] [--password-stdin] | off | start | stop | status' \
+        'Aufruf: ferrosky-hotspot on [--always] [--name NAME] [--password-stdin] | off | start | stop | status'
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || fail "This needs administrator rights: sudo ferrosky-hotspot $1" \
+        "Dafür braucht es Administratorrechte: sudo ferrosky-hotspot $1"
+}
+
+manager_runs() { command -v nmcli >/dev/null 2>&1 && nmcli -t general status >/dev/null 2>&1; }
+
+# The first Wi-Fi device that can open a network. One without a connection comes first.
+device() {
+    for wanted in disconnected ''; do
+        for name in $(nmcli -t -f DEVICE,TYPE,STATE device | awk -F: -v s="$wanted" '$2 == "wifi" && (s == "" || $3 == s) { print $1 }'); do
+            if [ "$(nmcli -g WIFI-PROPERTIES.AP device show "$name")" = yes ]; then
+                printf '%s\n' "$name"
+                return
+            fi
+        done
+    done
+    return 1
+}
+
+running() { nmcli -t -f NAME connection show --active | grep -qx "$profile"; }
+
+# Reachable without a hotspot: through a router, or in a known Wi-Fi.
+online() {
+    [ -n "$(ip -4 route show default 2>/dev/null)" ] ||
+        nmcli -t -f NAME,TYPE connection show --active | grep -v "^$profile:" | grep -q ':802-11-wireless$'
+}
+
+connecting() { nmcli -t -f TYPE,STATE device | grep -q '^wifi:connecting'; }
+
+value() { sed -n "s/^$1=//p" "$keyfile" 2>/dev/null | head -n 1; }
+
+mode() {
+    chosen=$(sed -n 's/^MODE=//p' "$settings" 2>/dev/null | head -n 1)
+    case "$chosen" in always) echo always ;; *) echo auto ;; esac
+}
+
+enabled() { systemctl is-enabled --quiet "$unit" 2>/dev/null; }
+
+start() {
+    [ -f "$keyfile" ] || fail 'Set the hotspot up first: sudo ferrosky-hotspot on' \
+        'Richte den Hotspot zuerst ein: sudo ferrosky-hotspot on'
+    nmcli radio wifi on
+    if command -v rfkill >/dev/null 2>&1; then rfkill unblock wifi || true; fi
+    # A device that was blocked needs a moment.
+    tries=0
+    until found=$(device); do
+        tries=$((tries + 1))
+        [ "$tries" -lt 10 ] || fail 'This computer has no Wi-Fi device that can open a network.' \
+            'Dieser Computer hat kein WLAN-Gerät, das ein eigenes Netz öffnen kann.'
+        sleep 1
+    done
+    # An active ufw would keep addresses from the guests. firewalld has its own zone for this.
+    if grep -qix 'ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
+        ufw allow in on "$found" to any port 67 proto udp >/dev/null || true
+        ufw allow in on "$found" to any port 53 >/dev/null || true
+    fi
+    nmcli --wait 30 connection up "$profile" ifname "$found" >/dev/null ||
+        fail 'The hotspot did not start. Is the country of the Wi-Fi set? On a Raspberry Pi: sudo raspi-config, Localisation Options, WLAN Country.' \
+            'Der Hotspot ist nicht gestartet. Ist das Land für das WLAN eingestellt? Auf dem Raspberry Pi: sudo raspi-config, Localisation Options, WLAN Country.'
+}
+
+access() {
+    say "  Wi-Fi name:  $(value ssid)" "  WLAN-Name:   $(value ssid)"
+    if [ -r "$keyfile" ]; then
+        say "  Password:    $(value psk)" "  Passwort:    $(value psk)"
+    fi
+    say "  In the browser:  http://$address:$port" "  Im Browser:  http://$address:$port"
+}
+
+new_password() {
+    # No letters or digits that look alike.
+    head -c 1000 /dev/urandom | tr -dc 'abcdefghjkmnpqrstuvwxyz23456789' | cut -c1-10
+}
+
+# The password has 8 to 63 characters. A backslash has a meaning in the file.
+password_fits() {
+    [ "${#1}" -ge 8 ] && [ "${#1}" -le 63 ] && ! printf '%s' "$1" | grep -q '[^ -~]\|[\\]\|^ \| $'
+}
+
+ask_password() {
+    say 'Password for the hotspot, at least 8 characters. Enter keeps the present one or makes one up:' \
+        'Passwort für den Hotspot, mindestens 8 Zeichen. Eingabetaste behält das jetzige oder denkt sich eines aus:'
+    while IFS= read -r password; do
+        if [ -z "$password" ] || password_fits "$password"; then return; fi
+        say 'It needs 8 to 63 letters, digits or signs, without umlauts and backslash:' \
+            'Es braucht 8 bis 63 Buchstaben, Ziffern oder Zeichen, ohne Umlaute und Backslash:'
+    done
+}
+
+turn_on() {
+    new_mode=auto name='' password='' from_stdin=false
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --always) new_mode=always ;;
+            --name) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; name=$2; shift ;;
+            --password-stdin) from_stdin=true ;;
+            *) usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+    need_root on
+    manager_runs || fail 'The hotspot needs NetworkManager, and it does not run on this computer.' \
+        'Der Hotspot braucht NetworkManager, und der läuft auf diesem Computer nicht.'
+    nmcli -t -f TYPE device | grep -qx wifi ||
+        fail 'This computer has no Wi-Fi.' 'Dieser Computer hat kein WLAN.'
+
+    if "$from_stdin"; then
+        IFS= read -r password || true
+        password_fits "$password" || fail 'The password needs 8 to 63 characters, without umlauts and backslash.' \
+            'Das Passwort braucht 8 bis 63 Zeichen, ohne Umlaute und Backslash.'
+    elif [ -t 0 ]; then
+        ask_password
+    fi
+    [ -n "$password" ] || password=$(value psk)
+    [ -n "$password" ] || password=$(new_password)
+    [ -n "$name" ] || name=$(value ssid)
+    [ -n "$name" ] || name="Ferrosky-$(cut -c1-4 /etc/machine-id)"
+    printf '%s' "$name" | grep -Eqx '[A-Za-z][A-Za-z0-9_.-]{0,31}' ||
+        fail 'The name needs 1 to 32 letters, digits, dots, hyphens or underscores and starts with a letter.' \
+            'Der Name braucht 1 bis 32 Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche und beginnt mit einem Buchstaben.'
+
+    # NetworkManager gives the guests their addresses with dnsmasq.
+    if ! command -v dnsmasq >/dev/null 2>&1; then
+        if command -v apt-get >/dev/null 2>&1; then
+            apt-get install -y dnsmasq-base
+        elif command -v pacman >/dev/null 2>&1; then
+            pacman -S --needed --noconfirm dnsmasq
+        fi
+        command -v dnsmasq >/dev/null 2>&1 ||
+            fail 'The program dnsmasq is missing. Install it and try again.' \
+                'Das Programm dnsmasq fehlt. Installiere es und versuche es erneut.'
+    fi
+
+    uuid=$(value uuid)
+    [ -n "$uuid" ] || uuid=$(cat /proc/sys/kernel/random/uuid)
+    # 2.4 GHz: every device knows it, and the lower 5 GHz channels are for indoor use only in Europe.
+    # autoconnect is off because NetworkManager would prefer the hotspot before it has looked for
+    # the known networks. The service decides instead.
+    cat > "$keyfile.new" <<EOF
+# Written by ferrosky-hotspot.
+[connection]
+id=$profile
+uuid=$uuid
+type=wifi
+autoconnect=false
+
+[wifi]
+mode=ap
+band=bg
+ssid=$name
+powersave=2
+
+[wifi-security]
+key-mgmt=wpa-psk
+proto=rsn;
+pairwise=ccmp;
+group=ccmp;
+pmf=1
+psk=$password
+
+[ipv4]
+method=shared
+address1=$address/24
+
+[ipv6]
+method=disabled
+EOF
+    mv -f "$keyfile.new" "$keyfile"
+    nmcli connection load "$keyfile"
+    printf '# Written by ferrosky-hotspot: auto or always\nMODE=%s\n' "$new_mode" > "$settings"
+    chmod 0644 "$settings"
+    systemctl enable --quiet "$unit"
+
+    if [ "$new_mode" = always ]; then
+        say 'The hotspot is set up. It opens after every start of this computer.' \
+            'Der Hotspot ist eingerichtet. Er öffnet sich nach jedem Start dieses Computers.'
+    else
+        say 'The hotspot is set up. It opens when this computer finds no known network after its start.' \
+            'Der Hotspot ist eingerichtet. Er öffnet sich, wenn dieser Computer nach dem Start kein bekanntes Netzwerk findet.'
+    fi
+    access
+    if running; then
+        start
+    else
+        say 'To open it now: sudo ferrosky-hotspot start (a connection over Wi-Fi ends then)' \
+            'Jetzt öffnen: sudo ferrosky-hotspot start (eine Verbindung über WLAN endet dabei)'
+    fi
+}
+
+turn_off() {
+    need_root off
+    systemctl disable --quiet "$unit" 2>/dev/null || true
+    if manager_runs && nmcli -t -f NAME connection show | grep -qx "$profile"; then
+        nmcli connection delete "$profile" >/dev/null
+    fi
+    rm -f "$keyfile" "$settings"
+    say 'The hotspot is off and its password is deleted.' 'Der Hotspot ist aus und sein Passwort gelöscht.'
+}
+
+# Called by the service after the start of the computer.
+boot() {
+    if [ "$(mode)" = auto ]; then
+        waited=0
+        # Half a minute for the known networks, longer while a connection is being made.
+        while [ "$waited" -lt 30 ] || { [ "$waited" -lt 90 ] && connecting; }; do
+            if online; then
+                say 'A known network is there, no hotspot needed.' 'Ein bekanntes Netzwerk ist da, kein Hotspot nötig.'
+                return
+            fi
+            sleep 2
+            waited=$((waited + 2))
+        done
+    fi
+    start
+    say "Hotspot $(value ssid) is open." "Hotspot $(value ssid) ist offen."
+}
+
+status() {
+    manager_runs || fail 'NetworkManager does not run on this computer, so there is no hotspot.' \
+        'NetworkManager läuft auf diesem Computer nicht, daher gibt es keinen Hotspot.'
+    if running; then say 'Hotspot: open' 'Hotspot: offen'; else say 'Hotspot: not open' 'Hotspot: nicht offen'; fi
+    if ! enabled; then
+        say 'After a start: never' 'Nach einem Start: nie'
+    elif [ "$(mode)" = always ]; then
+        say 'After a start: always' 'Nach einem Start: immer'
+    else
+        say 'After a start: without a known network' 'Nach einem Start: ohne bekanntes Netzwerk'
+    fi
+    if [ -r "$keyfile" ]; then access; fi
+}
+
+command=${1-}
+[ "$#" -eq 0 ] || shift
+case "$command" in
+    on) turn_on "$@" ;;
+    off) turn_off ;;
+    start)
+        need_root start
+        start
+        say 'The hotspot is open.' 'Der Hotspot ist offen.'
+        access
+        ;;
+    stop)
+        need_root stop
+        if running; then nmcli connection down "$profile" >/dev/null; fi
+        say 'The hotspot is closed. This computer looks for its known Wi-Fi again.' \
+            'Der Hotspot ist geschlossen. Dieser Computer sucht wieder sein bekanntes WLAN.'
+        ;;
+    status) status ;;
+    boot) need_root boot; boot ;;
+    # For `ferrosky setup`: can this computer open a hotspot at all?
+    possible) manager_runs && nmcli -t -f TYPE device | grep -qx wifi ;;
+    help | --help | -h) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

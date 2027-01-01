@@ -29,7 +29,7 @@ cli-setup-start-question = Ferrosky läuft noch nicht. Jetzt starten, und künft
 cli-setup-not-running-unchanged = Ohne laufendes Ferrosky lässt sich nichts einstellen. Nichts wurde geändert.
 cli-setup-cannot-start = Starten nicht möglich. Es braucht Administratorrechte: sudo ferrosky setup. Startet es auch damit nicht, steht der Grund im Protokoll: journalctl -u 'ferroskyd@*'
 cli-setup-service-silent = Der Dienst antwortet nicht. Siehe: journalctl -u ferroskyd@{ $instance }
-cli-setup-no-terminal = Ohne Terminal kann nicht gefragt werden. Nutze --web on|off, --mcp on|off, --password-stdin, --indi PAKETE, --start oder --status.
+cli-setup-no-terminal = Ohne Terminal kann nicht gefragt werden. Nutze --web on|off, --mcp on|off, --password-stdin, --indi PAKETE, --hotspot auto|always|off, --usb on|off, --start oder --status.
 cli-setup-web-not-installed = Zu diesem Dienst ist kein Webinterface installiert.
 cli-setup-on = an
 cli-setup-off = aus
@@ -63,6 +63,13 @@ cli-setup-indi-failed = INDI wurde nicht installiert, der Grund steht oben. Alle
 cli-setup-indi-next = INDI ist bereit. Wähle jetzt deine Treiber in Ferrosky: Öffne die Seite mit deinen Geräten und dort "Gerät wird nicht gefunden?".
 cli-setup-indi-aur = Unter Arch Linux liegen weitere Treiber im AUR und heißen libindi-<Name>, zum Beispiel für HEQ5- und EQ6-Montierungen: paru -S libindi-eqmod
 cli-setup-indi-by-hand = Ferrosky kann INDI nur auf diesem Computer und nur mit apt oder pacman installieren. Installiere es dort mit der Paketverwaltung.
+cli-setup-hotspot-question = Dieser Computer kann ein eigenes WLAN öffnen, wenn er nach dem Start kein bekanntes Netzwerk findet, zum Beispiel draußen auf dem Feld. Dein Handy, Tablet oder Laptop verbindet sich dann direkt mit ihm. Einrichten?
+cli-setup-hotspot-impossible = Hier lässt sich kein Hotspot einrichten. Dafür braucht es ein Linux-Paket von Ferrosky, NetworkManager und WLAN.
+cli-setup-hotspot-failed = Der Hotspot wurde nicht eingerichtet, der Grund steht oben. Alles andere ist eingestellt. Noch einmal versuchen: sudo ferrosky-hotspot on
+cli-setup-usb-question = Auf diesem Computer läuft kein Desktop, der USB-Sticks einhängt. Ferrosky kann das übernehmen und die Bilder auf dem Stick oder der Platte speichern, solange sie steckt. Einrichten?
+cli-setup-usb-impossible = Hier lassen sich keine USB-Sticks einrichten. Dafür braucht es ein Linux-Paket von Ferrosky.
+cli-setup-usb-failed = Die USB-Sticks wurden nicht eingerichtet, der Grund steht oben. Alles andere ist eingestellt. Noch einmal versuchen: sudo ferrosky-usb on
+cli-setup-pictures = Bilder: { $folder }
 
 ## ferrosky mcp config: what to do with the printed entry
 cli-mcp-next-claude = Claude Desktop: Einstellungen > Entwickler > Konfiguration bearbeiten. Füge das ein (gibt es dort schon "mcpServers", nur den Eintrag "ferrosky") und starte Claude neu.

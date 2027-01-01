@@ -1135,7 +1135,8 @@ expression: doc
           "exposing",
           "reading",
           "download",
-          "error"
+          "error",
+          "unknown"
         ],
         "type": "string"
       },
@@ -12908,7 +12909,8 @@ expression: doc
           "lostLock",
           "reacquiring",
           "paused",
-          "failed"
+          "failed",
+          "unknown"
         ],
         "type": "string"
       },
@@ -13234,6 +13236,16 @@ expression: doc
           "sizeBytes"
         ],
         "type": "object"
+      },
+      "ImageFolderSource": {
+        "description": "Why images go to a folder.",
+        "enum": [
+          "profile",
+          "drive",
+          "default",
+          "unknown"
+        ],
+        "type": "string"
       },
       "ImageListQuery": {
         "description": "Query of `GET /images`.",
@@ -13601,8 +13613,19 @@ expression: doc
             "type": "integer"
           },
           "directory": {
-            "description": "The folder of the active profile, or the default one.",
+            "description": "The folder new images go to now.",
             "type": "string"
+          },
+          "missing": {
+            "description": "The folder of the active profile while it cannot be used, for example because its drive is\nnot attached. Images go to `directory` until it is back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/ImageFolderSource",
+            "description": "Why they go there."
           },
           "totalBytes": {
             "description": "Total capacity of the volume.",
@@ -26418,7 +26441,8 @@ expression: doc
           "running",
           "finished",
           "failed",
-          "stopped"
+          "stopped",
+          "unknown"
         ],
         "type": "string"
       },
@@ -28330,6 +28354,10 @@ expression: doc
               "type": "string"
             },
             "type": "array"
+          },
+          "hostPower": {
+            "description": "Whether an admin client may ask this computer to shut down or restart\n(`POST /system/host/shutdown` and `/system/host/reboot`). The operating system can still\nrefuse. False on a daemon that predates this field.",
+            "type": "boolean"
           },
           "livestackAvailable": {
             "description": "Whether the daemon serves live stacking (`/livestack/*`). Always true on a daemon that\nhas it; false (the default) on a daemon that predates M14 wave 6.",

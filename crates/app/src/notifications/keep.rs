@@ -197,12 +197,12 @@ pub(super) fn page_name(report: &SessionReport) -> String {
 
 /// Save the page in the folder `Reports` of the picture folder, readable like the pictures.
 pub(super) async fn save_page(
-    images: PathBuf,
+    images: super::FolderFn,
     name: String,
     html: String,
 ) -> std::io::Result<PathBuf> {
     tokio::task::spawn_blocking(move || {
-        let folder = images.join("Reports");
+        let folder = images().join("Reports");
         std::fs::create_dir_all(&folder)?;
         let path = folder.join(name);
         let part = path.with_extension("html.part");

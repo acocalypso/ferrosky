@@ -57,18 +57,21 @@ put() {
 for binary in ferroskyd ferrosky ferrosky-gui; do
     put 0755 "$binaries/$binary" "bin/$binary"
 done
+put 0755 "$linux_dir/ferrosky-hotspot" bin/ferrosky-hotspot
+put 0755 "$linux_dir/ferrosky-usb" bin/ferrosky-usb
 for file in "$repo_dir"/assets/catalog/*; do
     put 0644 "$file" "share/ferrosky/catalog/$(basename -- "$file")"
 done
 cp -R -- "$repo_dir/web/dist" "$root/share/ferrosky/web"
 put 0644 "$linux_dir/ferroskyd@.service" 'lib/systemd/system/ferroskyd@.service'
-for unit in ferrosky-update.path ferrosky-update.service; do
+for unit in ferrosky-update.path ferrosky-update.service ferrosky-hotspot.service \
+    ferrosky-usb@.service; do
     put 0644 "$linux_dir/$unit" "lib/systemd/system/$unit"
 done
 mkdir -p -- "$root/lib/systemd/system/paths.target.wants"
 ln -s ../ferrosky-update.path "$root/lib/systemd/system/paths.target.wants/ferrosky-update.path"
 put 0644 "$linux_dir/72-ferrosky.rules" lib/udev/rules.d/72-ferrosky.rules
-put 0644 "$linux_dir/50-ferrosky-host-power.rules" share/doc/ferrosky/50-ferrosky-host-power.rules
+put 0644 "$linux_dir/50-ferrosky-host-power.rules" share/polkit-1/rules.d/50-ferrosky-host-power.rules
 put 0644 "$repo_dir/LICENSE" share/licenses/ferrosky/LICENSE
 put 0644 "$repo_dir/THIRD_PARTY_NOTICES.md" share/licenses/ferrosky/THIRD_PARTY_NOTICES.md
 put 0644 "$repo_dir/target/licences/THIRD_PARTY_LICENSES.txt" share/licenses/ferrosky/THIRD_PARTY_LICENSES.txt

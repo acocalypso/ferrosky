@@ -464,6 +464,39 @@ async fn slow_writer_back_pressures_capture() {
     assert_eq!(fx.svc.state().borrow().save_queue_len, 0);
 }
 
+/// A drive that is missing, or that is pulled out while a picture is written, costs no picture.
+#[tokio::test]
+async fn pictures_go_to_the_default_folder_when_the_chosen_one_fails() {
+    let mut fx = fixture().await;
+    std::fs::write(fx.dir.path().join("file"), "x").unwrap();
+    let gone = fx.dir.path().join("file").join("stick");
+    // Looks fine until someone writes there: no system makes a folder with so long a name.
+    let fails_late = fx.dir.path().join("x".repeat(300));
+    for (folder, seen) in [(&gone, true), (&fails_late, false)] {
+        fx.store
+            .update_settings(fx.store.active().id, |settings| {
+                settings.imaging.directory = Some(folder.clone());
+            })
+            .unwrap();
+        let chosen = fx.svc.picture_folder();
+        assert_eq!(chosen.missing.as_ref(), seen.then_some(folder));
+        fx.svc.capture(req(1), &nct()).await.unwrap();
+        let saved = next_saved(&mut fx.events).await;
+        assert!(saved.file.as_ref().unwrap().path.starts_with(fx.images()));
+        assert_eq!(fx.svc.save_failures(), 0);
+    }
+    // The drive is back.
+    let back = fx.dir.path().join("stick");
+    fx.store
+        .update_settings(fx.store.active().id, |settings| {
+            settings.imaging.directory = Some(back.clone());
+        })
+        .unwrap();
+    fx.svc.capture(req(1), &nct()).await.unwrap();
+    let saved = next_saved(&mut fx.events).await;
+    assert!(saved.file.as_ref().unwrap().path.starts_with(&back));
+}
+
 #[tokio::test]
 async fn cancelled_capture_leaves_no_record() {
     let mut fx = fixture().await;

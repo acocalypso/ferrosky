@@ -164,8 +164,10 @@ for servers shared by all profiles. The equipment panel also accepts a host and 
 HTTP(S) base URL for the active profile. Clients can read its entries with
 `GET /devices/alpaca/hosts` and replace them with an admin-scoped
 `PUT /devices/alpaca/hosts` using the same `{profileId, urls}` document.
-Profile entries work independently of UDP discovery and take effect on the next equipment
-rescan. The daemon merges results by hardware identity where a server provides one.
+An entry `<server>/api/v1/<class>/<number>`, for example
+`http://192.168.1.20:11111/api/v1/telescope/1`, names one device of a server that does not list
+its devices. Profile entries work independently of UDP discovery and take effect on the next
+equipment rescan. The daemon merges results by hardware identity where a server provides one.
 
 ```toml
 [alpaca]
@@ -807,8 +809,8 @@ topocentric for the active profile's site.
 /api/v1
   system/                 info, health, time, logs (+ live WS topic "log"), log-level (PUT, admin)
                           metrics (cpu, memory, disks, temperatures, throttling), capabilities, serial-ports
-                          shutdown | restart (daemon, admin); host/shutdown | host/reboot (admin + explicit
-                          `[security] allowHostPower = true`, via a privileged helper; off by default)
+                          shutdown | restart (daemon, admin); host/shutdown | host/reboot (admin; forbidden with
+                          `[security] allow_host_power = false` and with simulated devices)
                           instances/ {name} {name}/start|stop|access; group, group/invitations, group/join (section 12)
   openapi.json asyncapi.json docs
   ws  events
@@ -923,8 +925,8 @@ existing `settings.changed` event with pointers under `/site`.
 
 | Path | Scope | Response |
 |---|---|---|
-| GET `/system/metrics` | read | CPU load of the daemon and the host, daemon memory, total and available host memory, the folder and free space for images, and available disk and temperature readings |
-| GET `/system/capabilities` | read | Enabled equipment backends, TLS and mDNS settings, and support for metrics and serial enumeration |
+| GET `/system/metrics` | read | CPU load of the daemon and the host, daemon memory, total and available host memory, the folder and free space for images (`images.source`: `profile`, `drive` for an attached USB drive, or `default`; `images.missing`: the folder of the profile that cannot be used now), and available disk and temperature readings |
+| GET `/system/capabilities` | read | Enabled equipment backends, TLS and mDNS settings, support for metrics and serial enumeration, and `hostPower`: whether an admin can restart and shut down the computer |
 | GET `/system/serial-ports` | read | Latest scan time and interface names, connection types and available USB identifiers |
 
 Metrics refresh every two seconds. CPU usage needs two samples and can exceed 100% when
@@ -3142,7 +3144,7 @@ answer is ignored.
 **Panels.** A plugin with `[[extensions.panels]]` describes user interface as data; it never draws. A
 client reads `GET /plugins/{id}/ui` and shows every item in its own style. A panel is
 `{id, title, placement, items}` with `placement` `rigTab` (beside the devices), `imagingSide` (beside
-the image) or `toolsPage` (a page in the plugin area). At most 8 panels with 50 items each.
+the image) or `toolsPage` (a page of the plugin's own, with an entry in the navigation). At most 8 panels with 50 items each.
 
 | `type` | Fields | Shows |
 | --- | --- | --- |

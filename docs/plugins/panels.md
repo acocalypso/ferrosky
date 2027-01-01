@@ -20,7 +20,7 @@ items each.
 
 | `placement` | Where |
 | --- | --- |
-| `toolsPage` | a page of its own among the plugins |
+| `toolsPage` | a page of its own. The navigation has an entry with the name of the plugin while it runs |
 | `rigTab` | beside the devices |
 | `imagingSide` | beside the picture, for things that are used while imaging. Keep it short |
 

@@ -584,6 +584,7 @@ impl Core {
 
         let mut deps = ImagingDeps::new(manager.clone(), profiles.clone(), paths.images.clone());
         deps.clock = clock.clone();
+        deps.drive.clone_from(&paths.drive);
         deps.emitter = bus.emitter(Event::Imaging);
         let imaging = ImagingService::new(deps);
         let guider = configure_guider(
@@ -1039,7 +1040,10 @@ async fn start_notifications(
         step,
         rig,
         altitude,
-        images: imaging.images_dir().to_path_buf(),
+        images: {
+            let imaging = imaging.clone();
+            Arc::new(move || imaging.picture_folder().path)
+        },
         options: NotificationOptions::default(),
     })
     .await
@@ -1447,13 +1451,11 @@ impl CoreHandle {
         &self.0.client_data
     }
 
-    /// The latest system metrics, with the room left for images.
+    /// The latest system metrics, with the room left for images. Looks at the disk, so call it
+    /// where blocking is allowed.
     #[must_use]
     pub fn metrics(&self) -> ferrosky_proto::platform::SystemMetricsDto {
-        let profile = self.profiles().active();
-        let folder = profile.settings.imaging.directory.as_deref();
-        self.platform()
-            .metrics(folder.unwrap_or_else(|| self.imaging().images_dir()))
+        self.platform().metrics(&self.imaging().picture_folder())
     }
 
     /// Cached metrics and serial interfaces for this daemon host.
@@ -1653,6 +1655,12 @@ impl CoreHandle {
         WeakCore(Arc::downgrade(&self.0))
     }
 
+    /// Whether the configuration permits to shut down and restart this computer.
+    #[must_use]
+    pub fn host_power_allowed(&self) -> bool {
+        self.config().security.allow_host_power.unwrap_or(false)
+    }
+
     /// The instances on this computer.
     #[must_use]
     pub fn instances(&self) -> &crate::instances::Instances {
@@ -1763,8 +1771,9 @@ impl CoreHandle {
 
     /// Free space for pictures (bytes), `None` when the system does not tell.
     pub async fn picture_space(&self) -> Option<u64> {
-        let folder = self.imaging().save_dir();
+        let imaging = self.imaging().clone();
         tokio::task::spawn_blocking(move || {
+            let folder = imaging.picture_folder().path;
             // The folder appears with the first picture.
             let existing = folder.ancestors().find(|path| path.exists())?;
             Some(crate::guider::free_bytes(existing)).filter(|free| *free != u64::MAX)

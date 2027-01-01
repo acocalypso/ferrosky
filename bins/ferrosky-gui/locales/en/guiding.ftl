@@ -95,6 +95,7 @@ guiding-state-calibrating = Calibrating
 guiding-reacquiring-guide-star = Reacquiring guide star
 guiding-state-paused = Guiding paused
 guiding-state-failed = Guider needs attention
+guiding-state-unknown = Unknown
 guiding-guide-error = Guide error
 guiding-chart-fills-in-as-guider-measures-star = The chart fills in as the guider measures the star.
 guiding-time-s = Time (s)

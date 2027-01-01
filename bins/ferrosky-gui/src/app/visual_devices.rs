@@ -168,6 +168,24 @@ fn render(app: &mut App, output: &Path) {
             settle(&mut h);
             shoot(&mut h, &format!("rig-{}", kind.path()));
         }
+        // A device that the search does not find: the address of its Alpaca server.
+        h.state_mut().rig_state.open_device(Kind::Switch);
+        settle(&mut h);
+        if let Some(other) = h.query_by_label(language.t("rig-other-device")) {
+            other.click();
+            settle(&mut h);
+        }
+        if h.query_by_label(language.t("equipment-alpaca-server-address"))
+            .is_none()
+        {
+            h.get_by_label(language.t("equipment-alpaca-not-found"))
+                .click();
+            settle(&mut h);
+        }
+        h.get_by_label(language.t("equipment-alpaca-not-found"))
+            .scroll_to_me();
+        settle(&mut h);
+        shoot(&mut h, "rig-alpaca");
         h.state_mut().rig_select(Page::Add, false);
         settle(&mut h);
         for (own, view) in [(false, "rig-practice-offer"), (true, "rig-practice-on")] {

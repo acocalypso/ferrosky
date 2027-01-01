@@ -1,0 +1,161 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
+#
+# Attaches USB drives on a computer without a desktop, where nothing else does. The service
+# saves pictures on the drive while it is there, in the folder `Ferrosky`.
+#
+#   sudo ferrosky-usb on        from now on
+#   sudo ferrosky-usb off       no more
+#   sudo ferrosky-usb eject     before you pull the drive out
+#   ferrosky-usb status
+
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+case "${FERROSKY_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+    de*) german=true ;;
+    *) german=false ;;
+esac
+export LC_ALL=C.UTF-8
+
+# The rule that starts this script for a new drive. It exists while drives are attached.
+rule=/etc/udev/rules.d/73-ferrosky-usb.rules
+home=/media/ferrosky
+owner=ferrosky
+
+# say <English> <German>
+say() { if "$german"; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
+fail() { say "$1" "$2" >&2; exit 1; }
+need_root() {
+    [ "$(id -u)" = 0 ] || fail "This needs administrator rights: sudo ferrosky-usb $1" \
+        "Dafür braucht es Administratorrechte: sudo ferrosky-usb $1"
+}
+
+# The drives that are attached here: mount point and device.
+attached() {
+    findmnt -rn -o TARGET,SOURCE | awk -v home="$home/usb" '$1 == home || index($1, home "-") == 1'
+}
+
+# The disk below a device, for example sda for sda1.
+disk_of() {
+    parent=$(lsblk -no PKNAME "$1" 2>/dev/null | head -n 1)
+    printf '%s\n' "${parent:-${1##*/}}"
+}
+
+attach() {
+    device=/dev/$1
+    [ -b "$device" ] || exit 0
+    # Never the disk this computer runs from, and nothing that someone else attached.
+    for path in / /boot /boot/firmware; do
+        source=$(findmnt -no SOURCE "$path" 2>/dev/null || true)
+        if [ -b "$source" ] && [ "$(disk_of "$source")" = "$(disk_of "$device")" ]; then exit 0; fi
+    done
+    if findmnt -rn -S "$device" >/dev/null; then exit 0; fi
+    if findmnt --fstab -rn -S "$device" >/dev/null 2>&1; then exit 0; fi
+
+    kind=$(blkid -p -s TYPE -o value "$device" 2>/dev/null || true)
+    options=nosuid,nodev,noexec,noatime
+    uid=$(id -u "$owner") gid=$(id -g "$owner")
+    case "$kind" in
+        vfat) options="$options,uid=$uid,gid=$gid,umask=0002,utf8,flush" ;;
+        exfat) options="$options,uid=$uid,gid=$gid,umask=0002" ;;
+        ntfs) kind=ntfs3 options="$options,uid=$uid,gid=$gid,umask=0002" ;;
+        ext2 | ext3 | ext4 | btrfs | xfs | f2fs) ;;
+        *) say "No file system for pictures on $device." "Kein Dateisystem für Bilder auf $device."; exit 0 ;;
+    esac
+
+    # The first drive is always `usb`, so any stick works. Two at once do not meet here.
+    mkdir -p /run/ferrosky-usb
+    exec 9> /run/ferrosky-usb/lock
+    flock 9
+    place=$home/usb number=2
+    while mountpoint -q "$place"; do
+        place=$home/usb-$number number=$((number + 1))
+    done
+    mkdir -p "$place"
+    if ! mount -t "$kind" -o "$options" "$device" "$place"; then
+        rmdir "$place" 2>/dev/null || true
+        fail "$device could not be attached. Check it on another computer." \
+            "$device ließ sich nicht einhängen. Prüfe den Stick an einem anderen Rechner."
+    fi
+    pictures=$place/Ferrosky
+    if [ ! -d "$pictures" ]; then mkdir "$pictures" 2>/dev/null || true; fi
+    case "$kind" in
+        ext* | btrfs | xfs | f2fs)
+            # Linux file systems have owners of their own.
+            chown "$owner:$owner" "$pictures"
+            chmod 2775 "$pictures"
+            ;;
+    esac
+    echo "$device is attached at $place"
+}
+
+# After a drive was pulled out.
+detach() {
+    findmnt -rn -S "/dev/$1" -o TARGET | grep "^$home/usb" | while read -r place; do
+        umount -l "$place" && rmdir "$place" 2>/dev/null || true
+    done
+}
+
+turn_on() {
+    need_root on
+    id "$owner" >/dev/null 2>&1 || fail 'Install the Ferrosky package first.' 'Installiere zuerst das Paket von Ferrosky.'
+    cat > "$rule" <<'EOF'
+# Written by ferrosky-usb. The service attaches the drive and leaves when it is pulled out.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ferrosky-usb@%k.service"
+EOF
+    udevadm control --reload
+    # Drives that are there already.
+    udevadm trigger --action=change --subsystem-match=block --property-match=ID_BUS=usb
+    udevadm settle --timeout=10 || true
+    say 'USB drives are attached from now on. While one is there, Ferrosky saves the pictures on it.' \
+        'USB-Sticks und -Platten werden ab jetzt eingehängt. Solange einer steckt, speichert Ferrosky die Bilder darauf.'
+}
+
+eject() {
+    need_root eject
+    [ -n "$(attached)" ] || fail 'No USB drive is attached.' 'Es ist kein USB-Stick eingehängt.'
+    sync
+    attached | while read -r place device; do
+        umount "$place" || fail "$place is in use. Wait until the last picture is saved and try again." \
+            "$place wird gerade benutzt. Warte, bis das letzte Bild gespeichert ist, und versuche es erneut."
+        rmdir "$place" 2>/dev/null || true
+        systemctl stop --no-block "ferrosky-usb@${device##*/}.service" 2>/dev/null || true
+    done
+    say 'You can pull the drive out now.' 'Du kannst den Stick jetzt abziehen.'
+}
+
+turn_off() {
+    need_root off
+    if [ -n "$(attached)" ]; then eject; fi
+    rm -f "$rule"
+    udevadm control --reload
+    say 'USB drives are not attached any more.' 'USB-Sticks werden nicht mehr eingehängt.'
+}
+
+status() {
+    if [ -e "$rule" ]; then
+        say 'USB drives: are attached' 'USB-Sticks: werden eingehängt'
+    else
+        say 'USB drives: are not attached' 'USB-Sticks: werden nicht eingehängt'
+    fi
+    attached | while read -r place device; do
+        free=$(df -h --output=avail "$place" | tail -n 1 | tr -d ' ')
+        say "  $device at $place, $free free" "  $device in $place, $free frei"
+    done
+}
+
+command=${1-}
+case "$command" in
+    on) turn_on ;;
+    off) turn_off ;;
+    eject) eject ;;
+    status) status ;;
+    attach) need_root attach; attach "${2:?}" ;;
+    detach) need_root detach; detach "${2:?}" ;;
+    *)
+        say 'usage: ferrosky-usb on | off | eject | status' 'Aufruf: ferrosky-usb on | off | eject | status'
+        case "$command" in help | --help | -h) ;; *) exit 2 ;; esac
+        ;;
+esac

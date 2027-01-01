@@ -3,6 +3,8 @@
 settings-page-plugins = Plugins
 plugins-from-plugins = From plugins
 plugins-panel-of = From the plugin { $plugin }
+plugins-page-gone = This plugin is not running right now. Its page comes back as soon as it runs.
+plugins-page-manage = Manage plugins
 plugins-unknown-item = { $plugin } shows something here that this version of Ferrosky does not know ({ $kind }). Updating Ferrosky helps.
 plugins-no-values = No values yet.
 plugins-picture-loading = Loading { $picture } ...

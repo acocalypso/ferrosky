@@ -132,9 +132,9 @@ pub struct SaveJob {
     pub id: Uuid,
     /// The frame and metadata.
     pub image: Arc<CapturedImage>,
-    /// Images directory.
-    pub base: PathBuf,
-    /// Wanted path relative to `base`, without extension.
+    /// Folder of the profile, if it names one. The worker looks whether it can be used.
+    pub directory: Option<PathBuf>,
+    /// Wanted path below the folder, without extension.
     pub relative: String,
     /// Format.
     pub format: FileFormat,

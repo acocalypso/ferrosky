@@ -27,7 +27,8 @@ export const AREAS = [
   "system",
 ] as const;
 
-export type Area = (typeof AREAS)[number];
+/** `plugin` is the own page of a plugin (`#/plugin/<id>`); its entries come from the running plugins. */
+export type Area = (typeof AREAS)[number] | "plugin";
 
 export const ICONS: Record<Area, IconName> = {
   home: "home",
@@ -40,6 +41,7 @@ export const ICONS: Record<Area, IconName> = {
   targets: "target",
   atlas: "atlas",
   system: "info",
+  plugin: "plugin",
 };
 
 /** Areas that use the whole space below the status bar and scroll inside themselves. */
@@ -53,6 +55,7 @@ const loading = new Map<Area, Promise<Component>>();
 
 export function areaOf(segment: string | undefined): Area | null {
   if (segment === undefined) return "home";
+  if (segment === "plugin") return segment;
   return AREAS.find((area) => area === segment) ?? null;
 }
 

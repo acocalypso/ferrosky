@@ -3,6 +3,8 @@
 <script lang="ts">
   import Brand from "./Brand.svelte";
   import { t } from "$core/i18n.svelte";
+  import { pluginPages, usePanels } from "$core/plugins.svelte";
+  import { route } from "$core/router.svelte";
   import { Dialog, Icon } from "$ui";
   import { AREAS, ICONS, PRIMARY, type Area } from "./routes";
   import Settings from "./Settings.svelte";
@@ -21,6 +23,10 @@
     return () => query?.removeEventListener("change", change);
   });
 
+  // Keeps the list of plugins current on every screen.
+  usePanels("toolsPage");
+  const plugins = $derived(pluginPages());
+
   let more = $state(false);
   let settings = $state(false);
   const shown = $derived(full ? AREAS : PRIMARY);
@@ -35,10 +41,21 @@
   </a>
 {/snippet}
 
+{#snippet pluginLink(plugin: { id: string; name: string })}
+  {const here = $derived(current === "plugin" && route.segments[1] === plugin.id)}
+  <a href="#/plugin/{encodeURIComponent(plugin.id)}" title={plugin.name} aria-current={here ? "page" : undefined} onclick={() => (more = false)}>
+    <Icon name={ICONS.plugin} />
+    <span class="plugin">{plugin.name}</span>
+  </a>
+{/snippet}
+
 <nav aria-label={t("shell.navigation")}>
   <div class="brand"><Brand /></div>
   <ul>
     {#each shown as area (area)}<li>{@render link(area)}</li>{/each}
+    {#if full}
+      {#each plugins as plugin (plugin.id)}<li>{@render pluginLink(plugin)}</li>{/each}
+    {/if}
     <li>
       <button
         type="button"
@@ -56,6 +73,7 @@
 <Dialog bind:open={more} title={t("shell.more")} closeLabel={t("shell.close")}>
   <ul class="more">
     {#each rest as area (area)}<li>{@render link(area)}</li>{/each}
+    {#each plugins as plugin (plugin.id)}<li>{@render pluginLink(plugin)}</li>{/each}
   </ul>
   <h3>{t("shell.settings")}</h3>
   <Settings />
@@ -102,6 +120,16 @@
     text-decoration: none;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+
+  /* The name comes from the plugin and can be long. */
+  .plugin {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   /* Current: bar, filled background and weight, not colour alone. */

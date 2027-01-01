@@ -225,6 +225,9 @@ pub enum SequenceRunStateDto {
     Failed,
     /// Stopped by the caller.
     Stopped,
+    /// A state this version does not know. Ferrosky never sends it.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Instance name and instance id.

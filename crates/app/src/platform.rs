@@ -57,7 +57,7 @@ impl PlatformProbes {
     /// Read the latest metrics without querying the operating system. `images` is the folder of
     /// saved images.
     #[must_use]
-    pub fn metrics(&self, images: &std::path::Path) -> SystemMetricsDto {
+    pub fn metrics(&self, images: &ferrosky_imaging::PictureFolder) -> SystemMetricsDto {
         let hardware = self.hardware.borrow().clone();
         SystemMetricsDto {
             images: system_metrics::storage_of(images, hardware.as_ref()),

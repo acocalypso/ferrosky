@@ -62,6 +62,9 @@ pub enum GuiderStateKind {
     Paused,
     /// Failed; operator action needed.
     Failed,
+    /// A state this version does not know. Ferrosky never sends it.
+    #[serde(other)]
+    Unknown,
 }
 
 /// A position on the guide frame.

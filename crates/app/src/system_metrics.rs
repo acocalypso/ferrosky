@@ -5,6 +5,9 @@
 
 use std::{path::Path, time::Instant};
 
+use ferrosky_imaging::{FolderSource, PictureFolder};
+use ferrosky_proto::platform::ImageFolderSource;
+
 use ferrosky_proto::{
     Timestamp,
     platform::{
@@ -148,7 +151,7 @@ fn disk_reading(mount: &Path, total: u64, available: u64) -> Option<DiskMetricsD
 /// The volume of `directory`: the one with the longest matching mount point. A folder on a volume
 /// without readings, such as a network share, gives `None`. Never touches the disk.
 pub(crate) fn storage_of(
-    directory: &Path,
+    folder: &PictureFolder,
     hardware: Option<&HardwareMetricsDto>,
 ) -> Option<ImageStorageDto> {
     let folded = |path: &Path| {
@@ -160,7 +163,7 @@ pub(crate) fn storage_of(
             path.to_path_buf()
         }
     };
-    let wanted = folded(directory);
+    let wanted = folded(&folder.path);
     hardware?
         .disks
         .as_ref()?
@@ -168,7 +171,16 @@ pub(crate) fn storage_of(
         .filter(|disk| wanted.starts_with(folded(Path::new(&disk.mount_point))))
         .max_by_key(|disk| disk.mount_point.len())
         .map(|disk| ImageStorageDto {
-            directory: directory.to_string_lossy().into_owned(),
+            directory: folder.path.to_string_lossy().into_owned(),
+            source: match folder.source {
+                FolderSource::Profile => ImageFolderSource::Profile,
+                FolderSource::Drive => ImageFolderSource::Drive,
+                FolderSource::Default => ImageFolderSource::Default,
+            },
+            missing: folder
+                .missing
+                .as_ref()
+                .map(|path| path.to_string_lossy().into_owned()),
             total_bytes: disk.total_bytes,
             available_bytes: disk.available_bytes,
         })
@@ -219,13 +231,18 @@ mod tests {
             vec![disk(mounts[0], 1), disk(mounts[1], 2)],
             Vec::new(),
         );
-        let found = storage_of(Path::new(folder), hardware.as_ref()).unwrap();
+        let at = |path: &str| PictureFolder {
+            path: path.into(),
+            source: FolderSource::Default,
+            missing: None,
+        };
+        let found = storage_of(&at(folder), hardware.as_ref()).unwrap();
         assert_eq!(
             (found.directory.as_str(), found.available_bytes),
             (folder, 2)
         );
-        assert!(storage_of(Path::new(share), hardware.as_ref()).is_none());
-        assert!(storage_of(Path::new(folder), None).is_none());
+        assert!(storage_of(&at(share), hardware.as_ref()).is_none());
+        assert!(storage_of(&at(folder), None).is_none());
     }
 
     #[test]

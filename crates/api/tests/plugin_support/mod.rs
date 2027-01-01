@@ -171,6 +171,8 @@ impl Rig {
         paths.ensure_dirs().unwrap();
         let mut config = DaemonConfig::default();
         config.security.trust_loopback = false;
+        // No catalogue: a test never asks the network. Without its key this address counts as none.
+        config.plugins.catalog_url = Some("https://catalog.invalid/index.json".into());
         let log = logging::init(&paths, &config.log, false);
         let (tokens, admin) = TokenStore::open(&paths.tokens_file).unwrap();
         let core = Core::start(CoreOptions::new(

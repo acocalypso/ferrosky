@@ -5,6 +5,7 @@
 //! downloads, and verification against the catalogue or an uploader's key.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use ferrosky_core::CancellationToken;
 use ferrosky_plugin_meta::{
@@ -99,7 +100,11 @@ pub(crate) fn select_release<'a>(
     Ok((release, asset))
 }
 
-/// Download `url` to `dest` (through `<dest>.part`), refusing more than `max` bytes. No resume.
+/// How often a download is tried when the connection breaks.
+const DOWNLOAD_ATTEMPTS: u32 = 3;
+
+/// Download `url` to `dest` (through `<dest>.part`), refusing more than `max` bytes. No resume: a
+/// broken connection starts the file again, up to [`DOWNLOAD_ATTEMPTS`] times in all.
 pub(crate) async fn download(
     http: &reqwest::Client,
     url: &str,
@@ -107,12 +112,41 @@ pub(crate) async fn download(
     max: u64,
     cancel: &CancellationToken,
 ) -> Result<u64, PluginError> {
+    let mut attempt = 1;
+    loop {
+        let mut broken = false;
+        let result = download_once(http, url, dest, max, cancel, &mut broken).await;
+        let Err(error) = &result else { return result };
+        if !broken || attempt == DOWNLOAD_ATTEMPTS {
+            return result;
+        }
+        tracing::warn!(%error, attempt, "plugin download broke, trying again");
+        tokio::select! {
+            () = tokio::time::sleep(Duration::from_secs(u64::from(attempt))) => {}
+            () = cancel.cancelled() => return Err(PluginError::Cancelled),
+        }
+        attempt += 1;
+    }
+}
+
+/// One try of [`download`]. `broken` tells that the connection failed, not the answer of the server.
+async fn download_once(
+    http: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    max: u64,
+    cancel: &CancellationToken,
+    broken: &mut bool,
+) -> Result<u64, PluginError> {
     let fail = |e: String| PluginError::Download(format!("{url}: {e}"));
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err(fail("only http(s) URLs are allowed".into()));
     }
     let mut resp = tokio::select! {
-        r = http.get(url).send() => r.map_err(|e| fail(e.to_string()))?,
+        r = http.get(url).send() => r.map_err(|e| {
+            *broken = true;
+            fail(e.to_string())
+        })?,
         () = cancel.cancelled() => return Err(PluginError::Cancelled),
     };
     if !resp.status().is_success() {
@@ -136,7 +170,10 @@ pub(crate) async fn download(
         let mut total = 0u64;
         loop {
             let chunk = tokio::select! {
-                c = resp.chunk() => c.map_err(|e| fail(e.to_string()))?,
+                c = resp.chunk() => c.map_err(|e| {
+                    *broken = true;
+                    fail(e.to_string())
+                })?,
                 () = cancel.cancelled() => return Err(PluginError::Cancelled),
             };
             let Some(chunk) = chunk else { break };
@@ -319,6 +356,55 @@ pub(crate) fn prepare_archive(
 mod tests {
     use super::*;
     use ferrosky_plugin_meta::CatalogRelease;
+
+    /// A server that closes the connection in the middle of the first `breaks` answers.
+    fn breaking_server(
+        breaks: usize,
+        status: &'static str,
+    ) -> (String, std::thread::JoinHandle<usize>) {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/a.zip", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let mut asked = 0;
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let lines = BufReader::new(&stream).lines().map_while(Result::ok);
+                lines.take_while(|line| !line.is_empty()).for_each(drop);
+                asked += 1;
+                let body: &[u8] = if asked <= breaks { b"ha" } else { b"half" };
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: 4\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+                stream.write_all(body).unwrap();
+                if asked > breaks {
+                    break;
+                }
+            }
+            asked
+        });
+        (url, server)
+    }
+
+    #[tokio::test]
+    async fn a_broken_download_starts_again_but_a_refusal_does_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("a.zip");
+        let http = reqwest::Client::new();
+        let cancel = CancellationToken::new();
+
+        let (url, server) = breaking_server(1, "200 OK");
+        assert_eq!(download(&http, &url, &dest, 10, &cancel).await.unwrap(), 4);
+        assert_eq!(std::fs::read(&dest).unwrap(), b"half");
+        assert_eq!(server.join().unwrap(), 2);
+
+        let (url, server) = breaking_server(0, "404 Not Found");
+        let error = download(&http, &url, &dest, 10, &cancel).await.unwrap_err();
+        assert!(error.to_string().contains("404"), "{error}");
+        assert_eq!(server.join().unwrap(), 1);
+    }
 
     fn entry(releases: &[(&str, &str, u32)]) -> CatalogEntry {
         CatalogEntry {

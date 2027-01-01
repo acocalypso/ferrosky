@@ -642,6 +642,7 @@ pub(super) fn state_label(state: GuiderStateKind, language: Language) -> &'stati
         GuiderStateKind::Reacquiring => language.t("guiding-reacquiring-guide-star"),
         GuiderStateKind::Paused => language.t("guiding-state-paused"),
         GuiderStateKind::Failed => language.t("guiding-state-failed"),
+        GuiderStateKind::Unknown => language.t("guiding-state-unknown"),
     }
 }
 

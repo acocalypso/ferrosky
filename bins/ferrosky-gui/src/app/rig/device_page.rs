@@ -100,6 +100,13 @@ impl App {
                 self.rig_state.choosing = false;
             }
             output.equipment.extend(request);
+            // The guider has fixed choices and no search.
+            if kind != Kind::Guider && connecting.is_none() {
+                let free = usable && !self.equipment.busy();
+                output.discovery = self
+                    .equipment_discovery
+                    .show_alpaca(ui, free, kind, language);
+            }
         } else {
             self.equipment.failure(ui, kind);
         }

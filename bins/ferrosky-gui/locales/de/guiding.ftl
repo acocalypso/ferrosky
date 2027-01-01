@@ -95,6 +95,7 @@ guiding-state-calibrating = Kalibrierung läuft
 guiding-reacquiring-guide-star = Leitstern wird erneut gesucht
 guiding-state-paused = Guiding pausiert
 guiding-state-failed = Guider prüfen
+guiding-state-unknown = Unbekannt
 guiding-guide-error = Guiding-Abweichung
 guiding-chart-fills-in-as-guider-measures-star = Das Diagramm zeigt die ersten Messwerte, sobald der Guider den Stern erfasst.
 guiding-time-s = Zeit (s)

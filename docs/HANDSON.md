@@ -31,7 +31,7 @@ Take the file for your computer from the [release page](https://github.com/acoca
 | Android phone or tablet | `Ferrosky-<version>.apk` |
 
 Windows may warn you, because the project has no paid certificate: choose **More info**, then **Run anyway**. The steps for
-every system are in [Install Ferrosky](INSTALL.md).
+every system are in [Install Ferrosky](INSTALL.md), for the Raspberry Pi from the very beginning in [Ferrosky on the Raspberry Pi](RASPBERRY-PI.md).
 
 Your computer needs the drivers of your devices: on Windows the ASCOM Platform with the ASCOM drivers, or the drivers of the
 camera maker; on Linux INDI or the vendor libraries ([details](SDK.md)). Ferrosky finds what is installed by itself. Ferrosky also finds Alpaca devices in the network.
@@ -85,6 +85,10 @@ west on the direction pad** or the same for north and south in its settings.
 
 **A device does not appear?** Open **Device not found? INDI and Alpaca servers** in the same place. It shows the devices attached
 over USB, whether a driver for them is installed and otherwise what to install.
+
+An Alpaca server that Ferrosky does not find by itself, for example in another part of the network, is entered in the desktop app on the
+page of the device and in the browser in the list of devices under **Change**: **Not found? Enter an Alpaca address**, for example
+`192.168.1.20:11111`. Ferrosky then searches again right away.
 
 On Linux many mounts and accessories work through **INDI**:
 
@@ -156,7 +160,7 @@ Open **Capture**, set exposure and number, and choose **Capture**. A cooled came
 
 ![Capture](images/handson/gui-capture-en.webp)
 
-The pictures are in `Pictures\Ferrosky\<instance>`. Change the folder and the file names under **Settings > Saving images**.
+The pictures are in `Documents\Ferrosky\<instance>`. Change the folder and the file names under **Settings > Saving images**.
 **Course of the night** shows how sharpness, background and guiding develop, **Tilt** compares the corners.
 
 ## 12. Let a sequence run

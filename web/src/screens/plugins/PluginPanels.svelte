@@ -1,24 +1,25 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors -->
 <script lang="ts">
-  /* The panels of plugins at one place. Nothing at all while there is none. */
+  /* The panels of plugins at one place, or those of one plugin. Nothing at all while there is none. */
   import type { Placement } from "$core/panels";
   import { usePanels } from "$core/plugins.svelte";
   import { t } from "$core/i18n.svelte";
   import PluginPanel from "./PluginPanel.svelte";
 
-  let { placement }: { placement: Placement } = $props();
+  let { placement, plugin }: { placement: Placement; plugin?: string } = $props();
 
   // svelte-ignore state_referenced_locally
   const panels = usePanels(placement);
+  const list = $derived(plugin === undefined ? panels.list : panels.list.filter((view) => view.plugin === plugin));
 </script>
 
-{#if panels.list.length > 0}
+{#if list.length > 0}
   <div class={["plugin-panels", placement]}>
     {#if placement === "rigTab"}<h2>{t("plugins.fromPlugins")}</h2>{/if}
     <div class="stack">
-      {#each panels.list as view (view.key)}
-        <PluginPanel {view} level={placement === "imagingSide" ? 2 : 3} />
+      {#each list as view (view.key)}
+        <PluginPanel {view} level={placement === "rigTab" ? 3 : 2} />
       {/each}
     </div>
   </div>

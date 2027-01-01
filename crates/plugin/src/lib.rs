@@ -41,6 +41,7 @@ mod api;
 mod call;
 mod frames;
 mod host;
+mod tolerant;
 mod wire;
 
 #[cfg(test)]

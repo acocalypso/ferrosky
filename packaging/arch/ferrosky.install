@@ -20,9 +20,12 @@ post_upgrade() {
 }
 
 pre_remove() {
+    systemctl disable ferrosky-hotspot.service 2>/dev/null || true
     if [ -d /run/systemd/system ]; then
         systemctl stop ferrosky-update.path 'ferroskyd@*.service'
+        systemctl stop 'ferrosky-usb@*.service'
     fi
+    rm -f /etc/udev/rules.d/73-ferrosky-usb.rules
     local link unit
     for link in /etc/systemd/system/*.wants/ferroskyd@*.service; do
         if [ -L "$link" ]; then

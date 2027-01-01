@@ -35,6 +35,8 @@ ConfigurationDirectory=ferrosky
 # Hardening. Devices stay reachable: USB, serial and hotplug (udev netlink) need /dev and
 # AF_NETLINK, so neither PrivateDevices= nor DevicePolicy= is set.
 NoNewPrivileges=yes
+# Members of the group may delete and move pictures. Secrets have a stricter mode of their own.
+UMask=0002
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only

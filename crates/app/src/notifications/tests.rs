@@ -180,7 +180,10 @@ async fn harness_with(data: PathBuf, options: NotificationOptions, frames: bool)
             (Some("Test rig".into()), vec![camera])
         }),
         altitude: Arc::new(|_, _, times| Some(times.iter().map(|_| (45.0, None)).collect())),
-        images: data.join("images"),
+        images: {
+            let folder = data.join("images");
+            Arc::new(move || folder.clone())
+        },
         options,
     })
     .await

@@ -8,6 +8,7 @@ use crate::capture::{
     ImagingState, LiveViewFrame,
 };
 use crate::error::ImagingError;
+use crate::folder::{DriveFolder, FolderSource, PictureFolder, PictureFolders};
 use crate::gate::CaptureGate;
 use crate::history::{ImageCatalog, ImageRecord, ImageStarMetrics, StoredFile};
 use crate::metadata::{self, Snapshot};
@@ -135,6 +136,8 @@ pub struct ImagingDeps {
     pub frame_pool: FramePool,
     /// Images directory used when `imaging.directory` is unset.
     pub images_dir: PathBuf,
+    /// Folder on a USB drive that is used while one is attached and the profile names no folder.
+    pub drive: Option<DriveFolder>,
     /// Event sink.
     pub emitter: Emitter<ImagingEvent>,
     /// File writer.
@@ -155,6 +158,7 @@ impl ImagingDeps {
             clock: Arc::new(SystemClock),
             frame_pool: FramePool::new(3),
             images_dir,
+            drive: None,
             emitter: Emitter::noop(),
             writer: Arc::new(FitsFrameWriter::default()),
         }
@@ -191,7 +195,7 @@ struct Inner {
     clock: Arc<dyn Clock>,
     started_at: jiff::Timestamp,
     pool: FramePool,
-    images_dir: PathBuf,
+    folders: PictureFolders,
     emitter: Emitter<ImagingEvent>,
     writer: Arc<dyn FrameWriter>,
     catalog: ImageCatalog,
@@ -282,7 +286,10 @@ impl ImagingService {
             started_at: deps.clock.now(),
             clock: deps.clock,
             pool: deps.frame_pool,
-            images_dir: deps.images_dir,
+            folders: PictureFolders {
+                default: deps.images_dir,
+                drive: deps.drive,
+            },
             emitter: deps.emitter,
             writer: deps.writer,
             catalog: ImageCatalog::new(),
@@ -354,23 +361,20 @@ impl ImagingService {
         self.inner.save_failures.store(0, Ordering::Relaxed);
     }
 
-    /// The directory the pictures of the active profile go to.
+    /// The folder the pictures of the active profile go to now. Looks at the disk, so call it
+    /// where blocking is allowed.
     #[must_use]
-    pub fn save_dir(&self) -> PathBuf {
+    pub fn picture_folder(&self) -> PictureFolder {
+        let profile = self.inner.profiles.active();
         self.inner
-            .profiles
-            .active()
-            .settings
-            .imaging
-            .directory
-            .clone()
-            .unwrap_or_else(|| self.inner.images_dir.clone())
+            .folders
+            .choose(profile.settings.imaging.directory.as_deref())
     }
 
     /// The default directory of saved images.
     #[must_use]
     pub fn images_dir(&self) -> &std::path::Path {
-        &self.inner.images_dir
+        &self.inner.folders.default
     }
 
     /// Register a file that was written outside the save queue (a live-stack result) in the
@@ -1057,11 +1061,7 @@ impl ImagingService {
             sync: settings.imaging.sync_to_disk,
             permit,
             relative,
-            base: settings
-                .imaging
-                .directory
-                .clone()
-                .unwrap_or_else(|| self.inner.images_dir.clone()),
+            directory: settings.imaging.directory.clone(),
             format: settings.imaging.file_format,
             fits_compression: match settings.imaging.fits.compression {
                 ProfileFitsCompression::None => None,
@@ -1387,7 +1387,7 @@ async fn save_one(inner: &Arc<Inner>, job: SaveJob) {
     let SaveJob {
         id,
         image,
-        base,
+        directory,
         relative,
         format,
         fits_compression,
@@ -1400,6 +1400,7 @@ async fn save_one(inner: &Arc<Inner>, job: SaveJob) {
         return; // deleted before it was written
     }
     let writer = inner.writer.clone();
+    let folders = inner.folders.clone();
     let result = tokio::task::spawn_blocking(move || {
         let fits_compression = fits_compression.filter(|_| format == FileFormat::Fits);
         let extension = match format {
@@ -1408,19 +1409,40 @@ async fn save_one(inner: &Arc<Inner>, job: SaveJob) {
             FileFormat::Tiff => "tiff",
             FileFormat::Xisf => "xisf",
         };
-        let rel = unique_relative(&base, &relative, extension);
-        let path = base.join(&rel);
-        let size = if let Some(compression) = fits_compression {
-            writer.write_compressed_fits(&path, &image.frame, &image.meta, compression)?
-        } else if format == FileFormat::Xisf {
-            writer.write_xisf(&path, &image.frame, &image.meta, xisf_options)?
-        } else {
-            writer.write(&path, &image.frame, &image.meta, format)?
+        let write = |base: &std::path::Path| {
+            let rel = unique_relative(base, &relative, extension);
+            let path = base.join(&rel);
+            let size = if let Some(compression) = fits_compression {
+                writer.write_compressed_fits(&path, &image.frame, &image.meta, compression)?
+            } else if format == FileFormat::Xisf {
+                writer.write_xisf(&path, &image.frame, &image.meta, xisf_options)?
+            } else {
+                writer.write(&path, &image.frame, &image.meta, format)?
+            };
+            if sync {
+                sync_file(&path)?;
+            }
+            Ok::<_, std::io::Error>((rel, path, size))
         };
-        if sync {
-            sync_file(&path)?;
+        let folder = folders.choose(directory.as_deref());
+        if let Some(missing) = &folder.missing {
+            tracing::warn!(
+                wanted = %missing.display(),
+                folder = %folder.path.display(),
+                "the folder for pictures cannot be used, saving elsewhere"
+            );
         }
-        Ok::<_, std::io::Error>((rel, path, size))
+        match write(&folder.path) {
+            // The drive was pulled out or filled up. The picture is still in memory.
+            Err(error) if folder.source != FolderSource::Default => {
+                tracing::warn!(
+                    folder = %folder.path.display(),
+                    "saving failed, trying the default folder: {error}"
+                );
+                write(&folders.default).map_err(|_| error)
+            }
+            result => result,
+        }
     })
     .await;
     match result {

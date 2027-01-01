@@ -5,6 +5,7 @@
 
 use crate::config::PathsConfig;
 use directories::{ProjectDirs, UserDirs};
+use ferrosky_imaging::DriveFolder;
 use std::path::{Path, PathBuf};
 
 /// Base directories shared by all instances on a host.
@@ -16,6 +17,8 @@ pub struct Roots {
     pub data: PathBuf,
     /// Images root (`<instance>/` is appended).
     pub images: PathBuf,
+    /// Where the system attaches a USB drive for pictures (`ferrosky-usb`).
+    pub drive: Option<PathBuf>,
     /// Log root; `None` means `<data>/<instance>/logs`.
     pub logs: Option<PathBuf>,
     /// Runtime root; `None` means `<data>/<instance>/run`.
@@ -39,6 +42,8 @@ pub struct Paths {
     pub profiles: PathBuf,
     /// Image directory (`<images>/<instance>`).
     pub images: PathBuf,
+    /// Folder on a USB drive, used while one is attached.
+    pub drive: Option<DriveFolder>,
     /// Log directory.
     pub logs: PathBuf,
     /// Sequence store.
@@ -77,6 +82,7 @@ impl Roots {
             config: dir.to_path_buf(),
             data: dir.to_path_buf(),
             images: dir.join("images"),
+            drive: None,
             logs: None,
             runtime: None,
             claim_runtime: dir.to_path_buf(),
@@ -103,6 +109,10 @@ impl Roots {
         };
         if let Some(i) = &cfg.images_dir {
             roots.images.clone_from(i);
+            roots.drive = None;
+        }
+        if let Some(drive) = &cfg.drive_dir {
+            roots.drive = Some(drive.clone());
         }
         if let Some(runtime) = &cfg.claim_runtime_dir {
             roots.claim_runtime.clone_from(runtime);
@@ -118,6 +128,7 @@ impl Roots {
             config: fix(self.config),
             data: fix(self.data),
             images: fix(self.images),
+            drive: self.drive.map(fix),
             logs: self.logs.map(fix),
             runtime: self.runtime.map(fix),
             claim_runtime: fix(self.claim_runtime),
@@ -136,6 +147,14 @@ impl Roots {
             profiles: data.join("profiles"),
             sequences: data.join("sequences"),
             images: self.images.join(instance),
+            drive: self.drive.as_ref().map(|mount| DriveFolder {
+                mount: mount.clone(),
+                pictures: mount.join(if instance == "default" {
+                    "Ferrosky".to_owned()
+                } else {
+                    format!("Ferrosky-{instance}")
+                }),
+            }),
             logs: self
                 .logs
                 .as_ref()
@@ -167,9 +186,18 @@ pub fn resolve(
     Roots::resolve(cli_data_dir, cfg, service_mode).paths(instance)
 }
 
+/// A folder that people find: their documents on Windows, as with other astronomy programs, and
+/// their pictures elsewhere.
 fn pictures_default(data: &Path) -> PathBuf {
     UserDirs::new()
-        .and_then(|u| u.picture_dir().map(|p| p.join("Ferrosky")))
+        .and_then(|user| {
+            let folder = if cfg!(windows) {
+                user.document_dir()
+            } else {
+                user.picture_dir()
+            };
+            folder.map(|folder| folder.join("Ferrosky"))
+        })
         .unwrap_or_else(|| data.join("images"))
 }
 
@@ -179,6 +207,7 @@ fn service_roots() -> Roots {
         config: PathBuf::from("/etc/ferrosky"),
         data: PathBuf::from("/var/lib/ferrosky"),
         images: PathBuf::from("/var/lib/ferrosky/images"),
+        drive: Some(PathBuf::from("/media/ferrosky/usb")),
         logs: Some(PathBuf::from("/var/log/ferrosky")),
         runtime: Some(PathBuf::from("/run/ferrosky")),
         claim_runtime: PathBuf::from("/run/ferrosky"),
@@ -193,7 +222,13 @@ fn service_roots() -> Roots {
     Roots {
         config: base.clone(),
         data: base.join("data"),
-        images: base.join("images"),
+        // A service has no documents of its own, and people do not find `ProgramData`. Windows lets
+        // services write to the public documents.
+        images: std::env::var_os("PUBLIC")
+            .map_or_else(|| PathBuf::from(r"C:\Users\Public"), PathBuf::from)
+            .join("Documents")
+            .join("Ferrosky"),
+        drive: None,
         logs: None,
         runtime: None,
         claim_runtime: base.join("run"),
@@ -207,6 +242,7 @@ fn service_roots() -> Roots {
         config: base.clone(),
         data: base.join("data"),
         images: base.join("images"),
+        drive: None,
         logs: None,
         runtime: None,
         claim_runtime: base.join("run"),
@@ -224,6 +260,7 @@ fn platform_roots(service_mode: bool) -> Roots {
         Roots {
             config: pd.config_dir().to_path_buf(),
             images: pictures_default(&data),
+            drive: None,
             runtime,
             claim_runtime,
             logs: None,
@@ -325,6 +362,7 @@ mod tests {
             data_dir: Some("cfgdata".into()),
             images_dir: Some("pics".into()),
             claim_runtime_dir: Some("shared-claims".into()),
+            drive_dir: None,
         };
         let p = resolve("x", None, &cfg, false);
         assert_eq!(p.data, absolute("cfgdata").join("x"));

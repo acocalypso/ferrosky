@@ -14,7 +14,7 @@ use crate::{
     sensors,
     transport::{AlpacaClient, ConfiguredDevice, DeviceAddress, Endpoint},
 };
-use ferrosky_ascom_model::DeviceType;
+use ferrosky_ascom_model::{AscomError, DeviceType};
 use ferrosky_core::{
     error::{DeviceError, DeviceResult, ErrorKind},
     kind::DeviceKind,
@@ -40,7 +40,8 @@ use uuid::Uuid;
 pub struct AlpacaConfig {
     /// Use Alpaca IPv4 broadcast discovery.
     pub discover: bool,
-    /// HTTP(S) base URLs of servers to use directly.
+    /// HTTP(S) base URLs of servers to use directly. `<server>/api/v1/<class>/<number>` names one
+    /// device of a server that does not list its devices.
     pub direct: Vec<String>,
     /// HTTP timeout in milliseconds, including the response body. Images and slow commands get
     /// at least 100 seconds.
@@ -130,10 +131,19 @@ impl AlpacaProvider {
             return Ok(Vec::new());
         };
         let cancel = CancellationToken::new();
-        let mut servers = self.endpoints.clone();
+        let mut configured = self.endpoints.clone();
         if let Some(endpoints) = &self.profile_endpoints {
-            servers.extend(endpoints());
+            configured.extend(endpoints());
         }
+        let mut servers = Vec::new();
+        let mut single = Vec::new();
+        for endpoint in configured {
+            match DeviceAddress::from_endpoint(&endpoint) {
+                Some(device) => single.push(device),
+                None => servers.push(endpoint),
+            }
+        }
+        let alone = servers.is_empty() && single.is_empty();
         let direct: HashSet<_> = servers.iter().cloned().collect();
         if self.discover {
             match discovery::discover_ipv4(
@@ -149,13 +159,13 @@ impl AlpacaProvider {
                         .into_iter()
                         .filter_map(|addr| Endpoint::from_socket(addr).ok()),
                 ),
-                Err(error) if servers.is_empty() => return Err(error),
+                Err(error) if alone => return Err(error),
                 Err(_) => {}
             }
         }
         servers.sort_by(|left, right| left.url().as_str().cmp(right.url().as_str()));
         servers.dedup();
-        let result = futures::stream::iter(servers)
+        let listed = futures::stream::iter(servers)
             .map(|endpoint| {
                 let cancel = &cancel;
                 async move {
@@ -177,9 +187,17 @@ impl AlpacaProvider {
                 }
             })
             .buffered(8)
-            .collect::<Vec<_>>()
-            .await;
-        let listings = if self.discover {
+            .collect::<Vec<_>>();
+        // At the same time: both waits together would take longer than a whole scan may.
+        let named = futures::stream::iter(single)
+            .filter(|device| std::future::ready(device.device_type == device_type))
+            .map(|device| self.single_device(device, &cancel))
+            .buffered(8)
+            .collect::<Vec<_>>();
+        let (result, mut named) = futures::join!(listed, named);
+        // A server that does list its devices knows more about them.
+        named.retain(|(device, _)| !lists(&result, device));
+        let mut listings: Vec<_> = if self.discover {
             let local = local_addresses(&result).await;
             fold_local_aliases(
                 result,
@@ -190,7 +208,50 @@ impl AlpacaProvider {
         } else {
             result.into_iter().map(Listing::plain).collect()
         };
+        listings.extend(
+            named
+                .into_iter()
+                .map(|(device, answer)| Listing::plain((device.endpoint, answer))),
+        );
         self.record(kind, device_type, listings)
+    }
+
+    /// Ask a device that was configured by its number for its name.
+    async fn single_device(
+        &self,
+        device: DeviceAddress,
+        cancel: &CancellationToken,
+    ) -> (DeviceAddress, DeviceResult<Vec<ConfiguredDevice>>) {
+        let name = tokio::time::timeout(
+            LIST_TIMEOUT,
+            self.client.get::<String>(&device, "name", &[], cancel),
+        )
+        .await
+        .unwrap_or_else(|_| {
+            Err(DeviceError::new(
+                ErrorKind::Timeout,
+                "Alpaca device did not answer in time",
+            ))
+        });
+        let type_name = device.device_type.name();
+        let name = match name {
+            Ok(name) if !name.trim().is_empty() => Ok(name),
+            // Some drivers tell their name only when they are connected.
+            Err(error) if !answered(&error) => Err(error),
+            _ => Ok(format!("{type_name} {}", device.number)),
+        };
+        if let Err(error) = &name {
+            tracing::info!(server = %device.endpoint.url(), %error, "no Alpaca device");
+        }
+        let found = name.map(|name| {
+            vec![ConfiguredDevice {
+                name,
+                type_name: type_name.to_owned(),
+                number: device.number,
+                unique_id: None,
+            }]
+        });
+        (device, found)
     }
 
     /// Turn the answers of one scan into the listed descriptors and remember how to reach
@@ -256,9 +317,22 @@ impl AlpacaProvider {
         drop(aliases);
         let mut known = self.known.write();
         known.retain(|_, address| address.device_type != device_type);
+        let mut names = HashMap::<String, usize>::new();
+        for (descriptor, _) in found.values() {
+            *names.entry(descriptor.name.clone()).or_default() += 1;
+        }
         Ok(found
             .into_values()
-            .map(|(descriptor, address)| {
+            .map(|(mut descriptor, address)| {
+                // Devices of the same name can only be told apart by their address.
+                if names.get(&descriptor.name).is_some_and(|count| *count > 1) {
+                    descriptor.display_name = format!(
+                        "{} ({} #{})",
+                        descriptor.name,
+                        host_port(&address.endpoint),
+                        address.number
+                    );
+                }
                 known.insert(descriptor.id.clone(), address);
                 descriptor
             })
@@ -274,6 +348,38 @@ impl AlpacaProvider {
                 .map(|alias| alias.address.clone())
         })
     }
+}
+
+/// Whether the server of `device` lists it.
+fn lists<E>(
+    answers: &[(Endpoint, Result<Vec<ConfiguredDevice>, E>)],
+    device: &DeviceAddress,
+) -> bool {
+    answers.iter().any(|(endpoint, devices)| {
+        *endpoint == device.endpoint
+            && devices.as_ref().is_ok_and(|devices| {
+                devices.iter().any(|listed| {
+                    listed.device_type() == Some(device.device_type)
+                        && listed.number == device.number
+                })
+            })
+    })
+}
+
+/// Whether the error came from the driver, so that the device is there.
+fn answered(error: &DeviceError) -> bool {
+    error.kind != ErrorKind::InvalidArgument
+        && std::error::Error::source(error)
+            .and_then(|source| source.downcast_ref::<AscomError>())
+            .is_some()
+}
+
+/// Host and port of an endpoint, for display.
+fn host_port(endpoint: &Endpoint) -> String {
+    let url = endpoint.url();
+    let host = url.host_str().unwrap_or_default();
+    url.port()
+        .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"))
 }
 
 /// Literal IP address and port of an endpoint URL.

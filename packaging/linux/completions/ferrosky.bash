@@ -2683,7 +2683,7 @@ _ferrosky() {
             return 0
             ;;
         ferrosky__subcmd__setup)
-            opts="-h --web --mcp --start --firewall --password-stdin --indi --status --instance --url --token --ca --help"
+            opts="-h --web --mcp --start --firewall --password-stdin --indi --hotspot --usb --status --instance --url --token --ca --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -2699,6 +2699,14 @@ _ferrosky() {
                     ;;
                 --indi)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --hotspot)
+                    COMPREPLY=($(compgen -W "auto always off" -- "${cur}"))
+                    return 0
+                    ;;
+                --usb)
+                    COMPREPLY=($(compgen -W "on off" -- "${cur}"))
                     return 0
                     ;;
                 --instance)

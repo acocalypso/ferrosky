@@ -821,7 +821,7 @@ impl LivestackService {
             )
         };
         let reference = reference.ok_or(LivestackError::NoStack(id))?;
-        let dir = self.shared.imaging.images_dir().join("livestack");
+        let dir = self.shared.imaging.picture_folder().path.join("livestack");
         let stem = file_stem(name, &session, snap.frames);
         let planes = split_planes(&snap);
         let tags: &[&str] = if planes.len() == 3 {

@@ -5,6 +5,7 @@
 
 //! Limits of the camera rotator.
 
+use ferrosky_core::units::Angle;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -39,12 +40,12 @@ impl RotatorSettings {
     #[must_use]
     pub fn reachable(&self, mechanical_deg: f64) -> f64 {
         let sector = match self.range {
-            RotatorRange::Full => return mechanical_deg.rem_euclid(360.0),
+            RotatorRange::Full => return full_circle(mechanical_deg),
             RotatorRange::Half => 180.0,
             RotatorRange::Quarter => 90.0,
         };
         let from_start = (mechanical_deg - self.range_start_deg).rem_euclid(sector);
-        (self.range_start_deg + from_start).rem_euclid(360.0)
+        full_circle(self.range_start_deg + from_start)
     }
 
     pub(crate) fn validate(&self, p: &str, out: &mut Vec<Violation>) {
@@ -58,11 +59,32 @@ impl RotatorSettings {
     }
 }
 
+/// `degrees` in `[0, 360)`, also for a tiny negative angle, which `rem_euclid` rounds up to 360.
+fn full_circle(degrees: f64) -> f64 {
+    Angle::from_deg(degrees).wrap_0_360().deg()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     // Cases of N.I.N.A.'s RotatorVMTest.
+    #[test]
+    fn a_tiny_negative_angle_is_zero_and_not_360() {
+        for range in [
+            RotatorRange::Full,
+            RotatorRange::Half,
+            RotatorRange::Quarter,
+        ] {
+            let settings = RotatorSettings {
+                range,
+                ..RotatorSettings::default()
+            };
+            let angle = settings.reachable(-1e-15);
+            assert!((0.0..360.0).contains(&angle), "{range:?}: {angle}");
+        }
+    }
+
     #[test]
     fn a_limited_range_frames_the_same_field() {
         for (range, start, angle, expected) in [

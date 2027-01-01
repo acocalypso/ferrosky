@@ -78,6 +78,8 @@ No level promises that a plugin is free of faults. It is a program with the righ
 
 - Follow [semantic versioning](https://semver.org). A published version never changes; publish a new one.
 - Raise the lower limit of `ferrosky` only when you need something new. The API and the protocol of version 1 only
-  grow, so a plugin keeps working with later versions.
+  grow, so a plugin keeps working with later versions. Later versions can add values to an enum, for example a new
+  state of the camera. From `ferrosky-plugin` 0.2.60 on, such a value arrives as `Unknown`, as `None`, or is left
+  out of its list, and the rest of the answer stays readable. Treat an unknown state as "not ready".
 - Users can return to the version before. Files in `data_dir()` should therefore stay readable for it.
 - Settings and saved sequences outlive an update, see [schemas](manifest.md#schemas).

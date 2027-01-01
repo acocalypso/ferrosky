@@ -21,6 +21,7 @@ pub(crate) mod top_bar;
 pub(crate) use toast::Toasts;
 
 use crate::i18n::tr;
+use crate::plugins::PluginKey;
 use crate::theme;
 use crate::theme::components::{Status, TitleLevel, title};
 use crate::ui_preferences::Language;
@@ -28,7 +29,8 @@ use eframe::egui;
 use ferrosky_proto::Uuid;
 use std::time::Instant;
 
-/// A destination of the rail. All but Atlas follow the night; Settings sits in the footer.
+/// A destination of the rail. All but Atlas follow the night; the pages of plugins come after them
+/// and Settings sits in the footer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Area {
     /// Session checklist and the way into every phase.
@@ -51,6 +53,8 @@ pub(crate) enum Area {
     Sequence,
     /// The flat wizard.
     Calibration,
+    /// The own page of a plugin. Its name comes from the plugin.
+    Plugin(PluginKey),
     /// Workstation and profile settings.
     Settings,
 }
@@ -69,7 +73,7 @@ impl Area {
         Self::Calibration,
     ];
 
-    /// Name in the rail and the area header.
+    /// Name in the rail and the area header. A plugin's own name is not known here.
     pub(crate) fn label(self, language: Language) -> &'static str {
         match self {
             Self::Tonight => language.t("shell-tonight"),
@@ -82,6 +86,7 @@ impl Area {
             Self::Capture => language.t("shell-capture"),
             Self::Sequence => language.t("shell-sequence"),
             Self::Calibration => language.t("shell-calibration"),
+            Self::Plugin(_) => language.t("settings-page-plugins"),
             Self::Settings => language.t("shell-settings"),
         }
     }

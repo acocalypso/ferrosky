@@ -3,6 +3,7 @@
 
 //! The REST and WebSocket API of the daemon that started the plugin.
 
+use crate::tolerant;
 use ferrosky_proto::{ClientMsg, EventFrame, Job, JobState, Problem, ServerControl, SubscribeMsg};
 use futures::{SinkExt, StreamExt};
 use reqwest::Method;
@@ -127,7 +128,7 @@ impl Api {
         if status.is_success() {
             return Ok(bytes);
         }
-        Err(match serde_json::from_slice(&bytes) {
+        Err(match tolerant::from_slice(&bytes) {
             Ok(problem) => ApiError::Refused(Box::new(problem)),
             Err(_) => ApiError::Status(status.as_u16()),
         })
@@ -142,7 +143,7 @@ impl Api {
         let bytes = self.call(method, path, body, false).await?;
         // `204` has no body: `null` fits `Value` and `()`.
         let text: &[u8] = if bytes.is_empty() { b"null" } else { &bytes };
-        Ok(serde_json::from_slice(text)?)
+        Ok(tolerant::from_slice(text)?)
     }
 
     /// Read something.
@@ -208,7 +209,7 @@ impl Api {
         let path = format!("/jobs/{}", job.id);
         let mut job = job.clone();
         while !job.state.is_terminal() {
-            job = serde_json::from_slice(&self.call(Method::GET, &path, None, true).await?)?;
+            job = tolerant::from_slice(&self.call(Method::GET, &path, None, true).await?)?;
         }
         if job.state == JobState::Succeeded {
             Ok(job)
@@ -304,7 +305,7 @@ impl Events {
             };
             match socket.next().await {
                 Some(Ok(Message::Text(text))) => {
-                    if let Ok(event) = serde_json::from_str::<EventFrame>(&text) {
+                    if let Ok(event) = tolerant::from_slice::<EventFrame>(text.as_bytes()) {
                         self.last = Some(event.seq);
                         return event;
                     }

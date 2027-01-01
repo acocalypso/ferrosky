@@ -17,7 +17,7 @@ const LIST_FROM: f32 = 640.0;
 
 impl SettingsTab {
     /// Every page in list order.
-    pub(crate) const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::SiteTime,
         Self::Telescope,
         Self::Images,
@@ -32,6 +32,7 @@ impl SettingsTab {
         Self::Mcp,
         Self::Plugins,
         Self::Updates,
+        Self::Power,
         Self::Workstation,
         Self::Help,
     ];
@@ -53,6 +54,7 @@ impl SettingsTab {
             Self::Mcp => "settings-page-mcp",
             Self::Plugins => "settings-page-plugins",
             Self::Updates => "settings-page-updates",
+            Self::Power => "settings-page-power",
             Self::Workstation => "shell-appearance",
             Self::Help => "shell-help",
         })
@@ -168,6 +170,31 @@ impl App {
         });
     }
 
+    /// Settings > Restart and shut down.
+    fn power_settings(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        use crate::platform::power::{Link, Reach};
+        let context = self.settings_context();
+        let link = Link {
+            reach: if !context.connected {
+                Reach::Nothing
+            } else if self.features.host_power() {
+                Reach::Computer
+            } else {
+                Reach::Ferrosky
+            },
+            local: context.local,
+            busy: self.snapshot.as_ref().is_some_and(|s| s.active_work),
+        };
+        if let Some(action) = self.power.show(ui, self.interface.language, link)
+            && let Some(client) = self.client.clone()
+        {
+            self.dispatch(
+                ctx,
+                async move { Update::Power(action.execute(client).await) },
+            );
+        }
+    }
+
     fn settings_page(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         let language = self.interface.language;
         match self.settings_tab {
@@ -226,6 +253,9 @@ impl App {
                 }
                 if self.settings_tab == SettingsTab::Updates {
                     self.updates_settings(ctx, ui);
+                }
+                if self.settings_tab == SettingsTab::Power {
+                    self.power_settings(ctx, ui);
                 }
                 if self.settings_tab == SettingsTab::Mcp {
                     self.mcp_settings(ctx, ui);

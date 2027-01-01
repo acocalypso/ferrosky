@@ -125,7 +125,7 @@ test.describe("plugin panels", () => {
       for (const [hash, id] of [
         ["equipment", "rig"],
         ["capture", "image"],
-        ["system/plugins", "tools"],
+        ["plugin/framering", "tools"],
       ]) {
         await page.goto(`${daemon.url}/#/${hash}`);
         const panel = page.getByRole("region", { name: `Framing ${id}` });
@@ -147,9 +147,45 @@ test.describe("plugin panels", () => {
     });
   }
 
+  test("a plugin with a page has an entry in the navigation", async ({ page }) => {
+    await fakePlugin(page);
+    const entry = page.getByRole("link", { name: `Frame Ring ${LONG}` });
+    const shot = async (name: string) => {
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/plugins-entry-${name}.png` });
+    };
+    for (const [width, height] of [
+      [1280, 800],
+      [1000, 700],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${daemon.url}/#/`);
+      await entry.click();
+      await expect(page).toHaveURL(/#\/plugin\/framering$/);
+      await expect(entry).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Frame Ring");
+      await expect(page.getByRole("region", { name: "Framing tools" })).toBeVisible();
+      expect(await overflow(page)).toEqual([]);
+      await shot(`${width}`);
+    }
+    // A phone has it behind "More", like the other areas that do not fit.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${daemon.url}/#/`);
+    await page.getByRole("button", { name: "More" }).click();
+    await expect(entry).toBeVisible();
+    await shot("390");
+    await entry.click();
+    await expect(page.getByRole("region", { name: "Framing tools" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // A page of a plugin that does not run says so and leads on.
+    await page.goto(`${daemon.url}/#/plugin/other`);
+    await expect(page.getByText("This plugin is not running right now")).toBeVisible();
+    await page.getByRole("button", { name: "Manage plugins" }).click();
+    await expect(page).toHaveURL(/#\/system\/plugins$/);
+  });
+
   test("a button asks first and a form sends every field", async ({ page }) => {
     const writes = await fakePlugin(page);
-    await page.goto(`${daemon.url}/#/system/plugins`);
+    await page.goto(`${daemon.url}/#/plugin/framering`);
     const panel = page.getByRole("region", { name: "Framing tools" });
     await panel.getByRole("button", { name: "Reset" }).click();
     await expect(page.getByRole("dialog")).toContainText("Forget the angle?");
@@ -174,7 +210,7 @@ test.describe("plugin panels", () => {
       const response = await route.fetch();
       await json(route, { ...((await response.json()) as object), scope: "read" });
     });
-    await page.goto(`${daemon.url}/#/system/plugins`);
+    await page.goto(`${daemon.url}/#/plugin/framering`);
     const panel = page.getByRole("region", { name: "Framing tools" });
     await expect(panel.getByRole("button", { name: "Apply" })).toHaveAttribute("aria-disabled", "true");
     await expect(panel.getByRole("button", { name: "Reset" })).toHaveAttribute("aria-disabled", "true");

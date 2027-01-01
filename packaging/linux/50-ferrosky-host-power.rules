@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Christian Wöhrle and the Ferrosky contributors
 
+// Lets the service shut down and restart the computer when an admin asks for it in an app.
+// Switch it off with `[security] allow_host_power = false` in ferroskyd.toml.
 polkit.addRule(function (action, subject) {
-    if (subject.user === "ferrosky" &&
-        (action.id === "org.freedesktop.login1.power-off" ||
-         action.id === "org.freedesktop.login1.reboot")) {
+    // The second form applies while someone is logged in, for example over SSH.
+    const allowed = [
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-multiple-sessions",
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-multiple-sessions"
+    ];
+    if (subject.user === "ferrosky" && allowed.includes(action.id)) {
         return polkit.Result.YES;
     }
 });

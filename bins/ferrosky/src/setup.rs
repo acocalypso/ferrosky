@@ -22,7 +22,9 @@ use crate::daemon::{Host, NotRunning, block_on};
 use crate::i18n::{Language, say};
 use crate::{password, qr};
 
+mod hotspot;
 mod indi;
+mod pictures;
 
 /// How long a daemon that was just started may take to answer.
 const START: Duration = Duration::from_secs(40);
@@ -49,8 +51,14 @@ pub(super) struct Setup {
     /// `indi-eqmod,indi-gphoto`. `server` installs the server with its own drivers only (Linux).
     #[arg(long, value_delimiter = ',', value_name = "PACKAGES")]
     indi: Vec<String>,
+    /// Open a Wi-Fi network of its own after a start without a known network, always or never (Linux).
+    #[arg(long, value_enum)]
+    hotspot: Option<hotspot::When>,
+    /// Attach USB drives and save pictures on them while they are there (Linux without a desktop).
+    #[arg(long, value_enum)]
+    usb: Option<Switch>,
     /// Only show the current state.
-    #[arg(long, conflicts_with_all = ["web", "mcp", "start", "firewall", "password_stdin", "indi"])]
+    #[arg(long, conflicts_with_all = ["web", "mcp", "start", "firewall", "password_stdin", "indi", "hotspot", "usb"])]
     status: bool,
     #[command(flatten)]
     host: Host,
@@ -300,8 +308,12 @@ fn offer_firewall(
 )]
 pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     let language = Language::detect();
-    let given =
-        args.web.is_some() || args.mcp.is_some() || args.password_stdin || !args.indi.is_empty();
+    let given = args.web.is_some()
+        || args.mcp.is_some()
+        || args.password_stdin
+        || args.hotspot.is_some()
+        || args.usb.is_some()
+        || !args.indi.is_empty();
     let asks = !given && !args.status && std::io::stdin().is_terminal();
     if !given && !asks && !args.status && !args.start {
         bail!(say!(language, "cli-setup-no-terminal"));
@@ -325,6 +337,13 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
             let _ = write!(text, "\n{line}");
         }
         return Ok(text);
+    }
+
+    if args.hotspot.is_some() && args.host.url.is_some() {
+        bail!(say!(language, "cli-setup-hotspot-impossible"));
+    }
+    if args.usb.is_some() && args.host.url.is_some() {
+        bail!(say!(language, "cli-setup-usb-impossible"));
     }
 
     let want = |switch: Option<Switch>, question: &str, default: bool| match switch {
@@ -384,10 +403,27 @@ pub(super) fn run(args: &Setup) -> anyhow::Result<String> {
     } else {
         None
     };
+    if args.host.url.is_none() {
+        hotspot::offer(language, asks && headless, args.hotspot)?;
+        let usb = args.usb.map(|switch| switch == Switch::On);
+        pictures::offer_usb(language, asks && headless, usb)?;
+    }
+    let pictures = if args.host.url.is_none() {
+        pictures::link_in_home(&args.host.instance)
+    } else {
+        None
+    };
 
     let mut text = summary(language, &web, &mcp, access.password_set);
     if indi_here && let Some((line, _)) = indi::state(language, &client) {
         let _ = write!(text, "\n{line}");
+    }
+    if let Some(link) = pictures {
+        let _ = write!(
+            text,
+            "\n{}",
+            say!(language, "cli-setup-pictures", folder = link)
+        );
     }
     if let Some(next) = indi_next {
         let _ = write!(text, "\n\n{next}");

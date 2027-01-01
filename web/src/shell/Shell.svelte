@@ -5,6 +5,7 @@
   import { tick, untrack } from "svelte";
   import { daemonUrl } from "$core/daemon";
   import { problemText, t } from "$core/i18n.svelte";
+  import { pluginName } from "$core/plugins.svelte";
   import { route } from "$core/router.svelte";
   import { session } from "$core/session.svelte";
   import { Button, EmptyState, ErrorState, Icon, IconButton, Skeleton } from "$ui";
@@ -17,7 +18,8 @@
   import StatusBar from "./StatusBar.svelte";
 
   const area = $derived(areaOf(route.segments[0]));
-  const title = $derived(area ? t(`shell.area.${area}`) : t("shell.notFound"));
+  const plugin = $derived(area === "plugin" ? (route.segments[1] ?? "") : "");
+  const title = $derived(area ? (pluginName(plugin) ?? t(`shell.area.${area}`)) : t("shell.notFound"));
   const fills = $derived(area !== null && FILLS.includes(area));
   const instance = $derived(session.info?.instance.name ?? "");
   let heading: HTMLHeadingElement | undefined = $state();
@@ -68,7 +70,7 @@
   <main class={{ fills }}>
     <h1 bind:this={heading} tabindex="-1" class={{ "sr-only": fills }}>{title}</h1>
     {#if area}
-      {#key `${area} ${attempt}`}
+      {#key `${area} ${plugin} ${attempt}`}
         {#await screen(area)}
           <Skeleton label={t("shell.loading")} />
         {:then Screen}

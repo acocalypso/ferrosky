@@ -366,7 +366,8 @@ pub(crate) fn blank_status() -> MountStatus {
 fn guider_state(kind: GuiderStateKind) -> GuiderState {
     match kind {
         GuiderStateKind::Disconnected => GuiderState::Disconnected,
-        GuiderStateKind::Connecting => GuiderState::Connecting,
+        // A newer peer: its guider is there, but nothing may count on it.
+        GuiderStateKind::Connecting | GuiderStateKind::Unknown => GuiderState::Connecting,
         GuiderStateKind::Stopped => GuiderState::Stopped,
         GuiderStateKind::Looping => GuiderState::Looping,
         GuiderStateKind::Selected => GuiderState::Selected,

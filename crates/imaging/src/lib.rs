@@ -9,6 +9,7 @@
 
 pub mod capture;
 pub mod error;
+pub mod folder;
 pub mod gate;
 pub mod history;
 pub mod metadata;
@@ -22,6 +23,7 @@ pub use capture::{
     ImagingState, LiveViewFrame,
 };
 pub use error::ImagingError;
+pub use folder::{DriveFolder, FolderSource, PictureFolder, PictureFolders};
 pub use gate::{CaptureGate, GateFuture};
 pub use history::{ImageCatalog, ImageFilter, ImageRecord, StoredFile};
 pub use naming::NameContext;

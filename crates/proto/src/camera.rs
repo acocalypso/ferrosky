@@ -89,6 +89,9 @@ pub enum CameraStateKind {
     Download,
     /// Error.
     Error,
+    /// A state this version does not know. Ferrosky never sends it.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Cooler ramp progress.

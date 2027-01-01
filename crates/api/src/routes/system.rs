@@ -214,7 +214,7 @@ async fn host_reboot(State(core): State<CoreHandle>) -> ApiResult<StatusCode> {
 }
 
 async fn host_power(core: &CoreHandle, action: HostPower) -> ApiResult<StatusCode> {
-    ferrosky_app::power::request(core.config().security.allow_host_power, action)
+    ferrosky_app::power::request(core.host_power_allowed(), action)
         .await
         .map_err(|error| match error {
             HostPowerError::Disabled | HostPowerError::Refused => {
