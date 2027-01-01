@@ -11,6 +11,10 @@ on:
         description: With the packages for the Mac
         type: boolean
         default: true
+      packages_run:
+        description: Number of an earlier run whose finished packages are used instead of building again
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -28,8 +32,27 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       epoch: ${{ steps.version.outputs.epoch }}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.packages_run && '0' || '1' }}
+      - name: The packages of the earlier run must come from the same source
+        if: inputs.packages_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.packages_run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          IFS='|' read -r path branch commit < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" \
+            --jq '[.path, .head_branch, .head_sha] | join("|")')
+          [ "${path%@*}" = .github/workflows/release.yml ] && [ "$branch" = main ]
+          if ! git diff --quiet "$commit" HEAD -- . ':(exclude).github'; then
+            echo "::error::The source has changed since run $RUN. Build again."
+            exit 1
+          fi
       - id: version
         name: The changelog must describe the version in Cargo.toml
         env:
@@ -52,15 +75,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
+        if: ${{ !inputs.packages_run }}
         with:
           node-version: "26"
           package-manager-cache: false
       - run: npm ci && npm run build
+        if: ${{ !inputs.packages_run }}
         working-directory: web
       - run: rustup toolchain install
+        if: ${{ !inputs.packages_run }}
       - run: cargo install cargo-about --locked --version 0.9.3 --features cli
+        if: ${{ !inputs.packages_run }}
       - run: cargo xtask licences
+        if: ${{ !inputs.packages_run }}
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.packages_run }}
         with:
           name: shared
           path: |
@@ -71,6 +100,7 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch == 'aarch64' && 'arm64 (Raspberry Pi)' || matrix.arch }}
     needs: shared
+    if: ${{ !inputs.packages_run }}
     strategy:
       fail-fast: false
       matrix:
@@ -126,6 +156,7 @@ jobs:
   arch:
     name: Arch Linux
     needs: [shared, linux]
+    if: ${{ !inputs.packages_run }}
     runs-on: ubuntu-24.04
     container: archlinux:latest
     steps:
@@ -153,6 +184,7 @@ jobs:
   windows:
     name: Windows
     needs: shared
+    if: ${{ !inputs.packages_run }}
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -182,7 +214,7 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }}
     needs: shared
-    if: inputs.macos
+    if: ${{ inputs.macos && !inputs.packages_run }}
     strategy:
       fail-fast: false
       matrix:
@@ -211,6 +243,7 @@ jobs:
   android:
     name: Android
     needs: shared
+    if: ${{ !inputs.packages_run }}
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.shared.outputs.version }}
@@ -251,10 +284,11 @@ jobs:
     # A skipped macOS job is fine, a failed one is not.
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
-    # Protect this environment: only the owner may let it use the keys.
+    # This environment gives the keys to `main` only. Starting the workflow needs write access.
     environment: release
     permissions:
       contents: write
+      actions: read
     env:
       VERSION: ${{ needs.shared.outputs.version }}
       # The certificate of every app so far. Android installs an update only when it has the same.
@@ -274,6 +308,8 @@ jobs:
           pattern: "{linux-*,arch,windows,macos-*,android-unsigned}"
           path: out
           merge-multiple: true
+          run-id: ${{ inputs.packages_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Every package must be there
         env:
           MACOS: ${{ inputs.macos }}
@@ -316,9 +352,9 @@ jobs:
           FERROSKY_PLUGIN_KEY: ${{ secrets.FERROSKY_RELEASE_KEY }}
           FERROSKY_PLUGIN_KEY_PASSWORD: ${{ secrets.FERROSKY_RELEASE_KEY_PASSWORD }}
         run: |
-          mkdir tools
-          tar -xzf "out/ferrosky-$VERSION-linux-x86_64.tar.gz" -C tools --strip-components 1
-          tools/bin/ferrosky plugin sign out/ferrosky-release.json
+          program=$(mktemp -d)
+          tar -xzf "out/ferrosky-$VERSION-linux-x86_64.tar.gz" -C "$program" --strip-components 1
+          "$program/bin/ferrosky" plugin sign out/ferrosky-release.json
       - name: The installed versions must accept the feed
         run: |
           sudo apt-get update
